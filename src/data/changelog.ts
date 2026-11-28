@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.1.0',
+    date: '2026-11-28',
+    title: 'Tài khoản Owner và nhận diện Salefronts',
+    changes: [
+      'Thêm loại tài khoản Owner: không gắn với nhân sự nào, luôn có toàn quyền, chỉ Owner mới sửa hoặc thu hồi được Owner.',
+      'Trang thiết lập lần đầu mặc định tạo tài khoản Owner; trang Nhân sự & tài khoản có mục Chủ sở hữu.',
+      'Đổi logo và tên hiển thị sang Salefronts (thanh bên, trang đăng nhập, biểu tượng trình duyệt).',
+    ],
+  },
+  {
     version: '2.0.0',
     date: '2026-11-28',
     title: 'Astro, đăng nhập email và quản lý phiên bản',

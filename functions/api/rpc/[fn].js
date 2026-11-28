@@ -1,7 +1,7 @@
 // API đọc/ghi dữ liệu kho cho ứng dụng web (cần đăng nhập):
 //   POST /api/rpc/mi_get_state  {}
 //   POST /api/rpc/mi_put_state  {p_state, p_rev}
-import { json, fail, readJson, permsOf, isAdminPerms } from '../../_lib/auth.js';
+import { json, fail, readJson, permsOf, isAdminPerms, OWNER_ID } from '../../_lib/auth.js';
 import { ensureState, stripSecrets, validState, writeState } from '../../_lib/store.js';
 
 // So sánh hai giá trị JSON không phụ thuộc thứ tự khóa.
@@ -22,6 +22,7 @@ export async function onRequestPost(context) {
     if (params.fn === 'mi_get_state') {
       const cur = await ensureState(db);
       const state = stripSecrets(cur.state);
+      if (s.isOwner) state.users = (state.users || []).concat([s.user]); // Owner: hồ sơ ảo, không lưu
       state.currentUser = s.user.id; // mỗi người dùng thấy chính mình là người đang đăng nhập
       return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms });
     }
@@ -32,9 +33,11 @@ export async function onRequestPost(context) {
       const cur = await ensureState(db);
       if (body.p_rev == null || +body.p_rev !== +cur.rev) return json({ ok: false, code: 'CONFLICT', rev: cur.rev });
 
+      // Hồ sơ ảo của Owner không bao giờ được lưu vào danh sách nhân sự.
+      next.users = next.users.filter((u) => u && u.id !== OWNER_ID && !u.virtual);
       // Quyền: lấy theo dữ liệu đang lưu (không tin dữ liệu gửi lên).
       const me = (cur.state.users || []).find((u) => u.id === s.user.id);
-      const perms = permsOf(cur.state, me);
+      const perms = s.isOwner ? ['*'] : permsOf(cur.state, me);
       const canWrite = perms.includes('*') || perms.some((p) => p !== 'audit');
       if (!canWrite) return json({ ok: false, code: 'READONLY', message: 'Tài khoản của bạn chỉ có quyền xem, thay đổi không được lưu.' }, 403);
       if (!isAdminPerms(perms)) {
@@ -45,7 +48,7 @@ export async function onRequestPost(context) {
         if (changed.length) return json({ ok: false, code: 'NO_PERM', message: 'Bạn không có quyền thay đổi ' + changed.join(', ') + '.' }, 403);
       }
       // Quản trị viên không được tự khóa mình hoặc xóa quyền quản trị cuối cùng.
-      if (isAdminPerms(perms)) {
+      if (isAdminPerms(perms) && !s.isOwner) {
         const meNext = (next.users || []).find((u) => u.id === s.user.id);
         if (!meNext || meNext.status !== 'Active' || !isAdminPerms(permsOf(next, meNext))) {
           return json({ ok: false, code: 'NO_PERM', message: 'Không thể xóa, khóa hoặc bỏ quyền quản trị của chính bạn.' }, 403);

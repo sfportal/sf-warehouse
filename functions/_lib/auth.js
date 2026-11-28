@@ -94,6 +94,16 @@ export function permsOf(state, user) {
 }
 export const isAdminPerms = (perms) => perms.includes('*') || perms.includes('settings');
 
+export const OWNER_ID = 'OWNER';
+/** Vai trò toàn quyền đầu tiên trong dữ liệu (dùng cho Owner để giao diện kho hiểu là toàn quyền). */
+export function fullRoleName(state) {
+  return Object.keys(state.roles || {}).find((k) => (state.roles[k].perms || []).includes('*')) || 'Quản trị viên';
+}
+/** Hồ sơ "ảo" của Owner, chỉ dùng trong phiên làm việc, không lưu vào danh sách nhân sự. */
+export function ownerUser(state, email) {
+  return { id: OWNER_ID, name: 'Chủ sở hữu', title: 'Owner · ' + email, role: fullRoleName(state), status: 'Active', virtual: true };
+}
+
 /**
  * Lấy phiên đăng nhập hiện tại. Trả về null nếu chưa đăng nhập, phiên hết hạn,
  * tài khoản bị khóa, hoặc nhân sự gắn với tài khoản không còn hoạt động.
@@ -102,17 +112,20 @@ export async function getSession(env, request, opts = {}) {
   const token = getCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT a.id, a.email, a.user_id, a.status, a.must_change FROM sessions s JOIN accounts a ON a.id = s.account_id
+    `SELECT a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner FROM sessions s JOIN accounts a ON a.id = s.account_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
   ).bind(await sha256(token)).first();
   if (!row || row.status !== 'Active') return null;
   const cur = opts.state || (await readState(env.DB));
-  const user = cur ? (cur.state.users || []).find((u) => u.id === row.user_id) : null;
+  if (!cur) return null;
+  const isOwner = !!row.is_owner;
+  const user = isOwner ? ownerUser(cur.state, row.email) : (cur.state.users || []).find((u) => u.id === row.user_id);
   if (!user || user.status !== 'Active') return null;
-  const perms = permsOf(cur.state, user);
+  const perms = isOwner ? ['*'] : permsOf(cur.state, user);
   return {
-    account: { id: row.id, email: row.email, mustChange: !!row.must_change },
-    user: { id: user.id, name: user.name, title: user.title || '', role: user.role, status: user.status },
+    isOwner,
+    account: { id: row.id, email: row.email, mustChange: !!row.must_change, isOwner },
+    user: Object.assign({ id: user.id, name: user.name, title: user.title || '', role: user.role, status: user.status }, isOwner ? { virtual: true } : {}),
     perms,
     isAdmin: isAdminPerms(perms),
     cur,

@@ -5,7 +5,7 @@ import { mutateState, SKIP } from '../../_lib/store.js';
 import { requireAdmin, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 
 async function load(db, id) {
-  const a = await db.prepare('SELECT id, email, user_id, status FROM accounts WHERE id = ?').bind(+id).first();
+  const a = await db.prepare('SELECT id, email, user_id, status, is_owner FROM accounts WHERE id = ?').bind(+id).first();
   if (!a) throw new HttpErr(404, 'Không tìm thấy tài khoản.');
   return a;
 }
@@ -18,6 +18,8 @@ export const onRequestPatch = handle(async (context) => {
   const b = await readJson(request);
   if (!b) throw new HttpErr(400, 'Dữ liệu không hợp lệ.');
   const self = a.id === data.session.account.id;
+  if (a.is_owner && !self && !data.session.isOwner) throw new HttpErr(403, 'Chỉ Owner mới được sửa tài khoản Owner.');
+  if (a.is_owner && (b.role !== undefined || b.title !== undefined || b.name !== undefined)) throw new HttpErr(400, 'Tài khoản Owner không gắn với nhân sự nên không đổi vai trò được.');
   const me = data.session.user;
   const sets = [], binds = [], notes = [];
 
@@ -41,6 +43,8 @@ export const onRequestPatch = handle(async (context) => {
   // Vai trò / chức vụ / trạng thái của nhân sự nằm trong dữ liệu kho.
   if (b.role !== undefined || b.title !== undefined || b.name !== undefined) {
     notes.push('hồ sơ nhân sự');
+    const ownerRow = await db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE is_owner = 1 AND status = 'Active'").first();
+    const hasOwner = (ownerRow?.n || 0) > 0;
     await mutateState(db, (s) => {
       const u = (s.users || []).find((x) => x.id === a.user_id);
       if (!u) throw new HttpErr(404, 'Nhân sự gắn với tài khoản không còn tồn tại.');
@@ -53,7 +57,7 @@ export const onRequestPatch = handle(async (context) => {
       if (b.title !== undefined) u.title = String(b.title).trim();
       if (b.name !== undefined && String(b.name).trim()) u.name = String(b.name).trim();
       const admins = s.users.filter((x) => x.status === 'Active' && isAdminPerms(permsOf(s, x)));
-      if (!admins.length) throw new HttpErr(409, 'Phải còn ít nhất một quản trị viên đang hoạt động.');
+      if (!admins.length && !hasOwner) throw new HttpErr(409, 'Phải còn ít nhất một quản trị viên đang hoạt động.');
       if (JSON.stringify(u) === before) return SKIP;
     }, data.session.account.email);
   }
@@ -74,6 +78,7 @@ export const onRequestDelete = handle(async (context) => {
   const db = env.DB;
   const a = await load(db, params.id);
   if (a.id === data.session.account.id) throw new HttpErr(409, 'Không thể thu hồi tài khoản bạn đang dùng.');
+  if (a.is_owner && !data.session.isOwner) throw new HttpErr(403, 'Chỉ Owner mới được thu hồi tài khoản Owner.');
   await db.batch([
     db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id),
     db.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id),

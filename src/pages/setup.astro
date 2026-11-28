@@ -12,9 +12,9 @@ import Auth from '../layouts/Auth.astro';
       <small>Là giá trị biến SETUP_KEY (hoặc APP_PASSWORD) đã đặt trên Cloudflare.</small>
     </div>
     <div class="field">
-      <label for="user">Gắn với nhân sự</label>
+      <label for="user">Loại tài khoản</label>
       <select class="input" id="user" name="user"><option value="">Đang tải…</option></select>
-      <small>Chọn người có vai trò Quản trị viên, hoặc tạo mới.</small>
+      <small>Owner không gắn nhân sự nào và luôn có toàn quyền hệ thống.</small>
     </div>
     <div class="field" id="nameWrap" hidden>
       <label for="name">Họ tên</label>
@@ -41,15 +41,18 @@ import Auth from '../layouts/Auth.astro';
   const nameWrap = document.getElementById('nameWrap')!;
   api<{ needsSetup: boolean; admins: { id: string; name: string; title?: string }[] }>('/api/auth/status').then((s) => {
     if (!s.needsSetup) { location.href = '/login'; return; }
-    sel.innerHTML = s.admins.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}${u.title ? ' · ' + esc(u.title) : ''}</option>`).join('') + '<option value="">+ Tạo nhân sự quản trị mới</option>';
-    nameWrap.hidden = !!sel.value;
+    sel.innerHTML = s.admins.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}${u.title ? ' · ' + esc(u.title) : ''}</option>`).join('') + '<option value="__new">+ Tạo nhân sự quản trị mới</option>';
+    sel.innerHTML = '<option value="__owner">Owner · toàn quyền, không gắn nhân sự</option>' + sel.innerHTML;
+    sel.value = '__owner';
+    nameWrap.hidden = sel.value !== '__new';
   });
-  sel.addEventListener('change', () => { nameWrap.hidden = !!sel.value; });
+  sel.addEventListener('change', () => { nameWrap.hidden = sel.value !== '__new'; });
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); err.textContent = '';
     const body = {
       setupKey: (f.key as HTMLInputElement).value,
-      userId: sel.value || null,
+      owner: sel.value === '__owner',
+      userId: sel.value.startsWith('__') ? null : sel.value,
       name: (f.elements.namedItem('name') as HTMLInputElement).value.trim(),
       email: (f.email as HTMLInputElement).value.trim(),
       password: (f.password as HTMLInputElement).value,

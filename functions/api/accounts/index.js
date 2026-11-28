@@ -9,7 +9,7 @@ export const onRequestGet = handle(async (context) => {
   const db = context.env.DB;
   const cur = await ensureState(db);
   const r = await db.prepare(
-    `SELECT a.id, a.email, a.user_id, a.status, a.must_change, a.last_login_at, a.created_at,
+    `SELECT a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.last_login_at, a.created_at,
             (a.locked_until > datetime('now')) AS temp_locked,
             (SELECT COUNT(*) FROM sessions s WHERE s.account_id = a.id AND s.expires_at > datetime('now')) AS sessions
      FROM accounts a ORDER BY a.created_at`
@@ -19,9 +19,10 @@ export const onRequestGet = handle(async (context) => {
     id: u.id, name: u.name, title: u.title || '', role: u.role, status: u.status,
     accounts: accounts.filter((a) => a.user_id === u.id),
   }));
-  const orphans = accounts.filter((a) => !staff.some((u) => u.id === a.user_id));
+  const owners = accounts.filter((a) => a.is_owner);
+  const orphans = accounts.filter((a) => !a.is_owner && !staff.some((u) => u.id === a.user_id));
   const roles = Object.entries(cur.state.roles || {}).map(([name, r]) => ({ name, desc: r.desc || '', perms: r.perms || [] }));
-  return json({ staff, orphans, roles, me: context.data.session.user.id });
+  return json({ staff, owners, orphans, roles, me: context.data.session.user.id, meAccount: context.data.session.account.id, isOwner: !!context.data.session.isOwner });
 });
 
 export const onRequestPost = handle(async (context) => {
@@ -36,6 +37,14 @@ export const onRequestPost = handle(async (context) => {
   const exists = await db.prepare('SELECT id FROM accounts WHERE email = ?').bind(email).first();
   if (exists) throw new HttpErr(409, 'Email này đã được dùng cho tài khoản khác.');
   const me = data.session.user;
+
+  if (b.owner) {
+    if (!data.session.isOwner) throw new HttpErr(403, 'Chỉ Owner mới được tạo thêm tài khoản Owner.');
+    const r = await db.prepare("INSERT INTO accounts (email, pass_hash, user_id, is_owner, must_change, created_by) VALUES (?, ?, 'OWNER', 1, ?, ?)")
+      .bind(email, await hashPassword(b.password), b.mustChange === false ? 0 : 1, data.session.account.email).run();
+    await logAccount(db, data.session.account.email, email, 'Cấp tài khoản', 'Owner');
+    return json({ ok: true, id: r.meta.last_row_id, owner: true }, 201);
+  }
 
   let userId = b.userId;
   if (userId) {

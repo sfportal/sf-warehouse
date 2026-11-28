@@ -11,6 +11,17 @@ import Portal from '../../layouts/Portal.astro';
   </div>
   <div class="alert bad" id="deny" hidden>Trang này cần quyền Quản trị (Cấu hình).</div>
   <div class="stats" id="stats"></div>
+  <section class="card" id="ownerCard" hidden>
+    <div class="card-h">
+      <h2>Chủ sở hữu (Owner)</h2>
+      <button class="btn sm" id="addOwner" type="button" hidden>+ Thêm Owner</button>
+    </div>
+    <p class="muted" style="margin:0 16px 10px">Owner không gắn với nhân sự nào, luôn có toàn quyền và không bị ảnh hưởng khi đổi vai trò.</p>
+    <div class="tw"><table class="t">
+      <thead><tr><th>Email</th><th>Trạng thái</th><th>Lần đăng nhập cuối</th><th></th></tr></thead>
+      <tbody id="owners"></tbody>
+    </table></div>
+  </section>
   <section class="card">
     <div class="card-h">
       <h2>Danh sách nhân sự</h2>
@@ -47,7 +58,7 @@ import Portal from '../../layouts/Portal.astro';
   type Acc = { id: number; email: string; user_id: string; status: string; must_change: number; last_login_at: string | null; temp_locked: number; sessions: number };
   type Staff = { id: string; name: string; title: string; role: string; status: string; accounts: Acc[] };
   type Role = { name: string; desc: string; perms: string[] };
-  let DATA: { staff: Staff[]; orphans: Acc[]; roles: Role[]; me: string } = { staff: [], orphans: [], roles: [], me: '' };
+  let DATA: { staff: Staff[]; owners: Acc[]; orphans: Acc[]; roles: Role[]; me: string; meAccount: number; isOwner: boolean } = { staff: [], owners: [], orphans: [], roles: [], me: '', meAccount: 0, isOwner: false };
 
   const PERM_LABEL: Record<string, string> = { '*': 'Toàn quyền', master: 'Danh mục', create_receipt: 'Phiếu nhập', create_cost: 'Chi phí', create_outbound: 'Phiếu xuất', create_return: 'Hoàn hàng', create_disposal: 'Hủy hàng', create_adjust: 'Điều chỉnh', create_opening: 'Tồn đầu kỳ', approve: 'Phê duyệt', post: 'Ghi sổ', reverse: 'Đảo chứng từ', settings: 'Cấu hình', audit: 'Nhật ký', import: 'Nhập Excel' };
   const $ = (id: string) => document.getElementById(id)!;
@@ -105,11 +116,23 @@ import Portal from '../../layouts/Portal.astro';
         <td>${esc(u.role)}</td><td>${accHtml}</td><td class="muted">${fmtTime(last)}</td><td class="n">${acts}</td></tr>`;
     }).join('') : '<tr><td colspan="5" class="empty">Không có nhân sự nào khớp.</td></tr>';
 
+    const owners = DATA.owners || [];
+    $('ownerCard').hidden = !owners.length;
+    $('addOwner').hidden = !DATA.isOwner;
+    $('owners').innerHTML = owners.map((a) => {
+      const self = a.id === DATA.meAccount;
+      const acts = DATA.isOwner
+        ? `<button class="btn sm" data-act="reset" data-id="${a.id}">Đặt lại mật khẩu</button>` + (self ? '' : ` ${a.status === 'Active' ? `<button class="btn sm d" data-act="lock" data-id="${a.id}">Khóa</button>` : `<button class="btn sm" data-act="unlock" data-id="${a.id}">Mở khóa</button>`} <button class="btn sm d" data-act="revoke" data-id="${a.id}">Thu hồi</button>`)
+        : '';
+      return `<tr><td><b>${esc(a.email)}</b>${self ? ' <span class="pill">Bạn</span>' : ''}</td><td>${accState(a)}</td><td class="muted">${fmtTime(a.last_login_at)}</td><td class="n">${acts}</td></tr>`;
+    }).join('');
+
     $('roles').innerHTML = DATA.roles.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="muted">${esc(r.desc)}</td><td>${r.perms.length ? r.perms.map((p) => esc(PERM_LABEL[p] || p)).join(', ') : '<span class="muted">Chỉ xem</span>'}</td><td class="n">${all.filter((u) => u.role === r.name).length}</td></tr>`).join('');
   }
 
   const roleOptions = (sel?: string) => DATA.roles.map((r) => `<option value="${esc(r.name)}"${r.name === sel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
-  const findAcc = (id: number) => { for (const u of DATA.staff) for (const a of u.accounts) if (a.id === id) return { a, u }; return null; };
+  const OWNER_U: Staff = { id: 'OWNER', name: 'Owner', title: '', role: '', status: 'Active', accounts: [] };
+  const findAcc = (id: number) => { for (const a of DATA.owners || []) if (a.id === id) return { a, u: OWNER_U }; for (const u of DATA.staff) for (const a of u.accounts) if (a.id === id) return { a, u }; return null; };
 
   let onSubmit: (() => Promise<void>) | null = null;
   function open(title: string, html: string, okLabel: string, fn: () => Promise<void>) {
@@ -159,11 +182,32 @@ import Portal from '../../layouts/Portal.astro';
   }
 
   $('addBtn').addEventListener('click', () => grant());
-  $('q').addEventListener('input', render);
-  $('fl').addEventListener('change', render);
-  $('rows').addEventListener('click', async (e) => {
+  $('addOwner').addEventListener('click', () => {
+    open('Thêm tài khoản Owner', `<div class="alert info" style="margin-top:0">Owner có toàn quyền hệ thống, kể cả quản lý các Owner khác.</div>
+      <div class="field"><label for="fEmail">Email đăng nhập</label><input class="input" id="fEmail" type="email" autocomplete="off" /></div>${pwField('Mật khẩu tạm')}`, 'Tạo Owner', async () => {
+      await api('/api/accounts', { body: { owner: true, email: val('fEmail'), password: val('fPw') } });
+      toast('Đã tạo Owner ' + val('fEmail'));
+    });
+  });
+  $('owners').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null;
     if (!b) return;
+    if (b.dataset.act === 'revoke') {
+      const a = (DATA.owners || []).find((x) => x.id === +b.dataset.id!);
+      if (!a || !confirm(`Thu hồi tài khoản Owner ${a.email}?`)) return;
+      api('/api/accounts/' + a.id, { method: 'DELETE' }).then(() => { toast('Đã thu hồi tài khoản'); load(); }).catch((ex) => toast(ex instanceof Error ? ex.message : 'Lỗi', true));
+      return;
+    }
+    $('rows').dispatchEvent(new CustomEvent('owneract', { detail: b }));
+  });
+  $('q').addEventListener('input', render);
+  $('fl').addEventListener('change', render);
+  $('rows').addEventListener('owneract', (e) => onAct((e as CustomEvent).detail));
+  $('rows').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null;
+    if (b) onAct(b);
+  });
+  async function onAct(b: HTMLButtonElement) {
     const act = b.dataset.act!;
     if (act === 'grant') return grant(b.dataset.user);
     const hit = findAcc(+b.dataset.id!);
@@ -201,7 +245,7 @@ import Portal from '../../layouts/Portal.astro';
       try { await api('/api/accounts/' + a.id, { method: 'PATCH', body: { status: act === 'lock' ? 'Locked' : 'Active' } }); toast(act === 'lock' ? 'Đã khóa tài khoản' : 'Đã mở khóa'); load(); }
       catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
     }
-  });
+  }
 
   load();
 </script>

@@ -1,7 +1,7 @@
 // /api/auth/status | login | logout | me | setup | password
 import {
   json, fail, readJson, hashPassword, verifyPassword, passwordProblem, normEmail, validEmail,
-  createSession, destroySession, getSession, recordFailure, accountsCount, nextUserId, pushAudit, permsOf, isAdminPerms,
+  createSession, destroySession, getSession, recordFailure, accountsCount, nextUserId, pushAudit, permsOf, isAdminPerms, OWNER_ID,
 } from '../../_lib/auth.js';
 import { ensureState, mutateState, SKIP } from '../../_lib/store.js';
 
@@ -26,7 +26,7 @@ export async function onRequest(context) {
     const b = await readJson(request);
     if (!b) return fail(400, 'Dữ liệu không hợp lệ.');
     const email = normEmail(b.email), pw = String(b.password || '');
-    const acc = await db.prepare("SELECT id, pass_hash, status, user_id, must_change, failed_count, locked_until, (locked_until > datetime('now')) AS is_locked FROM accounts WHERE email = ?").bind(email).first();
+    const acc = await db.prepare("SELECT id, pass_hash, status, user_id, must_change, is_owner, failed_count, locked_until, (locked_until > datetime('now')) AS is_locked FROM accounts WHERE email = ?").bind(email).first();
     const bad = () => fail(401, 'Email hoặc mật khẩu không đúng.');
     if (!acc) { await hashPassword(pw); return bad(); } // giữ thời gian phản hồi tương đương
     if (acc.is_locked) return fail(429, 'Tài khoản tạm khóa do đăng nhập sai nhiều lần. Thử lại sau ít phút.');
@@ -36,9 +36,11 @@ export async function onRequest(context) {
       return bad();
     }
     if (acc.status !== 'Active') return fail(403, 'Tài khoản đã bị khóa. Liên hệ quản trị viên.');
-    const cur = await ensureState(db);
-    const user = (cur.state.users || []).find((u) => u.id === acc.user_id);
-    if (!user || user.status !== 'Active') return fail(403, 'Nhân sự gắn với tài khoản này không còn hoạt động.');
+    if (!acc.is_owner) {
+      const cur = await ensureState(db);
+      const user = (cur.state.users || []).find((u) => u.id === acc.user_id);
+      if (!user || user.status !== 'Active') return fail(403, 'Nhân sự gắn với tài khoản này không còn hoạt động.');
+    }
     await db.prepare("UPDATE accounts SET failed_count = 0, locked_until = NULL, last_login_at = datetime('now') WHERE id = ?").bind(acc.id).run();
     const cookie = await createSession(db, request, acc.id);
     return json({ ok: true, mustChange: !!acc.must_change }, 200, { 'Set-Cookie': cookie });
@@ -51,7 +53,7 @@ export async function onRequest(context) {
   if (a === 'me' && request.method === 'GET') {
     const s = context.data.session || (await getSession(env, request));
     if (!s) return fail(401, 'Cần đăng nhập.');
-    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin });
+    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin, isOwner: !!s.isOwner });
   }
 
   if (a === 'setup' && request.method === 'POST') {
@@ -65,6 +67,12 @@ export async function onRequest(context) {
     if (!validEmail(email)) return fail(400, 'Email không hợp lệ.');
     const p = passwordProblem(b.password); if (p) return fail(400, p);
     const passHash = await hashPassword(b.password);
+    if (b.owner) {
+      await ensureState(db);
+      const r = await db.prepare('INSERT INTO accounts (email, pass_hash, user_id, is_owner, created_by) VALUES (?, ?, ?, 1, ?)').bind(email, passHash, OWNER_ID, 'setup').run();
+      const cookie = await createSession(db, request, r.meta.last_row_id);
+      return json({ ok: true, owner: true }, 200, { 'Set-Cookie': cookie });
+    }
     let userId;
     try {
       const res = await mutateState(db, (s) => {
