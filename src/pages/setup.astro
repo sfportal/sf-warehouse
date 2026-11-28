@@ -2,23 +2,14 @@
 import Auth from '../layouts/Auth.astro';
 ---
 <Auth title="Thiết lập lần đầu">
-  <h1>Thiết lập quản trị viên</h1>
-  <p class="sub">Hệ thống chưa có tài khoản nào. Tạo tài khoản quản trị viên đầu tiên.</p>
+  <h1>Tạo tài khoản Owner</h1>
+  <p class="sub">Hệ thống chưa có tài khoản nào. Tạo tài khoản Owner đầu tiên: toàn quyền, không gắn với nhân sự. Sau đó Owner cấp tài khoản cho nhân sự, mỗi người đăng nhập sẽ có đúng quyền theo vai trò của mình.</p>
   <div class="alert bad" id="err" role="alert"></div>
   <form id="f" novalidate>
     <div class="field">
       <label for="key">Mã thiết lập</label>
       <input class="input" id="key" name="key" type="password" autocomplete="off" required />
       <small>Là giá trị biến SETUP_KEY (hoặc APP_PASSWORD) đã đặt trên Cloudflare.</small>
-    </div>
-    <div class="field">
-      <label for="user">Loại tài khoản</label>
-      <select class="input" id="user" name="user"><option value="">Đang tải…</option></select>
-      <small>Owner không gắn nhân sự nào và luôn có toàn quyền hệ thống.</small>
-    </div>
-    <div class="field" id="nameWrap" hidden>
-      <label for="name">Họ tên</label>
-      <input class="input" id="name" name="name" />
     </div>
     <div class="field">
       <label for="email">Email đăng nhập</label>
@@ -33,27 +24,16 @@ import Auth from '../layouts/Auth.astro';
   </form>
 </Auth>
 <script>
-  import { api, ApiError, bindPwToggles, esc } from '../lib/client';
+  import { api, ApiError, bindPwToggles } from '../lib/client';
   bindPwToggles();
   const f = document.getElementById('f') as HTMLFormElement;
   const err = document.getElementById('err')!;
-  const sel = document.getElementById('user') as HTMLSelectElement;
-  const nameWrap = document.getElementById('nameWrap')!;
-  api<{ needsSetup: boolean; admins: { id: string; name: string; title?: string }[] }>('/api/auth/status').then((s) => {
-    if (!s.needsSetup) { location.href = '/login'; return; }
-    sel.innerHTML = s.admins.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}${u.title ? ' · ' + esc(u.title) : ''}</option>`).join('') + '<option value="__new">+ Tạo nhân sự quản trị mới</option>';
-    sel.innerHTML = '<option value="__owner">Owner · toàn quyền, không gắn nhân sự</option>' + sel.innerHTML;
-    sel.value = '__owner';
-    nameWrap.hidden = sel.value !== '__new';
-  });
-  sel.addEventListener('change', () => { nameWrap.hidden = sel.value !== '__new'; });
+  api<{ needsSetup: boolean }>('/api/auth/status').then((s) => { if (!s.needsSetup) location.href = '/login'; });
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); err.textContent = '';
     const body = {
       setupKey: (f.key as HTMLInputElement).value,
-      owner: sel.value === '__owner',
-      userId: sel.value.startsWith('__') ? null : sel.value,
-      name: (f.elements.namedItem('name') as HTMLInputElement).value.trim(),
+      owner: true,
       email: (f.email as HTMLInputElement).value.trim(),
       password: (f.password as HTMLInputElement).value,
     };

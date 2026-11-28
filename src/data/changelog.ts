@@ -8,7 +8,7 @@ export const CHANGELOG: Release[] = [
     title: 'Tài khoản Owner và nhận diện Salefronts',
     changes: [
       'Thêm loại tài khoản Owner: không gắn với nhân sự nào, luôn có toàn quyền, chỉ Owner mới sửa hoặc thu hồi được Owner.',
-      'Trang thiết lập lần đầu mặc định tạo tài khoản Owner; trang Nhân sự & tài khoản có mục Chủ sở hữu.',
+      'Trang thiết lập lần đầu chỉ tạo tài khoản Owner (bỏ ô chọn loại tài khoản); trang Nhân sự & tài khoản có mục Chủ sở hữu.',
       'Đổi logo và tên hiển thị sang Salefronts (thanh bên, trang đăng nhập, biểu tượng trình duyệt).',
     ],
   },
