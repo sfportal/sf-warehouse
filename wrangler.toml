@@ -5,5 +5,5 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "sf-warehouse"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "3e4cab6e-e86f-4f57-a30b-f8bb8b8a6c90"
 migrations_dir = "migrations"
