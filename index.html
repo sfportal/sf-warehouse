@@ -771,13 +771,12 @@ const CREATE_PERM={receipts:'create_receipt',costs:'create_cost',outbounds:'crea
 /* =====================  STORE / API  ===================== */
 let S;
 const SYNC_KEY='YOUR_SYNC_KEY';
-const SUPABASE_URL='https://YOUR_PROJECT_REF.supabase.co';
-const SUPABASE_KEY='YOUR_SUPABASE_PUBLISHABLE_KEY';
+const API_BASE='/api/rpc/'; // Cloudflare Pages Functions + D1 (cùng tên miền với web)
 let API_REV=null, API_READY=false, INITED=false;
 let SAVE_T=null, SAVE_BUSY=false, SAVE_AGAIN=false, SAVE_BLOCKED=false, SAVE_ERR='', SAVE_ERR_SHOWN=false, SYNC_T=null;
-const sbHeaders=()=>({'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'});
+const sbHeaders=()=>({'Content-Type':'application/json'});
 async function sbRpc(fn,body){
-  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:sbHeaders(),body:JSON.stringify(body||{})});
+  const r=await fetch(API_BASE+fn,{method:'POST',headers:sbHeaders(),body:JSON.stringify(body||{})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(j.message||j.error||j.details||('HTTP '+r.status));
   return j;
@@ -793,7 +792,7 @@ async function flushSave(force){
     const j=await sbRpc('mi_put_state',{p_state:payload,p_rev:API_REV,p_key:SYNC_KEY});
     if(j&&j.ok===false){
       if(j.code==='CONFLICT'){ SAVE_BLOCKED=true; syncBadge('error'); showConflict(j.rev); return; }
-      const msg={FORBIDDEN:'Khóa đồng bộ không đúng.',INVALID:'Dữ liệu không hợp lệ.',NO_STATE:'Chưa có dữ liệu trên Supabase.'}[j.code]||j.code||'Không lưu được.';
+      const msg={FORBIDDEN:'Khóa đồng bộ không đúng.',INVALID:'Dữ liệu không hợp lệ.',NO_STATE:'Chưa có dữ liệu trên máy chủ.'}[j.code]||j.code||'Không lưu được.';
       throw new Error(msg);
     }
     if(j.rev!=null) API_REV=j.rev; SAVE_ERR_SHOWN=false; syncBadge('saved');
@@ -811,7 +810,7 @@ function syncBadge(kind){
     el.addEventListener('click',()=>{ if(SAVE_ERR&&!SAVE_BLOCKED){ SAVE_ERR_SHOWN=false; flushSave(); } }); }
   clearTimeout(SYNC_T);
   if(kind==='busy'){ el.className='sync-bar busy'; el.textContent='Đang lưu…'; el.hidden=false; }
-  else if(kind==='saved'){ el.className='sync-bar ok'; el.textContent='Đã lưu lên Supabase'; el.hidden=false; SYNC_T=setTimeout(()=>{ el.hidden=true; },2200); }
+  else if(kind==='saved'){ el.className='sync-bar ok'; el.textContent='Đã lưu lên máy chủ'; el.hidden=false; SYNC_T=setTimeout(()=>{ el.hidden=true; },2200); }
   else { el.className='sync-bar bad'; el.textContent='Chưa lưu – bấm để thử lại'; el.hidden=false; }
 }
 function applyState(o){
@@ -820,7 +819,7 @@ function applyState(o){
 }
 async function loadStateFromApi(){
   const j=await sbRpc('mi_get_state',{});
-  if(!j||!j.state) throw new Error('Chưa có dữ liệu trên Supabase.');
+  if(!j||!j.state) throw new Error('Chưa có dữ liệu trên máy chủ.');
   applyState(j.state); API_REV=j.rev; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
 }
 function startApp(){
@@ -839,7 +838,7 @@ function showBootError(msg){
   const el=document.getElementById('app'); if(!el) return;
   el.innerHTML='<div class="gate"><div class="gate-card">'
     +'<div class="gate-logo"><div class="brand-logo">'+LOGO+'</div><div class="brand-info"><div class="brand-title">Management Inventory</div><div class="brand-sub"><span class="brand-badge">FIFO</span><span class="brand-desc">ERP Quản lý kho</span></div></div></div>'
-    +'<h1>Chưa kết nối được dữ liệu</h1><p class="sub">Ứng dụng chưa kết nối được Supabase. Kiểm tra mạng rồi bấm thử lại.</p>'
+    +'<h1>Chưa kết nối được dữ liệu</h1><p class="sub">Ứng dụng chưa kết nối được máy chủ. Kiểm tra mạng rồi bấm thử lại.</p>'
     +'<div class="gate-err" role="alert">'+esc(msg||'')+'</div>'
     +'<button class="btn p gate-submit" id="retryBoot" type="button">Thử lại</button>'
     +'</div></div>';
@@ -851,7 +850,7 @@ function showConflict(rev){
     {label:'Ghi đè bằng dữ liệu này',cls:'p',fn:async()=>{ try{ const j=await sbRpc('mi_get_state',{}); API_REV=j.rev; SAVE_BLOCKED=false; UI.modal=null; await flushSave(true); render(); }catch(e){ toast('Không ghi đè được: '+e.message,true); } }}
   ]});
 }
-window.addEventListener('pagehide',()=>{ if(!API_READY||SAVE_BLOCKED||!SAVE_T) return; try{ const payload=JSON.stringify({p_state:Object.assign({},S,{derived:{}}),p_rev:API_REV,p_key:SYNC_KEY}); fetch(SUPABASE_URL+'/rest/v1/rpc/mi_put_state',{method:'POST',headers:sbHeaders(),body:payload,keepalive:true}); }catch(e){} });
+window.addEventListener('pagehide',()=>{ if(!API_READY||SAVE_BLOCKED||!SAVE_T) return; try{ const payload=JSON.stringify({p_state:Object.assign({},S,{derived:{}}),p_rev:API_REV,p_key:SYNC_KEY}); fetch(API_BASE+'mi_put_state',{method:'POST',headers:sbHeaders(),body:payload,keepalive:true}); }catch(e){} });
 const me=()=>S.users.find(u=>u.id===S.currentUser)||S.users[0]||{name:'Hệ thống',role:'Quản trị viên'};
 const RL=()=>S.roles||DEFAULT_ROLES;
 const ROLE_MIG={'Admin':'Quản trị viên','Warehouse Staff':'Thủ kho','Accountant':'Kế toán','Purchasing':'Thu mua','Sales':'Kinh doanh','Manager':'Quản lý','Auditor':'Kiểm toán','Viewer':'Chỉ xem'};

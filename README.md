@@ -102,3 +102,25 @@ Bản demo này đã xóa toàn bộ thông tin kết nối database thật. Đ�
 3. Deploy file `index.html` lên Vercel (hoặc mở qua HTTP server).
 
 > Chi tiết đầy đủ về danh sách endpoint REST API và các biến môi trường xem thêm tại [`mi-backend/mi-backend/README.md`](mi-backend/mi-backend/README.md).
+
+---
+
+## Chạy trên Cloudflare (Pages + Functions + D1)
+
+Bản này không cần server Node riêng. Web tĩnh nằm trên Cloudflare Pages, API dữ liệu là Pages Functions, dữ liệu lưu trong Cloudflare D1.
+
+```text
+functions/api/rpc/[fn].js   # POST /api/rpc/mi_get_state, /api/rpc/mi_put_state
+functions/_lib/store.js     # Đọc/ghi D1 (JSON nén gzip, kiểm tra rev, sao lưu tự động mỗi giờ)
+functions/_middleware.js    # Khóa trang bằng mật khẩu khi đặt APP_PASSWORD
+migrations/0001_init.sql    # Bảng mi_state, mi_state_backups
+wrangler.toml               # Cấu hình Pages + binding D1 "DB"
+scripts/build-site.mjs      # Gom file web vào dist/
+```
+
+Kết nối repo vào Cloudflare: Workers & Pages → Create → Pages → Connect to Git → chọn repo.
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Biến môi trường nên đặt: `APP_PASSWORD` (mật khẩu vào trang), tùy chọn `APP_USER`, `MI_SYNC_KEY`.
+
+Chạy thử trên máy: `npm install`, `npx wrangler d1 migrations apply sf-warehouse --local`, rồi `npm run dev` và mở http://localhost:8788.

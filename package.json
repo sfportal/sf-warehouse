@@ -1,0 +1,14 @@
+{
+  "name": "sf-warehouse",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-site.mjs",
+    "dev": "npm run build && wrangler pages dev",
+    "db:migrate": "wrangler d1 migrations apply sf-warehouse --remote",
+    "deploy": "npm run build && wrangler pages deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
