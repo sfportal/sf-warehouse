@@ -20,7 +20,9 @@ async function gunzip(buf) {
 async function readRow(db) {
   const row = await db.prepare('SELECT state, rev FROM mi_state WHERE id = 1').first();
   if (!row) return null;
-  return { state: JSON.parse(await gunzip(row.state)), rev: row.rev };
+  // state thường là gzip; chấp nhận cả JSON dạng chữ (khi nhập dữ liệu trực tiếp vào D1).
+  const text = typeof row.state === 'string' ? row.state : await gunzip(row.state);
+  return { state: JSON.parse(text), rev: row.rev };
 }
 
 export async function getState(db) {
