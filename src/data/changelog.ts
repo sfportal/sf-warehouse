@@ -3,6 +3,18 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.3.0',
+    date: '2026-11-28',
+    title: 'Công nợ, bảng kê 02 và lãi lỗ theo container',
+    changes: [
+      'Nhà cung cấp có loại: Nhà vườn, Lái cá nhân, Lái doanh nghiệp, Dịch vụ; lưu CCCD và tài khoản ngân hàng.',
+      'Phiếu nhập ghi chứng từ mua (Bảng kê 02 hoặc hóa đơn), số bảng kê, hạn thanh toán.',
+      'Phiếu xuất có giá bán từng dòng, số container, số seal, chênh lệch cân và hạn thanh toán.',
+      'Phân hệ Công nợ: phải trả nhà cung cấp, phải thu khách hàng, phiếu thu / chi (hủy thay vì xóa), bảng kê 02 theo tháng (tải Excel), lãi lỗ theo container.',
+      'Chi phí thu mua có thể gắn với container để tính chi phí bán hàng; quyền mới "Công nợ & thu chi".',
+    ],
+  },
+  {
     version: '2.2.0',
     date: '2026-11-28',
     title: 'Nhiều doanh nghiệp và Superadmin',

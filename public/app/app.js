@@ -1983,7 +1983,8 @@ function initEvents(){
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(UI.modal){ UI.mf=null; closeModal(); } else if(UI.drawer.length){ UI.drawer=[]; render(); } } });
   window.addEventListener('hashchange',()=>{ UI.drawer=[]; UI.modal=null; render(); window.scrollTo(0,0); const p=document.getElementById('page'); if(p) p.scrollTop=0; });
 }
-if(typeof document!=='undefined'&&document.getElementById('app')) boot();
+// Khởi động sau khi các phân hệ bổ sung (debt.js…) đã nạp.
+if(typeof document!=='undefined'&&document.getElementById('app')){ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot(); }
 /* =====================  BỘ DỮ LIỆU KIỂM THỬ LỚN  ===================== */
 function prng(seed){ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
 const dayStr=(base,n)=>{ const d=new Date(base+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
