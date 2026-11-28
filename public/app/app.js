@@ -530,10 +530,10 @@ function applyState(o){
   if(!o||o.ver!==3||!o.docs) throw new Error('Dữ liệu máy chủ không hợp lệ.');
   S=o; ensureRoles(S); ensureProducts(S); ensureLocations(S); rebuildAll(S);
 }
-let ACCOUNT=null;
+let ACCOUNT=null, TENANT=null;
 async function loadStateFromApi(){
   const j=await sbRpc('mi_get_state',{});
-  ACCOUNT=j.account||null;
+  ACCOUNT=j.account||null; TENANT=j.tenant||null;
   if(!j||!j.state) throw new Error('Chưa có dữ liệu trên máy chủ.');
   applyState(j.state); API_REV=j.rev; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
 }
@@ -667,13 +667,13 @@ function accountMenuHtml(u){
   const ini=String(u.name||'?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
   const links=[['/account','Tài khoản của tôi'],can('settings')?['/admin/accounts','Nhân sự & tài khoản']:null,['/versions','Phiên bản & lịch sử dữ liệu']].filter(Boolean);
   return '<details class="acct"><summary aria-label="Tài khoản"><span class="acct-av">'+esc(ini)+'</span><span class="acct-tx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></summary>'
-    +'<div class="acct-menu" role="menu">'+(ACCOUNT&&ACCOUNT.email?'<div class="acct-mail">'+esc(ACCOUNT.email)+'</div>':'')
+    +'<div class="acct-menu" role="menu">'+(ACCOUNT&&ACCOUNT.email?'<div class="acct-mail">'+esc(ACCOUNT.email)+(TENANT?'<br><small>'+esc(TENANT.name)+' · '+esc(TENANT.code)+'</small>':'')+'</div>':'')
     +links.map(([h,l])=>'<a role="menuitem" href="'+h+'">'+esc(trText(l))+'</a>').join('')
     +'<button role="menuitem" type="button" data-act="logout">'+esc(trText('Đăng xuất'))+'</button></div></details>';
 }
 function shell(content){
   const u=me();
-  return '<div class="app"><aside class="side" id="side"><a href="#/dashboard" class="brand" title="Trang tổng quan"><div class="brand-logo">'+LOGO+'</div><div class="brand-info"><div class="brand-title">Salefronts</div><div class="brand-sub"><span class="brand-badge">FIFO</span><span class="brand-desc">ERP Quản lý kho</span></div></div></a><nav class="nav">'+navHtml()+'</nav></aside>'
+  return '<div class="app"><aside class="side" id="side"><a href="#/dashboard" class="brand" title="Trang tổng quan"><div class="brand-logo">'+LOGO+'</div><div class="brand-info"><div class="brand-title">Salefronts</div><div class="brand-sub"><span class="brand-badge">FIFO</span><span class="brand-desc" title="'+esc(TENANT?TENANT.name+' · '+TENANT.code:'')+'">'+esc(TENANT?TENANT.name:'ERP Quản lý kho')+'</span></div></div></a><nav class="nav">'+navHtml()+'</nav></aside>'
   +'<div class="main"><header class="top"><button class="btn ghost burger" data-act="menu" aria-label="Mở menu">'+ico('menu')+'</button><span class="ttl">'+esc(titleOf())+'</span><span class="sp"></span>'
   +accountMenuHtml(u)
   +'<div class="lang" role="group" aria-label="Ngôn ngữ / Language"><button data-act="lang" data-a="vi" class="'+(LANG==='vi'?'on':'')+'" aria-pressed="'+(LANG==='vi')+'">VI</button><button data-act="lang" data-a="en" class="'+(LANG==='en'?'on':'')+'" aria-pressed="'+(LANG==='en')+'">EN</button></div><button class="btn ghost" data-act="theme" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện">'+ico('moon')+'</button></header>'

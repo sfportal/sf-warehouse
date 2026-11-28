@@ -2,6 +2,7 @@
 import { readState } from './store.js';
 
 export const COOKIE = 'sfw_sess';
+export const SUPER_COOKIE = 'sfw_super';
 const SESSION_DAYS = 7;
 const PBKDF2_ITER = 100000; // giới hạn tối đa của Cloudflare Workers
 const MAX_FAILS = 5;
@@ -65,27 +66,47 @@ export function getCookie(request, name) {
   return null;
 }
 
-function cookieHeader(request, value, maxAge) {
+function cookieHeader(request, value, maxAge, name = COOKIE) {
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
-  return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
-export async function createSession(db, request, accountId) {
+// Phiên của doanh nghiệp (sessions) và của Superadmin (super_sessions) dùng chung cách tạo, khác bảng và cookie.
+const KINDS = { tenant: { table: 'sessions', cookie: COOKIE }, super: { table: 'super_sessions', cookie: SUPER_COOKIE } };
+
+export async function createSession(db, request, accountId, kind = 'tenant') {
+  const K = KINDS[kind];
   const token = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' }[c]));
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString().replace('T', ' ').slice(0, 19);
   await db.batch([
-    db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at, user_agent) VALUES (?, ?, ?, ?)')
+    db.prepare(`INSERT INTO ${K.table} (token_hash, account_id, expires_at, user_agent) VALUES (?, ?, ?, ?)`)
       .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200)),
-    db.prepare("DELETE FROM sessions WHERE expires_at < datetime('now')"),
+    db.prepare(`DELETE FROM ${K.table} WHERE expires_at < datetime('now')`),
   ]);
-  return cookieHeader(request, token, SESSION_DAYS * 86400);
+  return cookieHeader(request, token, SESSION_DAYS * 86400, K.cookie);
 }
 
-export async function destroySession(db, request) {
-  const token = getCookie(request, COOKIE);
-  if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
-  return cookieHeader(request, '', 0);
+export async function destroySession(db, request, kind = 'tenant') {
+  const K = KINDS[kind];
+  const token = getCookie(request, K.cookie);
+  if (token) await db.prepare(`DELETE FROM ${K.table} WHERE token_hash = ?`).bind(await sha256(token)).run();
+  return cookieHeader(request, '', 0, K.cookie);
 }
+
+/** Phiên Superadmin hiện tại, hoặc null. */
+export async function getSuperSession(env, request) {
+  const token = getCookie(request, SUPER_COOKIE);
+  if (!token) return null;
+  const row = await env.DB.prepare(
+    `SELECT a.id, a.email, a.status, a.must_change FROM super_sessions s JOIN super_accounts a ON a.id = s.account_id
+     WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
+  ).bind(await sha256(token)).first();
+  if (!row || row.status !== 'Active') return null;
+  return { account: { id: row.id, email: row.email, mustChange: !!row.must_change } };
+}
+
+export const normCode = (c) => String(c || '').trim().toUpperCase();
+export const validCode = (c) => /^[A-Z0-9][A-Z0-9_-]{1,29}$/.test(c);
 
 export function permsOf(state, user) {
   if (!user) return [];
@@ -112,11 +133,12 @@ export async function getSession(env, request, opts = {}) {
   const token = getCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner FROM sessions s JOIN accounts a ON a.id = s.account_id
+    `SELECT a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.tenant_id, t.code AS t_code, t.name AS t_name, t.status AS t_status
+     FROM sessions s JOIN accounts a ON a.id = s.account_id JOIN tenants t ON t.id = a.tenant_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
   ).bind(await sha256(token)).first();
-  if (!row || row.status !== 'Active') return null;
-  const cur = opts.state || (await readState(env.DB));
+  if (!row || row.status !== 'Active' || row.t_status !== 'Active') return null;
+  const cur = opts.state || (await readState(env.DB, row.tenant_id));
   if (!cur) return null;
   const isOwner = !!row.is_owner;
   const user = isOwner ? ownerUser(cur.state, row.email) : (cur.state.users || []).find((u) => u.id === row.user_id);
@@ -124,6 +146,8 @@ export async function getSession(env, request, opts = {}) {
   const perms = isOwner ? ['*'] : permsOf(cur.state, user);
   return {
     isOwner,
+    tid: row.tenant_id,
+    tenant: { id: row.tenant_id, code: row.t_code, name: row.t_name },
     account: { id: row.id, email: row.email, mustChange: !!row.must_change, isOwner },
     user: Object.assign({ id: user.id, name: user.name, title: user.title || '', role: user.role, status: user.status }, isOwner ? { virtual: true } : {}),
     perms,
@@ -133,18 +157,18 @@ export async function getSession(env, request, opts = {}) {
 }
 
 /** Ghi nhận đăng nhập sai; khóa tạm sau nhiều lần sai liên tiếp. */
-export async function recordFailure(db, id, failed) {
+export async function recordFailure(db, id, failed, table = 'accounts') {
   const n = (failed || 0) + 1;
   if (n >= MAX_FAILS) {
-    await db.prepare(`UPDATE accounts SET failed_count = 0, locked_until = datetime('now', '+${LOCK_MINUTES} minutes') WHERE id = ?`).bind(id).run();
+    await db.prepare(`UPDATE ${table} SET failed_count = 0, locked_until = datetime('now', '+${LOCK_MINUTES} minutes') WHERE id = ?`).bind(id).run();
     return { locked: true, minutes: LOCK_MINUTES };
   }
-  await db.prepare('UPDATE accounts SET failed_count = ? WHERE id = ?').bind(n, id).run();
+  await db.prepare(`UPDATE ${table} SET failed_count = ? WHERE id = ?`).bind(n, id).run();
   return { locked: false, left: MAX_FAILS - n };
 }
 
 export async function accountsCount(db) {
-  const r = await db.prepare('SELECT COUNT(*) AS n FROM accounts').first();
+  const r = await db.prepare('SELECT COUNT(*) AS n FROM super_accounts').first();
   return r ? r.n : 0;
 }
 

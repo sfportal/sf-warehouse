@@ -36,7 +36,7 @@ const nav = [
     if (!me) return;
     const u = me.user || { name: me.account.email, role: '' };
     document.getElementById('whoName')!.textContent = u.name;
-    document.getElementById('whoRole')!.textContent = u.role || '';
+    document.getElementById('whoRole')!.textContent = [u.role, me.tenant ? me.tenant.code : ''].filter(Boolean).join(' · ');
     document.getElementById('whoAv')!.textContent = String(u.name || '?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
     document.getElementById('who')!.hidden = false;
     if (me.isAdmin) document.querySelectorAll<HTMLElement>('[data-admin]').forEach((a) => (a.hidden = false));

@@ -1,12 +1,9 @@
 // /api/auth/status | login | logout | me | setup | password
 import {
-  json, fail, readJson, hashPassword, verifyPassword, passwordProblem, normEmail, validEmail,
-  createSession, destroySession, getSession, recordFailure, accountsCount, nextUserId, pushAudit, permsOf, isAdminPerms, OWNER_ID,
+  json, fail, readJson, hashPassword, verifyPassword, passwordProblem, normEmail, validEmail, normCode,
+  createSession, destroySession, getSession, recordFailure, accountsCount,
 } from '../../_lib/auth.js';
-import { ensureState, mutateState, SKIP } from '../../_lib/store.js';
-
-const adminsOf = (state) => (state.users || []).filter((u) => u.status === 'Active' && isAdminPerms(permsOf(state, u)))
-  .map((u) => ({ id: u.id, name: u.name, title: u.title || '' }));
+import { ensureState } from '../../_lib/store.js';
 
 export async function onRequest(context) {
   const { request, env, params } = context;
@@ -16,18 +13,18 @@ export async function onRequest(context) {
 
   if (a === 'status' && request.method === 'GET') {
     const n = await accountsCount(db);
-    const s = n ? await getSession(env, request) : null;
-    const out = { needsSetup: n === 0, loggedIn: !!s };
-    if (n === 0) out.admins = adminsOf((await ensureState(db)).state);
-    return json(out);
+    const s = await getSession(env, request);
+    return json({ needsSetup: n === 0, loggedIn: !!s });
   }
 
   if (a === 'login' && request.method === 'POST') {
     const b = await readJson(request);
     if (!b) return fail(400, 'Dữ liệu không hợp lệ.');
-    const email = normEmail(b.email), pw = String(b.password || '');
-    const acc = await db.prepare("SELECT id, pass_hash, status, user_id, must_change, is_owner, failed_count, locked_until, (locked_until > datetime('now')) AS is_locked FROM accounts WHERE email = ?").bind(email).first();
-    const bad = () => fail(401, 'Email hoặc mật khẩu không đúng.');
+    const code = normCode(b.tenant), email = normEmail(b.email), pw = String(b.password || '');
+    if (!code) return fail(400, 'Nhập mã doanh nghiệp.');
+    const bad = () => fail(401, 'Mã doanh nghiệp, email hoặc mật khẩu không đúng.');
+    const t = await db.prepare('SELECT id, status FROM tenants WHERE code = ?').bind(code).first();
+    const acc = t ? await db.prepare("SELECT id, pass_hash, status, user_id, must_change, is_owner, failed_count, locked_until, (locked_until > datetime('now')) AS is_locked FROM accounts WHERE tenant_id = ? AND email = ?").bind(t.id, email).first() : null;
     if (!acc) { await hashPassword(pw); return bad(); } // giữ thời gian phản hồi tương đương
     if (acc.is_locked) return fail(429, 'Tài khoản tạm khóa do đăng nhập sai nhiều lần. Thử lại sau ít phút.');
     if (!(await verifyPassword(pw, acc.pass_hash))) {
@@ -35,9 +32,10 @@ export async function onRequest(context) {
       if (r.locked) return fail(429, `Sai quá nhiều lần, tài khoản tạm khóa ${r.minutes} phút.`);
       return bad();
     }
+    if (t.status !== 'Active') return fail(403, 'Doanh nghiệp này đang tạm ngừng. Liên hệ nhà cung cấp dịch vụ.');
     if (acc.status !== 'Active') return fail(403, 'Tài khoản đã bị khóa. Liên hệ quản trị viên.');
     if (!acc.is_owner) {
-      const cur = await ensureState(db);
+      const cur = await ensureState(db, t.id);
       const user = (cur.state.users || []).find((u) => u.id === acc.user_id);
       if (!user || user.status !== 'Active') return fail(403, 'Nhân sự gắn với tài khoản này không còn hoạt động.');
     }
@@ -53,9 +51,10 @@ export async function onRequest(context) {
   if (a === 'me' && request.method === 'GET') {
     const s = context.data.session || (await getSession(env, request));
     if (!s) return fail(401, 'Cần đăng nhập.');
-    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin, isOwner: !!s.isOwner });
+    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin, isOwner: !!s.isOwner, tenant: s.tenant });
   }
 
+  // Lần đầu cài đặt: tạo tài khoản Superadmin (cần mã thiết lập SETUP_KEY / APP_PASSWORD).
   if (a === 'setup' && request.method === 'POST') {
     if ((await accountsCount(db)) > 0) return fail(409, 'Hệ thống đã được thiết lập.');
     const key = env.SETUP_KEY || env.APP_PASSWORD;
@@ -67,37 +66,8 @@ export async function onRequest(context) {
     const email = normEmail(b.email);
     if (!validEmail(email)) return fail(400, 'Email không hợp lệ.');
     const p = passwordProblem(b.password); if (p) return fail(400, p);
-    const passHash = await hashPassword(b.password);
-    if (b.owner) {
-      await ensureState(db);
-      const r = await db.prepare('INSERT INTO accounts (email, pass_hash, user_id, is_owner, created_by) VALUES (?, ?, ?, 1, ?)').bind(email, passHash, OWNER_ID, 'setup').run();
-      const cookie = await createSession(db, request, r.meta.last_row_id);
-      return json({ ok: true, owner: true }, 200, { 'Set-Cookie': cookie });
-    }
-    let userId;
-    try {
-      const res = await mutateState(db, (s) => {
-      if (b.userId) {
-        const u = (s.users || []).find((x) => x.id === b.userId);
-        if (!u || u.status !== 'Active' || !isAdminPerms(permsOf(s, u))) throw Object.assign(new Error('Nhân sự đã chọn không phải quản trị viên đang hoạt động.'), { status: 400 });
-        userId = u.id;
-        return SKIP;
-      }
-      const name = String(b.name || '').trim();
-      if (!name) throw Object.assign(new Error('Nhập họ tên quản trị viên.'), { status: 400 });
-      const role = Object.keys(s.roles || {}).find((k) => (s.roles[k].perms || []).includes('*')) || 'Quản trị viên';
-      const u = { id: nextUserId(s), name, title: 'Quản trị viên', role, status: 'Active' };
-      s.users.push(u);
-      pushAudit(s, u, 'Thiết lập quản trị viên', u.name, '', email);
-      return u.id;
-      }, 'setup');
-      if (!res.skipped) userId = res.out;
-    } catch (e) {
-      if (e.status) return fail(e.status, e.message);
-      throw e;
-    }
-    const r = await db.prepare('INSERT INTO accounts (email, pass_hash, user_id, created_by) VALUES (?, ?, ?, ?)').bind(email, passHash, userId, 'setup').run();
-    const cookie = await createSession(db, request, r.meta.last_row_id);
+    const r = await db.prepare('INSERT INTO super_accounts (email, pass_hash, created_by) VALUES (?, ?, ?)').bind(email, await hashPassword(b.password), 'setup').run();
+    const cookie = await createSession(db, request, r.meta.last_row_id, 'super');
     return json({ ok: true }, 200, { 'Set-Cookie': cookie });
   }
 

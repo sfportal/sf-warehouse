@@ -2,8 +2,8 @@
 import Auth from '../layouts/Auth.astro';
 ---
 <Auth title="Thiết lập lần đầu">
-  <h1>Tạo tài khoản Owner</h1>
-  <p class="sub">Hệ thống chưa có tài khoản nào. Tạo tài khoản Owner đầu tiên: toàn quyền, không gắn với nhân sự. Sau đó Owner cấp tài khoản cho nhân sự, mỗi người đăng nhập sẽ có đúng quyền theo vai trò của mình.</p>
+  <h1>Tạo tài khoản Superadmin</h1>
+  <p class="sub">Hệ thống chưa có Superadmin. Superadmin tạo và quản lý các doanh nghiệp; mỗi doanh nghiệp có chủ (Owner) và nhân sự riêng.</p>
   <div class="alert bad" id="err" role="alert"></div>
   <form id="f" novalidate>
     <div class="field">
@@ -33,11 +33,10 @@ import Auth from '../layouts/Auth.astro';
     e.preventDefault(); err.textContent = '';
     const body = {
       setupKey: (f.key as HTMLInputElement).value,
-      owner: true,
       email: (f.email as HTMLInputElement).value.trim(),
       password: (f.password as HTMLInputElement).value,
     };
-    try { await api('/api/auth/setup', { body }); location.href = '/'; }
+    try { await api('/api/auth/setup', { body }); location.href = '/super'; }
     catch (ex) { err.textContent = ex instanceof ApiError ? ex.message : 'Không kết nối được máy chủ.'; }
   });
 </script>

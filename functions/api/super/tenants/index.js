@@ -1,0 +1,39 @@
+// GET  /api/super/tenants → danh sách doanh nghiệp
+// POST /api/super/tenants → tạo doanh nghiệp mới: mã, tên, email chủ doanh nghiệp, mật khẩu tạm
+import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, normCode, validCode, OWNER_ID } from '../../../_lib/auth.js';
+import { ensureState } from '../../../_lib/store.js';
+import { handle, HttpErr, logAccount } from '../../../_lib/admin.js';
+
+export const onRequestGet = handle(async (context) => {
+  const db = context.env.DB;
+  const r = await db.prepare(
+    `SELECT t.id, t.code, t.name, t.status, t.note, t.created_at, t.created_by,
+            (SELECT COUNT(*) FROM accounts a WHERE a.tenant_id = t.id) AS accounts,
+            (SELECT group_concat(a.email, ', ') FROM accounts a WHERE a.tenant_id = t.id AND a.is_owner = 1) AS owners,
+            (SELECT MAX(a.last_login_at) FROM accounts a WHERE a.tenant_id = t.id) AS last_login_at,
+            m.rev, m.updated_at AS data_updated_at, length(m.state) AS bytes
+     FROM tenants t LEFT JOIN mi_state m ON m.id = t.id ORDER BY t.id`
+  ).all();
+  return json({ tenants: r.results || [], me: context.data.superSession.account });
+});
+
+export const onRequestPost = handle(async (context) => {
+  const { env, request, data } = context;
+  const db = env.DB;
+  const b = await readJson(request);
+  if (!b) throw new HttpErr(400, 'Dữ liệu không hợp lệ.');
+  const code = normCode(b.code), name = String(b.name || '').trim(), email = normEmail(b.ownerEmail);
+  if (!validCode(code)) throw new HttpErr(400, 'Mã doanh nghiệp gồm 2–30 ký tự chữ, số, gạch ngang hoặc gạch dưới (ví dụ: ABC, CTY-ABC).');
+  if (!name) throw new HttpErr(400, 'Nhập tên doanh nghiệp.');
+  if (!validEmail(email)) throw new HttpErr(400, 'Email chủ doanh nghiệp không hợp lệ.');
+  const p = passwordProblem(b.password); if (p) throw new HttpErr(400, p);
+  if (await db.prepare('SELECT id FROM tenants WHERE code = ?').bind(code).first()) throw new HttpErr(409, 'Mã doanh nghiệp này đã tồn tại.');
+  const by = 'super:' + data.superSession.account.email;
+  const t = await db.prepare('INSERT INTO tenants (code, name, note, created_by) VALUES (?, ?, ?, ?)').bind(code, name, String(b.note || '').trim() || null, by).run();
+  const tid = t.meta.last_row_id;
+  await ensureState(db, tid, name);
+  await db.prepare("INSERT INTO accounts (tenant_id, email, pass_hash, user_id, is_owner, must_change, created_by) VALUES (?, ?, ?, ?, 1, ?, ?)")
+    .bind(tid, email, await hashPassword(b.password), OWNER_ID, b.mustChange === false ? 0 : 1, by).run();
+  await logAccount(db, tid, by, email, 'Tạo doanh nghiệp', code + ' · ' + name);
+  return json({ ok: true, id: tid, code }, 201);
+});

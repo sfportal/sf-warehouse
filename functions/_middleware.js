@@ -1,5 +1,5 @@
 // Chặn mọi trang và API khi chưa đăng nhập (trừ trang đăng nhập, thiết lập lần đầu và file tĩnh công khai).
-import { getSession, fail } from './_lib/auth.js';
+import { getSession, getSuperSession, fail } from './_lib/auth.js';
 
 const PUBLIC = [
   /^\/login\/?$/,
@@ -8,7 +8,10 @@ const PUBLIC = [
   /^\/assets\//,
   /^\/favicon\.(ico|svg)$/,
   /^\/api\/auth\/(login|logout|status|setup)$/,
+  /^\/super\/login\/?$/,
+  /^\/api\/super\/(login|logout)$/,
 ];
+const SUPER = /^\/(super(\/|$)|api\/super\/)/;
 
 export async function onRequest(context) {
   const { request, env, next, data } = context;
@@ -24,6 +27,17 @@ export async function onRequest(context) {
   if (PUBLIC.some((re) => re.test(path))) return next();
   if (!env.DB) return fail(500, 'Chưa gắn database D1 (binding "DB").');
 
+  // Khu vực Superadmin: phiên riêng, cookie riêng.
+  if (SUPER.test(path)) {
+    const sup = await getSuperSession(env, request);
+    if (!sup) {
+      if (path.startsWith('/api/')) return fail(401, 'Cần đăng nhập Superadmin.');
+      return Response.redirect(url.origin + '/super/login', 302);
+    }
+    data.superSession = sup;
+    return noStore(await next());
+  }
+
   const session = await getSession(env, request);
   if (!session) {
     if (path.startsWith('/api/')) return fail(401, 'Cần đăng nhập.');
@@ -36,8 +50,11 @@ export async function onRequest(context) {
     return Response.redirect(url.origin + '/account?first=1', 302);
   }
   data.session = session;
-  const res = await next();
-  // Trang HTML không được lưu cache (luôn kiểm tra đăng nhập).
+  return noStore(await next());
+}
+
+// Trang HTML không được lưu cache (luôn kiểm tra đăng nhập).
+function noStore(res) {
   if ((res.headers.get('Content-Type') || '').includes('text/html')) {
     const r = new Response(res.body, res);
     r.headers.set('Cache-Control', 'no-store');

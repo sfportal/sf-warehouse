@@ -3,13 +3,17 @@ import Auth from '../layouts/Auth.astro';
 ---
 <Auth title="Đăng nhập">
   <h1>Đăng nhập</h1>
-  <p class="sub">Dùng email và mật khẩu quản trị viên đã cấp cho bạn.</p>
+  <p class="sub">Nhập mã doanh nghiệp, email và mật khẩu đã được cấp cho bạn.</p>
   <div class="alert bad" id="err" role="alert"></div>
   <div class="alert info" id="info"></div>
   <form id="f" novalidate>
     <div class="field">
+      <label for="tenant">Mã doanh nghiệp</label>
+      <input class="input" id="tenant" name="tenant" autocomplete="organization" autocapitalize="characters" spellcheck="false" required style="text-transform:uppercase" />
+    </div>
+    <div class="field">
       <label for="email">Email</label>
-      <input class="input" id="email" name="email" type="email" autocomplete="username" required autofocus />
+      <input class="input" id="email" name="email" type="email" autocomplete="username" required />
     </div>
     <div class="field">
       <label for="password">Mật khẩu</label>
@@ -17,7 +21,7 @@ import Auth from '../layouts/Auth.astro';
     </div>
     <button class="btn p" style="width:100%;height:42px" id="go" type="submit">Đăng nhập</button>
   </form>
-  <p class="auth-foot">Quên mật khẩu? Liên hệ quản trị viên để được cấp lại.</p>
+  <p class="auth-foot">Quên mật khẩu? Liên hệ quản trị viên doanh nghiệp để được cấp lại. · <a href="/super/login">Superadmin</a></p>
 </Auth>
 <script>
   import { api, ApiError, bindPwToggles } from '../lib/client';
@@ -33,17 +37,22 @@ import Auth from '../layouts/Auth.astro';
     if (s.needsSetup) location.href = '/setup';
     else if (s.loggedIn) location.href = next;
   }).catch(() => {});
+  const tIn = f.tenant as HTMLInputElement;
+  tIn.value = (params.get('t') || localStorage.getItem('sfw_tenant') || '').toUpperCase();
+  (tIn.value ? (f.email as HTMLInputElement) : tIn).focus();
   if (params.get('changed')) info.textContent = 'Đã đổi mật khẩu. Hãy đăng nhập lại.';
 
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     err.textContent = '';
+    const tenant = tIn.value.trim().toUpperCase();
     const email = (f.email as HTMLInputElement).value.trim();
     const password = (f.password as HTMLInputElement).value;
-    if (!email || !password) { err.textContent = 'Nhập email và mật khẩu.'; return; }
+    if (!tenant || !email || !password) { err.textContent = 'Nhập mã doanh nghiệp, email và mật khẩu.'; return; }
     go.disabled = true; go.textContent = 'Đang đăng nhập…';
     try {
-      const r = await api<{ mustChange: boolean }>('/api/auth/login', { body: { email, password } });
+      const r = await api<{ mustChange: boolean }>('/api/auth/login', { body: { tenant, email, password } });
+      localStorage.setItem('sfw_tenant', tenant);
       location.href = r.mustChange ? '/account?first=1' : next;
     } catch (ex) {
       err.textContent = ex instanceof ApiError ? ex.message : 'Không kết nối được máy chủ.';

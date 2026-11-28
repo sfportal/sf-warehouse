@@ -17,15 +17,15 @@ export function handle(fn) {
     try { return await fn(context); }
     catch (e) {
       if (e instanceof HttpErr) return fail(e.status, e.message);
-      if (String(e.message || '').includes('UNIQUE constraint failed: accounts.email')) return fail(409, 'Email này đã được dùng cho tài khoản khác.');
+      if (String(e.message || '').includes('accounts.email')) return fail(409, 'Email này đã được dùng cho tài khoản khác.');
       console.error(e);
       return fail(500, 'Lỗi hệ thống: ' + e.message);
     }
   };
 }
 
-export async function logAccount(db, actor, target, action, detail) {
+export async function logAccount(db, tid, actor, target, action, detail) {
   try {
-    await db.prepare('INSERT INTO account_log (actor, target, action, detail) VALUES (?, ?, ?, ?)').bind(actor || null, target || null, action, detail || null).run();
+    await db.prepare('INSERT INTO account_log (tenant_id, actor, target, action, detail) VALUES (?, ?, ?, ?, ?)').bind(tid ?? null, actor || null, target || null, action, detail || null).run();
   } catch (e) { console.error('account_log', e); }
 }

@@ -9,6 +9,7 @@ import Portal from '../layouts/Portal.astro';
       <div class="card-h"><h2>Thông tin</h2></div>
       <div class="card-b">
         <table class="t"><tbody>
+          <tr><td class="muted">Doanh nghiệp</td><td id="iTenant">—</td></tr>
           <tr><td class="muted">Họ tên</td><td><b id="iName">—</b></td></tr>
           <tr><td class="muted">Email</td><td id="iEmail">—</td></tr>
           <tr><td class="muted">Chức vụ</td><td id="iTitle">—</td></tr>
@@ -42,6 +43,7 @@ import Portal from '../layouts/Portal.astro';
     if (me.account.mustChange) document.getElementById('first')!.hidden = false;
     document.getElementById('iName')!.textContent = me.user?.name || '—';
     document.getElementById('iEmail')!.textContent = me.account.email;
+    if (me.tenant) document.getElementById('iTenant')!.textContent = me.tenant.name + ' (mã ' + me.tenant.code + ')';
     document.getElementById('iTitle')!.textContent = me.user?.title || '—';
     document.getElementById('iRole')!.textContent = me.user?.role || '—';
     document.getElementById('iPerms')!.textContent = me.perms.length ? me.perms.map((p) => PERM_LABEL[p] || p).join(', ') : 'Chỉ xem';

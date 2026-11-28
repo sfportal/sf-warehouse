@@ -8,12 +8,13 @@ import pkg from '../../../package.json';
 export const onRequestGet = handle(async (context) => {
   const db = context.env.DB;
   const s = context.data.session;
-  const row = await db.prepare('SELECT rev, updated_at, length(state) AS bytes FROM mi_state WHERE id = 1').first();
+  const row = await db.prepare('SELECT rev, updated_at, length(state) AS bytes FROM mi_state WHERE id = ?').bind(s.tid).first();
   return json({
     app: { version: pkg.version, commit: context.env.CF_PAGES_COMMIT_SHA || null, branch: context.env.CF_PAGES_BRANCH || null },
     data: row ? { rev: row.rev, updatedAt: row.updated_at, bytes: row.bytes } : null,
-    snapshots: s.isAdmin ? await listSnapshots(db) : [],
+    snapshots: s.isAdmin ? await listSnapshots(db, s.tid) : [],
     canManage: s.isAdmin,
+    tenant: s.tenant,
   });
 });
 
@@ -22,6 +23,6 @@ export const onRequestPost = handle(async (context) => {
   const b = (await readJson(context.request)) || {};
   const label = String(b.label || '').trim().slice(0, 120);
   if (!label) throw new HttpErr(400, 'Đặt tên cho bản lưu (ví dụ: Chốt sổ tháng 11).');
-  const id = await createSnapshot(context.env.DB, { label, kind: 'manual', by: context.data.session.account.email });
+  const id = await createSnapshot(context.env.DB, context.data.session.tid, { label, kind: 'manual', by: context.data.session.account.email });
   return json({ ok: true, id }, 201);
 });

@@ -20,17 +20,17 @@ export async function onRequestPost(context) {
 
   try {
     if (params.fn === 'mi_get_state') {
-      const cur = await ensureState(db);
+      const cur = await ensureState(db, s.tid);
       const state = stripSecrets(cur.state);
       if (s.isOwner) state.users = (state.users || []).concat([s.user]); // Owner: hồ sơ ảo, không lưu
       state.currentUser = s.user.id; // mỗi người dùng thấy chính mình là người đang đăng nhập
-      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms });
+      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms, tenant: s.tenant });
     }
 
     if (params.fn === 'mi_put_state') {
       const next = body.p_state;
       if (!validState(next)) return json({ ok: false, code: 'INVALID' });
-      const cur = await ensureState(db);
+      const cur = await ensureState(db, s.tid);
       if (body.p_rev == null || +body.p_rev !== +cur.rev) return json({ ok: false, code: 'CONFLICT', rev: cur.rev });
 
       // Hồ sơ ảo của Owner không bao giờ được lưu vào danh sách nhân sự.
@@ -61,9 +61,9 @@ export async function onRequestPost(context) {
         const o = u && old.find((x) => x.id === u.id);
         return o && o.passHash && u.passHash === undefined ? Object.assign({}, u, { passHash: o.passHash }) : u;
       });
-      const rev = await writeState(db, next, cur.rev, s.account.email);
+      const rev = await writeState(db, s.tid, next, cur.rev, s.account.email);
       if (rev == null) {
-        const now = await db.prepare('SELECT rev FROM mi_state WHERE id = 1').first();
+        const now = await db.prepare('SELECT rev FROM mi_state WHERE id = ?').bind(s.tid).first();
         return json({ ok: false, code: 'CONFLICT', rev: now ? now.rev : null });
       }
       return json({ ok: true, rev });

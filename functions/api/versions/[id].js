@@ -7,7 +7,7 @@ import { requireAdmin, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 
 export const onRequestGet = handle(async (context) => {
   const deny = requireAdmin(context); if (deny) return deny;
-  const snap = await readSnapshot(context.env.DB, +context.params.id);
+  const snap = await readSnapshot(context.env.DB, context.data.session.tid, +context.params.id);
   if (!snap) throw new HttpErr(404, 'Không tìm thấy bản lưu.');
   const name = `sf-warehouse-ban-luu-${snap.id}-${String(snap.created_at).slice(0, 10)}.json`;
   return new Response(JSON.stringify(stripSecrets(snap.state), null, 1), {
@@ -20,15 +20,15 @@ export const onRequestPost = handle(async (context) => {
   const b = (await readJson(context.request)) || {};
   if (b.action !== 'restore') throw new HttpErr(400, 'Thao tác không hợp lệ.');
   if (b.confirm !== 'KHOI-PHUC') throw new HttpErr(400, 'Cần xác nhận khôi phục.');
-  const r = await restoreSnapshot(context.env.DB, +context.params.id, context.data.session.account.email);
+  const r = await restoreSnapshot(context.env.DB, context.data.session.tid, +context.params.id, context.data.session.account.email);
   if (!r) throw new HttpErr(404, 'Không tìm thấy bản lưu.');
-  await logAccount(context.env.DB, context.data.session.account.email, 'du-lieu', 'Khôi phục dữ liệu', 'bản #' + context.params.id);
+  await logAccount(context.env.DB, context.data.session.tid, context.data.session.account.email, 'du-lieu', 'Khôi phục dữ liệu', 'bản #' + context.params.id);
   return json({ ok: true, rev: r.rev });
 });
 
 export const onRequestDelete = handle(async (context) => {
   const deny = requireAdmin(context); if (deny) return deny;
-  const r = await context.env.DB.prepare('DELETE FROM mi_state_backups WHERE id = ?').bind(+context.params.id).run();
+  const r = await context.env.DB.prepare('DELETE FROM mi_state_backups WHERE id = ? AND tenant_id = ?').bind(+context.params.id, context.data.session.tid).run();
   if (!r.meta.changes) throw new HttpErr(404, 'Không tìm thấy bản lưu.');
   return json({ ok: true });
 });

@@ -1,0 +1,152 @@
+---
+import Base from '../../layouts/Base.astro';
+import Logo from '../../components/Logo.astro';
+---
+<Base title="Superadmin · Doanh nghiệp">
+  <header class="top">
+    <a href="/super" class="brand"><Logo /><div><b>Salefronts</b><small>Superadmin</small></div></a>
+    <nav aria-label="Điều hướng"><a href="/super" class="on" aria-current="page">Doanh nghiệp</a></nav>
+    <span class="sp"></span>
+    <div class="who">
+      <span class="av">S</span>
+      <span class="txt"><b id="whoName">Superadmin</b><small>Quản lý hệ thống</small></span>
+      <button class="btn sm" id="pwBtn" type="button">Đổi mật khẩu</button>
+      <button class="btn sm" id="logoutBtn" type="button">Đăng xuất</button>
+    </div>
+  </header>
+  <main class="page">
+    <div class="page-h">
+      <div><h1>Doanh nghiệp</h1><p>Tạo doanh nghiệp và cấp mã doanh nghiệp, email chủ doanh nghiệp, mật khẩu. Mỗi doanh nghiệp có dữ liệu kho, nhân sự và lịch sử riêng.</p></div>
+      <div class="toolbar"><button class="btn p" id="addBtn" type="button">+ Tạo doanh nghiệp</button></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <section class="card">
+      <div class="card-h">
+        <h2>Danh sách doanh nghiệp</h2>
+        <div class="toolbar"><input class="input" id="q" type="search" placeholder="Tìm mã, tên, email…" aria-label="Tìm kiếm" /></div>
+      </div>
+      <div class="tw"><table class="t">
+        <thead><tr><th>Mã</th><th>Doanh nghiệp</th><th>Chủ doanh nghiệp</th><th class="n">Tài khoản</th><th>Dữ liệu cập nhật</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody>
+      </table></div>
+    </section>
+  </main>
+
+  <dialog id="dlg">
+    <form id="df" method="dialog" novalidate>
+      <h3 id="dTitle"></h3>
+      <div class="alert bad" id="dErr" role="alert"></div>
+      <div id="dBody"></div>
+      <div class="acts"><button class="btn" type="button" id="dCancel">Hủy</button><button class="btn p" id="dOk" type="submit">Lưu</button></div>
+    </form>
+  </dialog>
+</Base>
+
+<script>
+  import { api, esc, fmtTime, toast, bindPwToggles } from '../../lib/client';
+
+  type T = { id: number; code: string; name: string; status: string; note: string | null; created_at: string; accounts: number; owners: string | null; last_login_at: string | null; rev: number | null; data_updated_at: string | null; bytes: number | null };
+  let LIST: T[] = [];
+  const $ = (id: string) => document.getElementById(id)!;
+  const dlg = $('dlg') as HTMLDialogElement;
+  const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+
+  function genPassword() {
+    const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', d = '23456789';
+    const r = crypto.getRandomValues(new Uint32Array(10));
+    let s = '';
+    for (let i = 0; i < 10; i++) s += (i % 4 === 3 ? d : a)[r[i] % (i % 4 === 3 ? d.length : a.length)];
+    return s;
+  }
+  const pwField = (label: string) => `<div class="field"><label for="fPw">${label}</label><div class="pw"><input class="input" id="fPw" value="${genPassword()}" autocomplete="new-password" /><button type="button">Ẩn</button></div><small>Mật khẩu tạm đã tạo sẵn; chủ doanh nghiệp phải đổi ở lần đăng nhập đầu. Gửi cho họ qua kênh an toàn.</small></div>`;
+
+  async function load() {
+    const r = await api<{ tenants: T[]; me: { email: string } }>('/api/super/tenants');
+    LIST = r.tenants;
+    $('whoName').textContent = r.me.email;
+    render();
+  }
+
+  function render() {
+    const q = (val('q') || '').trim().toLowerCase();
+    const active = LIST.filter((t) => t.status === 'Active').length;
+    $('stats').innerHTML = [[LIST.length, 'Doanh nghiệp'], [active, 'Đang hoạt động'], [LIST.length - active, 'Tạm ngừng'], [LIST.reduce((n, t) => n + t.accounts, 0), 'Tài khoản đăng nhập']]
+      .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+    const rows = LIST.filter((t) => !q || (t.code + ' ' + t.name + ' ' + (t.owners || '')).toLowerCase().includes(q));
+    $('rows').innerHTML = rows.length ? rows.map((t) => `<tr>
+      <td><b>${esc(t.code)}</b></td>
+      <td>${esc(t.name)}${t.note ? `<br><small class="muted">${esc(t.note)}</small>` : ''}</td>
+      <td>${t.owners ? esc(t.owners) : '<span class="muted">Chưa có</span>'}</td>
+      <td class="n">${t.accounts}</td>
+      <td class="muted">${fmtTime(t.data_updated_at)}${t.last_login_at ? `<br><small>Đăng nhập: ${fmtTime(t.last_login_at)}</small>` : ''}</td>
+      <td>${t.status === 'Active' ? '<span class="pill ok">Hoạt động</span>' : '<span class="pill bad">Tạm ngừng</span>'}</td>
+      <td class="n"><button class="btn sm" data-act="edit" data-id="${t.id}">Sửa</button> <button class="btn sm" data-act="owner" data-id="${t.id}">Mật khẩu chủ</button> ${t.status === 'Active' ? `<button class="btn sm d" data-act="suspend" data-id="${t.id}">Tạm ngừng</button>` : `<button class="btn sm" data-act="resume" data-id="${t.id}">Mở lại</button>`}</td>
+    </tr>`).join('') : '<tr><td colspan="7" class="empty">Không có doanh nghiệp nào khớp.</td></tr>';
+  }
+
+  let onSubmit: (() => Promise<void>) | null = null;
+  function open(title: string, html: string, okLabel: string, fn: () => Promise<void>) {
+    $('dTitle').textContent = title; $('dBody').innerHTML = html; $('dErr').textContent = ''; $('dOk').textContent = okLabel;
+    onSubmit = fn; bindPwToggles($('dBody')); dlg.showModal();
+  }
+  $('dCancel').addEventListener('click', () => dlg.close());
+  $('df').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!onSubmit) return;
+    const ok = $('dOk') as HTMLButtonElement; ok.disabled = true;
+    try { await onSubmit(); dlg.close(); await load(); }
+    catch (ex) { $('dErr').textContent = ex instanceof Error ? ex.message : 'Lỗi'; }
+    finally { ok.disabled = false; }
+  });
+
+  $('addBtn').addEventListener('click', () => open('Tạo doanh nghiệp', `
+    <div class="row2">
+      <div class="field"><label for="fCode">Mã doanh nghiệp</label><input class="input" id="fCode" placeholder="VD: CTY-ABC" style="text-transform:uppercase" spellcheck="false" /><small>Dùng khi đăng nhập. Chữ, số, gạch ngang.</small></div>
+      <div class="field"><label for="fName">Tên doanh nghiệp</label><input class="input" id="fName" /></div>
+    </div>
+    <div class="field"><label for="fEmail">Email chủ doanh nghiệp</label><input class="input" id="fEmail" type="email" autocomplete="off" /></div>
+    ${pwField('Mật khẩu tạm')}
+    <div class="field"><label for="fNote">Ghi chú (không bắt buộc)</label><input class="input" id="fNote" /></div>`, 'Tạo doanh nghiệp', async () => {
+    const body = { code: val('fCode'), name: val('fName'), ownerEmail: val('fEmail'), password: val('fPw'), note: val('fNote') };
+    await api('/api/super/tenants', { body });
+    toast('Đã tạo doanh nghiệp ' + body.code.toUpperCase());
+  }));
+
+  $('q').addEventListener('input', render);
+  $('rows').addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null;
+    if (!b) return;
+    const t = LIST.find((x) => x.id === +b.dataset.id!);
+    if (!t) return;
+    const patch = (body: any) => api('/api/super/tenants/' + t.id, { method: 'PATCH', body });
+    if (b.dataset.act === 'edit') {
+      open('Sửa doanh nghiệp · ' + t.code, `
+        <div class="field"><label for="fName">Tên doanh nghiệp</label><input class="input" id="fName" value="${esc(t.name)}" /></div>
+        <div class="field"><label for="fNote">Ghi chú</label><input class="input" id="fNote" value="${esc(t.note || '')}" /></div>
+        <p class="muted" style="margin:0">Mã doanh nghiệp <b>${esc(t.code)}</b> không đổi được vì nhân sự đang dùng để đăng nhập.</p>`, 'Lưu', async () => {
+        await patch({ name: val('fName'), note: val('fNote') }); toast('Đã lưu');
+      });
+    } else if (b.dataset.act === 'owner') {
+      const first = (t.owners || '').split(',')[0].trim();
+      open('Mật khẩu chủ doanh nghiệp · ' + t.code, `
+        <div class="field"><label for="fEmail">Email chủ doanh nghiệp</label><input class="input" id="fEmail" type="email" value="${esc(first)}" /><small>Email đã có: đặt lại mật khẩu. Email mới: thêm một chủ doanh nghiệp.</small></div>
+        ${pwField('Mật khẩu tạm mới')}`, 'Lưu', async () => {
+        await patch({ ownerEmail: val('fEmail'), ownerPassword: val('fPw') }); toast('Đã cập nhật chủ doanh nghiệp');
+      });
+    } else if (b.dataset.act === 'suspend') {
+      if (!confirm(`Tạm ngừng ${t.code}? Mọi người dùng của doanh nghiệp này bị đăng xuất và không đăng nhập được cho đến khi mở lại. Dữ liệu vẫn được giữ.`)) return;
+      try { await patch({ status: 'Suspended' }); toast('Đã tạm ngừng ' + t.code); load(); } catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
+    } else if (b.dataset.act === 'resume') {
+      try { await patch({ status: 'Active' }); toast('Đã mở lại ' + t.code); load(); } catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
+    }
+  });
+
+  $('pwBtn').addEventListener('click', () => open('Đổi mật khẩu Superadmin', `
+    <div class="field"><label for="fOld">Mật khẩu hiện tại</label><div class="pw"><input class="input" id="fOld" type="password" autocomplete="current-password" /><button type="button">Hiện</button></div></div>
+    <div class="field"><label for="fNew">Mật khẩu mới</label><div class="pw"><input class="input" id="fNew" type="password" autocomplete="new-password" /><button type="button">Hiện</button></div><small>Tối thiểu 8 ký tự, có cả chữ và số.</small></div>`, 'Đổi mật khẩu', async () => {
+    await api('/api/super/password', { body: { oldPassword: val('fOld'), newPassword: val('fNew') } }); toast('Đã đổi mật khẩu');
+  }));
+  $('logoutBtn').addEventListener('click', async () => { try { await api('/api/super/logout', { method: 'POST' }); } catch (e) {} location.href = '/super/login'; });
+
+  load().catch((e) => toast(e instanceof Error ? e.message : 'Lỗi', true));
+</script>

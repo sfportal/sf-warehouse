@@ -4,8 +4,8 @@ import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, p
 import { mutateState, SKIP } from '../../_lib/store.js';
 import { requireAdmin, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 
-async function load(db, id) {
-  const a = await db.prepare('SELECT id, email, user_id, status, is_owner FROM accounts WHERE id = ?').bind(+id).first();
+async function load(db, tid, id) {
+  const a = await db.prepare('SELECT id, email, user_id, status, is_owner FROM accounts WHERE id = ? AND tenant_id = ?').bind(+id, tid).first();
   if (!a) throw new HttpErr(404, 'Không tìm thấy tài khoản.');
   return a;
 }
@@ -14,7 +14,8 @@ export const onRequestPatch = handle(async (context) => {
   const deny = requireAdmin(context); if (deny) return deny;
   const { env, request, params, data } = context;
   const db = env.DB;
-  const a = await load(db, params.id);
+  const tid = data.session.tid;
+  const a = await load(db, tid, params.id);
   const b = await readJson(request);
   if (!b) throw new HttpErr(400, 'Dữ liệu không hợp lệ.');
   const self = a.id === data.session.account.id;
@@ -43,9 +44,9 @@ export const onRequestPatch = handle(async (context) => {
   // Vai trò / chức vụ / trạng thái của nhân sự nằm trong dữ liệu kho.
   if (b.role !== undefined || b.title !== undefined || b.name !== undefined) {
     notes.push('hồ sơ nhân sự');
-    const ownerRow = await db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE is_owner = 1 AND status = 'Active'").first();
+    const ownerRow = await db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE tenant_id = ? AND is_owner = 1 AND status = 'Active'").bind(tid).first();
     const hasOwner = (ownerRow?.n || 0) > 0;
-    await mutateState(db, (s) => {
+    await mutateState(db, tid, (s) => {
       const u = (s.users || []).find((x) => x.id === a.user_id);
       if (!u) throw new HttpErr(404, 'Nhân sự gắn với tài khoản không còn tồn tại.');
       const before = JSON.stringify(u);
@@ -68,7 +69,7 @@ export const onRequestPatch = handle(async (context) => {
     if (b.status === 'Locked' || b.password !== undefined) stmts.push(db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id));
     await db.batch(stmts);
   }
-  if (notes.length) await logAccount(db, data.session.account.email, a.email, 'Sửa tài khoản', notes.join(', '));
+  if (notes.length) await logAccount(db, tid, data.session.account.email, a.email, 'Sửa tài khoản', notes.join(', '));
   return json({ ok: true });
 });
 
@@ -76,13 +77,14 @@ export const onRequestDelete = handle(async (context) => {
   const deny = requireAdmin(context); if (deny) return deny;
   const { env, params, data } = context;
   const db = env.DB;
-  const a = await load(db, params.id);
+  const tid = data.session.tid;
+  const a = await load(db, tid, params.id);
   if (a.id === data.session.account.id) throw new HttpErr(409, 'Không thể thu hồi tài khoản bạn đang dùng.');
   if (a.is_owner && !data.session.isOwner) throw new HttpErr(403, 'Chỉ Owner mới được thu hồi tài khoản Owner.');
   await db.batch([
     db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id),
     db.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id),
   ]);
-  await logAccount(db, data.session.account.email, a.email, 'Thu hồi tài khoản', '');
+  await logAccount(db, tid, data.session.account.email, a.email, 'Thu hồi tài khoản', '');
   return json({ ok: true });
 });

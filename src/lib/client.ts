@@ -4,6 +4,8 @@ export type Me = {
   user: { id: string; name: string; title?: string; role: string; status: string } | null;
   perms: string[];
   isAdmin: boolean;
+  isOwner?: boolean;
+  tenant?: { id: number; code: string; name: string };
 };
 
 export class ApiError extends Error {
@@ -20,8 +22,8 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     credentials: 'same-origin',
   });
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && !path.startsWith('/api/auth/login')) {
-    location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search);
+  if (r.status === 401 && !/^\/api\/(auth|super)\/login/.test(path)) {
+    location.href = path.startsWith('/api/super/') ? '/super/login' : '/login?next=' + encodeURIComponent(location.pathname + location.search);
   }
   if (!r.ok) throw new ApiError(r.status, data.message || 'Lỗi ' + r.status, data);
   return data as T;

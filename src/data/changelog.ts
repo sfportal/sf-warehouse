@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.2.0',
+    date: '2026-11-28',
+    title: 'Nhiều doanh nghiệp và Superadmin',
+    changes: [
+      'Mỗi doanh nghiệp có dữ liệu kho, nhân sự, tài khoản và lịch sử dữ liệu riêng, tách biệt hoàn toàn.',
+      'Đăng nhập doanh nghiệp gồm mã doanh nghiệp, email và mật khẩu; trình duyệt nhớ mã doanh nghiệp cho lần sau.',
+      'Cổng Superadmin (/super): tạo doanh nghiệp với mã, tên, email chủ doanh nghiệp và mật khẩu tạm; sửa tên, tạm ngừng / mở lại, đặt lại mật khẩu chủ doanh nghiệp.',
+      'Dữ liệu hiện có chuyển thành doanh nghiệp SALEFRONTS; Owner đầu tiên trở thành Superadmin.',
+    ],
+  },
+  {
     version: '2.1.0',
     date: '2026-11-28',
     title: 'Tài khoản Owner và nhận diện Salefronts',
