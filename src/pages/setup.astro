@@ -8,7 +8,7 @@ import Auth from '../layouts/Auth.astro';
   <form id="f" novalidate>
     <div class="field">
       <label for="key">Mã thiết lập</label>
-      <input class="input" id="key" name="key" type="password" autocomplete="off" required />
+      <input class="input" id="key" name="key" type="password" autocomplete="one-time-code" spellcheck="false" autocapitalize="off" required />
       <small>Là giá trị biến SETUP_KEY (hoặc APP_PASSWORD) đã đặt trên Cloudflare.</small>
     </div>
     <div class="field">

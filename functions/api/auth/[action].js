@@ -62,7 +62,8 @@ export async function onRequest(context) {
     if (!key) return fail(403, 'Chưa đặt biến SETUP_KEY trên Cloudflare nên không thể thiết lập.');
     const b = await readJson(request);
     if (!b) return fail(400, 'Dữ liệu không hợp lệ.');
-    if (String(b.setupKey || '') !== key) return fail(403, 'Mã thiết lập không đúng.');
+    const norm = (v) => String(v || '').normalize('NFC').trim();
+    if (!norm(key) || norm(b.setupKey) !== norm(key)) { await new Promise((r) => setTimeout(r, 800)); return fail(403, 'Mã thiết lập không đúng.'); }
     const email = normEmail(b.email);
     if (!validEmail(email)) return fail(400, 'Email không hợp lệ.');
     const p = passwordProblem(b.password); if (p) return fail(400, p);
