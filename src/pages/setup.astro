@@ -1,0 +1,60 @@
+---
+import Auth from '../layouts/Auth.astro';
+---
+<Auth title="Thiết lập lần đầu">
+  <h1>Thiết lập quản trị viên</h1>
+  <p class="sub">Hệ thống chưa có tài khoản nào. Tạo tài khoản quản trị viên đầu tiên.</p>
+  <div class="alert bad" id="err" role="alert"></div>
+  <form id="f" novalidate>
+    <div class="field">
+      <label for="key">Mã thiết lập</label>
+      <input class="input" id="key" name="key" type="password" autocomplete="off" required />
+      <small>Là giá trị biến SETUP_KEY (hoặc APP_PASSWORD) đã đặt trên Cloudflare.</small>
+    </div>
+    <div class="field">
+      <label for="user">Gắn với nhân sự</label>
+      <select class="input" id="user" name="user"><option value="">Đang tải…</option></select>
+      <small>Chọn người có vai trò Quản trị viên, hoặc tạo mới.</small>
+    </div>
+    <div class="field" id="nameWrap" hidden>
+      <label for="name">Họ tên</label>
+      <input class="input" id="name" name="name" />
+    </div>
+    <div class="field">
+      <label for="email">Email đăng nhập</label>
+      <input class="input" id="email" name="email" type="email" autocomplete="username" required />
+    </div>
+    <div class="field">
+      <label for="password">Mật khẩu</label>
+      <div class="pw"><input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required /><button type="button">Hiện</button></div>
+      <small>Tối thiểu 8 ký tự.</small>
+    </div>
+    <button class="btn p" style="width:100%;height:42px" id="go" type="submit">Tạo tài khoản và đăng nhập</button>
+  </form>
+</Auth>
+<script>
+  import { api, ApiError, bindPwToggles, esc } from '../lib/client';
+  bindPwToggles();
+  const f = document.getElementById('f') as HTMLFormElement;
+  const err = document.getElementById('err')!;
+  const sel = document.getElementById('user') as HTMLSelectElement;
+  const nameWrap = document.getElementById('nameWrap')!;
+  api<{ needsSetup: boolean; admins: { id: string; name: string; title?: string }[] }>('/api/auth/status').then((s) => {
+    if (!s.needsSetup) { location.href = '/login'; return; }
+    sel.innerHTML = s.admins.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}${u.title ? ' · ' + esc(u.title) : ''}</option>`).join('') + '<option value="">+ Tạo nhân sự quản trị mới</option>';
+    nameWrap.hidden = !!sel.value;
+  });
+  sel.addEventListener('change', () => { nameWrap.hidden = !!sel.value; });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault(); err.textContent = '';
+    const body = {
+      setupKey: (f.key as HTMLInputElement).value,
+      userId: sel.value || null,
+      name: (f.elements.namedItem('name') as HTMLInputElement).value.trim(),
+      email: (f.email as HTMLInputElement).value.trim(),
+      password: (f.password as HTMLInputElement).value,
+    };
+    try { await api('/api/auth/setup', { body }); location.href = '/'; }
+    catch (ex) { err.textContent = ex instanceof ApiError ? ex.message : 'Không kết nối được máy chủ.'; }
+  });
+</script>

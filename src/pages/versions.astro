@@ -1,0 +1,88 @@
+---
+import Portal from '../layouts/Portal.astro';
+import { CHANGELOG } from '../data/changelog';
+import { APP_VERSION, BUILD_TIME } from '../lib/version';
+---
+<Portal title="Phiên bản" active="versions">
+  <div class="page-h">
+    <div><h1>Phiên bản</h1><p>Phiên bản ứng dụng, nhật ký thay đổi và lịch sử dữ liệu kho.</p></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>v{APP_VERSION}</b><span>Phiên bản ứng dụng</span></div>
+    <div class="stat"><b id="sCommit">—</b><span>Mã build</span></div>
+    <div class="stat"><b id="sRev">—</b><span>Phiên bản dữ liệu (số lần lưu)</span></div>
+    <div class="stat"><b id="sUpd" style="font-size:16px">—</b><span>Dữ liệu cập nhật lúc</span></div>
+  </div>
+
+  <section class="card" id="snapCard" hidden>
+    <div class="card-h">
+      <h2>Lịch sử dữ liệu</h2>
+      <form class="toolbar" id="snapForm">
+        <input class="input" id="snapLabel" maxlength="120" placeholder="Tên bản lưu, ví dụ: Chốt sổ tháng 11" aria-label="Tên bản lưu" />
+        <button class="btn p" type="submit">Tạo bản lưu</button>
+      </form>
+    </div>
+    <div class="card-b" style="padding-bottom:0"><div class="alert info">Hệ thống tự lưu một bản mỗi giờ khi có thay đổi (giữ 48 bản gần nhất). Bản bạn tạo bằng tay được giữ lâu dài. Khôi phục sẽ tự lưu bản hiện tại trước, nên luôn quay lại được.</div></div>
+    <div class="tw"><table class="t">
+      <thead><tr><th>#</th><th>Tên</th><th>Loại</th><th class="n">Dữ liệu</th><th>Người tạo</th><th>Thời gian</th><th></th></tr></thead>
+      <tbody id="snaps"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h2>Nhật ký thay đổi</h2><span class="muted" style="font-size:12px">Build {BUILD_TIME.slice(0, 16).replace('T', ' ')} UTC</span></div>
+    <div class="card-b">
+      {CHANGELOG.map((r) => (
+        <div class={'rel' + (r.version === APP_VERSION ? ' cur' : '')}>
+          <h3>v{r.version} · {r.title} {r.version === APP_VERSION && <span class="pill ok">Đang dùng</span>}</h3>
+          <small class="muted">{r.date}</small>
+          <ul>{r.changes.map((c) => <li>{c}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </section>
+</Portal>
+
+<script>
+  import { api, esc, fmtTime, toast } from '../lib/client';
+  const $ = (id: string) => document.getElementById(id)!;
+  const KIND: Record<string, string> = { auto: '<span class="pill">Tự động</span>', manual: '<span class="pill ok">Bản lưu</span>', 'before-restore': '<span class="pill warn">Trước khôi phục</span>' };
+  type Snap = { id: number; label: string | null; rev: number | null; kind: string; created_by: string | null; created_at: string; bytes: number };
+
+  async function load() {
+    const v = await api<{ app: { version: string; commit: string | null; branch: string | null }; data: { rev: number; updatedAt: string } | null; snapshots: Snap[]; canManage: boolean }>('/api/versions');
+    $('sCommit').textContent = v.app.commit ? v.app.commit.slice(0, 7) : 'local';
+    $('sRev').textContent = v.data ? '#' + v.data.rev : '—';
+    $('sUpd').textContent = v.data ? fmtTime(v.data.updatedAt) : '—';
+    if (!v.canManage) return;
+    $('snapCard').hidden = false;
+    $('snaps').innerHTML = v.snapshots.length ? v.snapshots.map((s) => `<tr>
+      <td class="muted">${s.id}</td><td><b>${esc(s.label || '—')}</b></td><td>${KIND[s.kind] || esc(s.kind)}</td>
+      <td class="n">${s.rev != null ? '#' + s.rev : '—'} · ${(s.bytes / 1024).toFixed(1)} KB</td>
+      <td class="muted">${esc(s.created_by || 'hệ thống')}</td><td>${fmtTime(s.created_at)}</td>
+      <td class="n"><a class="btn sm" href="/api/versions/${s.id}">Tải về</a> <button class="btn sm" data-act="restore" data-id="${s.id}">Khôi phục</button> ${s.kind !== 'auto' ? `<button class="btn sm d" data-act="del" data-id="${s.id}">Xóa</button>` : ''}</td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty">Chưa có bản lưu nào. Bản tự động sẽ xuất hiện sau lần lưu dữ liệu đầu tiên.</td></tr>';
+  }
+
+  $('snapForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const label = ($('snapLabel') as HTMLInputElement).value.trim();
+    try { await api('/api/versions', { body: { label } }); ($('snapLabel') as HTMLInputElement).value = ''; toast('Đã tạo bản lưu'); load(); }
+    catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
+  });
+  $('snaps').addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null;
+    if (!b) return;
+    const id = b.dataset.id;
+    if (b.dataset.act === 'restore') {
+      if (!confirm(`Khôi phục toàn bộ dữ liệu kho về bản #${id}?\n\nBản hiện tại sẽ được tự lưu trước. Những người đang mở ứng dụng sẽ cần tải lại trang.`)) return;
+      try { await api('/api/versions/' + id, { body: { action: 'restore', confirm: 'KHOI-PHUC' } }); toast('Đã khôi phục dữ liệu'); load(); }
+      catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
+    } else if (b.dataset.act === 'del') {
+      if (!confirm(`Xóa bản lưu #${id}? Không thể hoàn tác.`)) return;
+      try { await api('/api/versions/' + id, { method: 'DELETE' }); toast('Đã xóa bản lưu'); load(); }
+      catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
+    }
+  });
+  load().catch((e) => toast(e.message, true));
+</script>

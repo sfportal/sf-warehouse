@@ -1,0 +1,63 @@
+---
+import Portal from '../layouts/Portal.astro';
+---
+<Portal title="Tài khoản của tôi" active="account">
+  <div class="page-h"><div><h1>Tài khoản của tôi</h1><p>Thông tin đăng nhập và đổi mật khẩu.</p></div></div>
+  <div class="alert warn" id="first" hidden>Bạn đang dùng mật khẩu tạm do quản trị viên cấp. Hãy đặt mật khẩu mới để tiếp tục.</div>
+  <div class="row2">
+    <section class="card">
+      <div class="card-h"><h2>Thông tin</h2></div>
+      <div class="card-b">
+        <table class="t"><tbody>
+          <tr><td class="muted">Họ tên</td><td><b id="iName">—</b></td></tr>
+          <tr><td class="muted">Email</td><td id="iEmail">—</td></tr>
+          <tr><td class="muted">Chức vụ</td><td id="iTitle">—</td></tr>
+          <tr><td class="muted">Vai trò</td><td id="iRole">—</td></tr>
+          <tr><td class="muted">Quyền</td><td id="iPerms" class="muted">—</td></tr>
+        </tbody></table>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Đổi mật khẩu</h2></div>
+      <div class="card-b">
+        <div class="alert bad" id="err" role="alert"></div>
+        <form id="f">
+          <div class="field"><label for="old">Mật khẩu hiện tại</label><div class="pw"><input class="input" id="old" type="password" autocomplete="current-password" required /><button type="button">Hiện</button></div></div>
+          <div class="field"><label for="n1">Mật khẩu mới</label><div class="pw"><input class="input" id="n1" type="password" autocomplete="new-password" required /><button type="button">Hiện</button></div><small>Tối thiểu 8 ký tự, có cả chữ và số.</small></div>
+          <div class="field"><label for="n2">Nhập lại mật khẩu mới</label><input class="input" id="n2" type="password" autocomplete="new-password" required /></div>
+          <button class="btn p" type="submit">Đổi mật khẩu</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</Portal>
+<script>
+  import { api, ApiError, bindPwToggles, toast } from '../lib/client';
+  import type { Me } from '../lib/client';
+  bindPwToggles();
+  const PERM_LABEL: Record<string, string> = { '*': 'Toàn quyền', master: 'Danh mục', create_receipt: 'Tạo phiếu nhập', create_cost: 'Tạo chi phí', create_outbound: 'Tạo phiếu xuất', create_return: 'Tạo hoàn hàng', create_disposal: 'Tạo hủy hàng', create_adjust: 'Tạo điều chỉnh', create_opening: 'Tạo tồn đầu kỳ', approve: 'Phê duyệt', post: 'Ghi sổ', reverse: 'Đảo chứng từ', settings: 'Cấu hình', audit: 'Xem nhật ký', import: 'Nhập Excel' };
+  if (new URLSearchParams(location.search).get('first')) document.getElementById('first')!.hidden = false;
+  document.addEventListener('me', (e) => {
+    const me = (e as CustomEvent<Me>).detail;
+    if (me.account.mustChange) document.getElementById('first')!.hidden = false;
+    document.getElementById('iName')!.textContent = me.user?.name || '—';
+    document.getElementById('iEmail')!.textContent = me.account.email;
+    document.getElementById('iTitle')!.textContent = me.user?.title || '—';
+    document.getElementById('iRole')!.textContent = me.user?.role || '—';
+    document.getElementById('iPerms')!.textContent = me.perms.length ? me.perms.map((p) => PERM_LABEL[p] || p).join(', ') : 'Chỉ xem';
+  });
+  const f = document.getElementById('f') as HTMLFormElement;
+  const err = document.getElementById('err')!;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault(); err.textContent = '';
+    const v = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+    if (v('n1') !== v('n2')) { err.textContent = 'Hai lần nhập mật khẩu mới không khớp.'; return; }
+    try {
+      await api('/api/auth/password', { body: { oldPassword: v('old'), newPassword: v('n1') } });
+      toast('Đã đổi mật khẩu');
+      f.reset();
+      if (new URLSearchParams(location.search).get('first')) setTimeout(() => (location.href = '/'), 700);
+      else document.getElementById('first')!.hidden = true;
+    } catch (ex) { err.textContent = ex instanceof ApiError ? ex.message : 'Không kết nối được máy chủ.'; }
+  });
+</script>

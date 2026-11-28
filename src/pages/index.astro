@@ -1,0 +1,25 @@
+---
+// Trang ứng dụng quản lý kho FIFO. Toàn bộ nghiệp vụ nằm trong /app/app.js (giữ nguyên quy trình gốc).
+import '../styles/tokens.css';
+import '../styles/app.css';
+import { APP_VERSION } from '../lib/version';
+---
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>MANAGEMENT INVENTORY – ERP quản lý tồn kho FIFO</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicons/favicon-180.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <meta name="app-version" content={APP_VERSION} />
+</head>
+<body>
+  <div id="app"></div>
+  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script is:inline src={`/app/app.js?v=${APP_VERSION}`}></script>
+</body>
+</html>

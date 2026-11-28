@@ -1,0 +1,33 @@
+// Nhật ký thay đổi của ứng dụng. Thêm mục mới lên đầu mỗi khi phát hành phiên bản.
+export type Release = { version: string; date: string; title: string; changes: string[] };
+
+export const CHANGELOG: Release[] = [
+  {
+    version: '2.0.0',
+    date: '2026-11-28',
+    title: 'Astro, đăng nhập email và quản lý phiên bản',
+    changes: [
+      'Chuyển giao diện sang Astro; giữ nguyên toàn bộ quy trình kho FIFO (nhập, xuất, duyệt, ghi sổ, đảo chứng từ, báo cáo).',
+      'Đăng nhập bằng email và mật khẩu; phiên đăng nhập lưu an toàn trên máy chủ, tự khóa tạm khi đăng nhập sai nhiều lần.',
+      'Trang Nhân sự & tài khoản: cấp tài khoản, đặt lại mật khẩu, khóa/mở khóa, đổi vai trò.',
+      'Máy chủ kiểm tra quyền khi lưu: tài khoản chỉ xem không sửa được dữ liệu; chỉ quản trị viên được đổi người dùng, phân quyền, cấu hình.',
+      'Bỏ ô chọn "Đăng nhập" dùng chung: mỗi người chỉ thao tác dưới tài khoản của mình.',
+      'Trang Phiên bản: số phiên bản, nhật ký thay đổi, lịch sử dữ liệu với tạo bản lưu, tải về và khôi phục.',
+    ],
+  },
+  {
+    version: '1.1.0',
+    date: '2026-11-28',
+    title: 'Chạy trên Cloudflare',
+    changes: [
+      'Chuyển từ Supabase sang Cloudflare Pages + Functions + D1.',
+      'Tự sao lưu dữ liệu mỗi giờ; chặn ghi đè khi hai người lưu cùng lúc.',
+    ],
+  },
+  {
+    version: '1.0.0',
+    date: '2026-10-27',
+    title: 'Bản đầu tiên',
+    changes: ['Ứng dụng quản lý tồn kho FIFO theo LOT và vị trí kho (bản WM-demo).'],
+  },
+];

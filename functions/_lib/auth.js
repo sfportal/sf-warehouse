@@ -1,0 +1,153 @@
+// Đăng nhập email + mật khẩu: băm mật khẩu (PBKDF2-SHA256), phiên đăng nhập lưu trong D1, cookie HttpOnly.
+import { readState } from './store.js';
+
+export const COOKIE = 'sfw_sess';
+const SESSION_DAYS = 7;
+const PBKDF2_ITER = 100000; // giới hạn tối đa của Cloudflare Workers
+const MAX_FAILS = 5;
+const LOCK_MINUTES = 15;
+
+const enc = new TextEncoder();
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+export function json(obj, status = 200, headers = {}) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, headers),
+  });
+}
+export const fail = (status, message, extra) => json(Object.assign({ message }, extra || {}), status);
+
+export async function readJson(request) {
+  try { const t = await request.text(); return t ? JSON.parse(t) : {}; } catch (e) { return null; }
+}
+
+export async function hashPassword(pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', enc.encode(String(pw)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITER }, key, 256);
+  return `pbkdf2$${PBKDF2_ITER}$${b64(salt)}$${b64(new Uint8Array(bits))}`;
+}
+
+export async function verifyPassword(pw, stored) {
+  const [t, iter, saltB64, hashB64] = String(stored || '').split('$');
+  if (t !== 'pbkdf2') return false;
+  const key = await crypto.subtle.importKey('raw', enc.encode(String(pw)), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(saltB64), iterations: +iter }, key, 256));
+  const want = unb64(hashB64);
+  if (bits.length !== want.length) return false;
+  let d = 0;
+  for (let i = 0; i < bits.length; i++) d |= bits[i] ^ want[i];
+  return d === 0;
+}
+
+export function passwordProblem(pw) {
+  pw = String(pw || '');
+  if (pw.length < 8) return 'Mật khẩu cần tối thiểu 8 ký tự.';
+  if (pw.length > 200) return 'Mật khẩu quá dài.';
+  if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return 'Mật khẩu cần có cả chữ và số.';
+  return null;
+}
+
+export const normEmail = (e) => String(e || '').trim().toLowerCase();
+export const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200;
+
+async function sha256(s) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(s))); }
+
+export function getCookie(request, name) {
+  const h = request.headers.get('Cookie') || '';
+  for (const part of h.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return null;
+}
+
+function cookieHeader(request, value, maxAge) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+export async function createSession(db, request, accountId) {
+  const token = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' }[c]));
+  const expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString().replace('T', ' ').slice(0, 19);
+  await db.batch([
+    db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at, user_agent) VALUES (?, ?, ?, ?)')
+      .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200)),
+    db.prepare("DELETE FROM sessions WHERE expires_at < datetime('now')"),
+  ]);
+  return cookieHeader(request, token, SESSION_DAYS * 86400);
+}
+
+export async function destroySession(db, request) {
+  const token = getCookie(request, COOKIE);
+  if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+  return cookieHeader(request, '', 0);
+}
+
+export function permsOf(state, user) {
+  if (!user) return [];
+  const role = (state.roles || {})[user.role];
+  return role && Array.isArray(role.perms) ? role.perms : [];
+}
+export const isAdminPerms = (perms) => perms.includes('*') || perms.includes('settings');
+
+/**
+ * Lấy phiên đăng nhập hiện tại. Trả về null nếu chưa đăng nhập, phiên hết hạn,
+ * tài khoản bị khóa, hoặc nhân sự gắn với tài khoản không còn hoạt động.
+ */
+export async function getSession(env, request, opts = {}) {
+  const token = getCookie(request, COOKIE);
+  if (!token) return null;
+  const row = await env.DB.prepare(
+    `SELECT a.id, a.email, a.user_id, a.status, a.must_change FROM sessions s JOIN accounts a ON a.id = s.account_id
+     WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
+  ).bind(await sha256(token)).first();
+  if (!row || row.status !== 'Active') return null;
+  const cur = opts.state || (await readState(env.DB));
+  const user = cur ? (cur.state.users || []).find((u) => u.id === row.user_id) : null;
+  if (!user || user.status !== 'Active') return null;
+  const perms = permsOf(cur.state, user);
+  return {
+    account: { id: row.id, email: row.email, mustChange: !!row.must_change },
+    user: { id: user.id, name: user.name, title: user.title || '', role: user.role, status: user.status },
+    perms,
+    isAdmin: isAdminPerms(perms),
+    cur,
+  };
+}
+
+/** Ghi nhận đăng nhập sai; khóa tạm sau nhiều lần sai liên tiếp. */
+export async function recordFailure(db, id, failed) {
+  const n = (failed || 0) + 1;
+  if (n >= MAX_FAILS) {
+    await db.prepare(`UPDATE accounts SET failed_count = 0, locked_until = datetime('now', '+${LOCK_MINUTES} minutes') WHERE id = ?`).bind(id).run();
+    return { locked: true, minutes: LOCK_MINUTES };
+  }
+  await db.prepare('UPDATE accounts SET failed_count = ? WHERE id = ?').bind(n, id).run();
+  return { locked: false, left: MAX_FAILS - n };
+}
+
+export async function accountsCount(db) {
+  const r = await db.prepare('SELECT COUNT(*) AS n FROM accounts').first();
+  return r ? r.n : 0;
+}
+
+export function nextUserId(state) {
+  let max = 0;
+  for (const u of state.users || []) { const m = /^U(\d+)$/.exec(u.id); if (m) max = Math.max(max, +m[1]); }
+  return 'U' + (max + 1);
+}
+
+export function pushAudit(state, by, action, doc, oldValue, newValue) {
+  state.audit = Array.isArray(state.audit) ? state.audit : [];
+  state.meta = state.meta || {};
+  state.meta.idn = (+state.meta.idn || 0) + 1;
+  state.audit.unshift({
+    id: 'A' + state.meta.idn, ts: new Date().toISOString(), doc: doc || '—', role: by ? by.role : 'Hệ thống',
+    user: by ? by.name : 'Hệ thống', action, reason: '', session: 'may-chu',
+    newValue: newValue == null ? '' : String(newValue), oldValue: oldValue == null ? '' : String(oldValue),
+  });
+}

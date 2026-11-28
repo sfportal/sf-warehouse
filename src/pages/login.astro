@@ -1,0 +1,53 @@
+---
+import Auth from '../layouts/Auth.astro';
+---
+<Auth title="Đăng nhập">
+  <h1>Đăng nhập</h1>
+  <p class="sub">Dùng email và mật khẩu quản trị viên đã cấp cho bạn.</p>
+  <div class="alert bad" id="err" role="alert"></div>
+  <div class="alert info" id="info"></div>
+  <form id="f" novalidate>
+    <div class="field">
+      <label for="email">Email</label>
+      <input class="input" id="email" name="email" type="email" autocomplete="username" required autofocus />
+    </div>
+    <div class="field">
+      <label for="password">Mật khẩu</label>
+      <div class="pw"><input class="input" id="password" name="password" type="password" autocomplete="current-password" required /><button type="button">Hiện</button></div>
+    </div>
+    <button class="btn p" style="width:100%;height:42px" id="go" type="submit">Đăng nhập</button>
+  </form>
+  <p class="auth-foot">Quên mật khẩu? Liên hệ quản trị viên để được cấp lại.</p>
+</Auth>
+<script>
+  import { api, ApiError, bindPwToggles } from '../lib/client';
+  bindPwToggles();
+  const f = document.getElementById('f') as HTMLFormElement;
+  const err = document.getElementById('err')!;
+  const info = document.getElementById('info')!;
+  const go = document.getElementById('go') as HTMLButtonElement;
+  const params = new URLSearchParams(location.search);
+  const next = (() => { const n = params.get('next') || '/'; return n.startsWith('/') && !n.startsWith('//') ? n : '/'; })();
+
+  api<{ needsSetup: boolean; loggedIn: boolean }>('/api/auth/status').then((s) => {
+    if (s.needsSetup) location.href = '/setup';
+    else if (s.loggedIn) location.href = next;
+  }).catch(() => {});
+  if (params.get('changed')) info.textContent = 'Đã đổi mật khẩu. Hãy đăng nhập lại.';
+
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.textContent = '';
+    const email = (f.email as HTMLInputElement).value.trim();
+    const password = (f.password as HTMLInputElement).value;
+    if (!email || !password) { err.textContent = 'Nhập email và mật khẩu.'; return; }
+    go.disabled = true; go.textContent = 'Đang đăng nhập…';
+    try {
+      const r = await api<{ mustChange: boolean }>('/api/auth/login', { body: { email, password } });
+      location.href = r.mustChange ? '/account?first=1' : next;
+    } catch (ex) {
+      err.textContent = ex instanceof ApiError ? ex.message : 'Không kết nối được máy chủ.';
+      go.disabled = false; go.textContent = 'Đăng nhập';
+    }
+  });
+</script>

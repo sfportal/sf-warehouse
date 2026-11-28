@@ -105,22 +105,39 @@ Bản demo này đã xóa toàn bộ thông tin kết nối database thật. Đ�
 
 ---
 
-## Chạy trên Cloudflare (Pages + Functions + D1)
+## Chạy trên Cloudflare (Astro + Pages Functions + D1) · v2
 
-Bản này không cần server Node riêng. Web tĩnh nằm trên Cloudflare Pages, API dữ liệu là Pages Functions, dữ liệu lưu trong Cloudflare D1.
+Giao diện dựng bằng **Astro** (xuất web tĩnh vào `dist/`), API là **Cloudflare Pages Functions** trong `functions/`, dữ liệu lưu ở **Cloudflare D1**.
 
 ```text
-functions/api/rpc/[fn].js   # POST /api/rpc/mi_get_state, /api/rpc/mi_put_state
-functions/_lib/store.js     # Đọc/ghi D1 (JSON nén gzip, kiểm tra rev, sao lưu tự động mỗi giờ)
-functions/_middleware.js    # Khóa trang bằng mật khẩu khi đặt APP_PASSWORD
-migrations/0001_init.sql    # Bảng mi_state, mi_state_backups
-wrangler.toml               # Cấu hình Pages + binding D1 "DB"
-scripts/build-site.mjs      # Gom file web vào dist/
+src/pages/index.astro          # Ứng dụng kho FIFO (nghiệp vụ trong public/app/app.js, giữ nguyên quy trình)
+src/pages/login.astro          # Đăng nhập email + mật khẩu
+src/pages/setup.astro          # Thiết lập quản trị viên đầu tiên (cần SETUP_KEY hoặc APP_PASSWORD)
+src/pages/account.astro        # Tài khoản của tôi, đổi mật khẩu
+src/pages/admin/accounts.astro # Nhân sự & tài khoản: cấp tài khoản, đặt lại mật khẩu, khóa, đổi vai trò
+src/pages/versions.astro       # Phiên bản, nhật ký thay đổi, lịch sử dữ liệu (tạo bản lưu, tải về, khôi phục)
+src/data/changelog.ts          # Nhật ký thay đổi (thêm mục mới khi phát hành)
+functions/_middleware.js       # Bắt buộc đăng nhập cho mọi trang/API, chống CSRF
+functions/api/auth/[action].js # status, login, logout, me, setup, password
+functions/api/accounts/        # API quản trị tài khoản (cần quyền Cấu hình)
+functions/api/versions/        # API phiên bản & bản lưu dữ liệu
+functions/api/rpc/[fn].js      # Đọc/ghi dữ liệu kho, kiểm tra quyền phía máy chủ
+migrations/                    # Bảng D1: mi_state, mi_state_backups, accounts, sessions, account_log
 ```
 
-Kết nối repo vào Cloudflare: Workers & Pages → Create → Pages → Connect to Git → chọn repo.
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Biến môi trường nên đặt: `APP_PASSWORD` (mật khẩu vào trang), tùy chọn `APP_USER`, `MI_SYNC_KEY`.
+**Phân quyền:** vai trò và quyền vẫn chỉnh trong ứng dụng (Quản trị → Phân quyền). Máy chủ kiểm tra khi lưu:
+vai trò không có quyền ghi (Chỉ xem, Kiểm toán) không lưu được; chỉ người có quyền Cấu hình mới đổi được người dùng, phân quyền, cấu hình.
 
-Chạy thử trên máy: `npm install`, `npx wrangler d1 migrations apply sf-warehouse --local`, rồi `npm run dev` và mở http://localhost:8788.
+**Biến môi trường trên Cloudflare:** `SETUP_KEY` (mã thiết lập lần đầu; nếu không đặt thì dùng `APP_PASSWORD`).
+
+**Build trên Cloudflare Pages:** Build command `npm run build`, output `dist`.
+
+**Chạy thử trên máy:**
+```bash
+npm install
+npm run db:migrate:local
+npx astro build && npx wrangler pages dev --binding SETUP_KEY=ma-thu
+# mở http://localhost:8788 → /setup để tạo quản trị viên
+```
+
+**Phát hành phiên bản mới:** tăng `version` trong `package.json`, thêm mục vào `src/data/changelog.ts`, chạy migration mới (nếu có) trước khi gộp vào `main`.

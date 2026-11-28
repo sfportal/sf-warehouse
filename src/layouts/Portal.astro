@@ -1,0 +1,46 @@
+---
+// Khung chung cho các trang quản trị: Tài khoản, Nhân sự & tài khoản, Phiên bản.
+import Base from './Base.astro';
+import Logo from '../components/Logo.astro';
+interface Props { title: string; active: 'account' | 'admin' | 'versions' }
+const { title, active } = Astro.props;
+const nav = [
+  { href: '/', label: 'Ứng dụng kho', key: 'app' },
+  { href: '/account', label: 'Tài khoản của tôi', key: 'account' },
+  { href: '/admin/accounts', label: 'Nhân sự & tài khoản', key: 'admin', admin: true },
+  { href: '/versions', label: 'Phiên bản', key: 'versions' },
+];
+---
+<Base title={title}>
+  <header class="top">
+    <a href="/" class="brand"><Logo /><div><b>SF Warehouse</b><small>Quản lý kho FIFO</small></div></a>
+    <nav aria-label="Điều hướng">
+      {nav.map((n) => (
+        <a href={n.href} class={n.key === active ? 'on' : ''} data-admin={n.admin ? '1' : undefined} hidden={n.admin ? true : undefined} aria-current={n.key === active ? 'page' : undefined}>{n.label}</a>
+      ))}
+    </nav>
+    <span class="sp"></span>
+    <div class="who" id="who" hidden>
+      <span class="av" id="whoAv"></span>
+      <span class="txt"><b id="whoName"></b><small id="whoRole"></small></span>
+      <button class="btn sm" id="logoutBtn" type="button">Đăng xuất</button>
+    </div>
+  </header>
+  <main class="page">
+    <slot />
+  </main>
+</Base>
+<script>
+  import { loadMe, logout } from '../lib/client';
+  loadMe().then((me) => {
+    if (!me) return;
+    const u = me.user || { name: me.account.email, role: '' };
+    document.getElementById('whoName')!.textContent = u.name;
+    document.getElementById('whoRole')!.textContent = u.role || '';
+    document.getElementById('whoAv')!.textContent = String(u.name || '?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
+    document.getElementById('who')!.hidden = false;
+    if (me.isAdmin) document.querySelectorAll<HTMLElement>('[data-admin]').forEach((a) => (a.hidden = false));
+    document.dispatchEvent(new CustomEvent('me', { detail: me }));
+  });
+  document.getElementById('logoutBtn')!.addEventListener('click', logout);
+</script>

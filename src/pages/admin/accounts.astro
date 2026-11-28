@@ -1,0 +1,207 @@
+---
+import Portal from '../../layouts/Portal.astro';
+---
+<Portal title="Nhân sự & tài khoản" active="admin">
+  <div class="page-h">
+    <div><h1>Nhân sự & tài khoản</h1><p>Cấp tài khoản đăng nhập bằng email, đặt lại mật khẩu, khóa tài khoản và gán vai trò cho nhân sự.</p></div>
+    <div class="toolbar">
+      <a class="btn" href="/#/admin/roles">Chỉnh phân quyền vai trò</a>
+      <button class="btn p" id="addBtn" type="button">+ Cấp tài khoản</button>
+    </div>
+  </div>
+  <div class="alert bad" id="deny" hidden>Trang này cần quyền Quản trị (Cấu hình).</div>
+  <div class="stats" id="stats"></div>
+  <section class="card">
+    <div class="card-h">
+      <h2>Danh sách nhân sự</h2>
+      <div class="toolbar">
+        <input class="input" id="q" type="search" placeholder="Tìm tên, email, vai trò…" aria-label="Tìm kiếm" />
+        <select class="input" id="fl" aria-label="Lọc">
+          <option value="">Tất cả</option><option value="has">Đã có tài khoản</option><option value="none">Chưa có tài khoản</option><option value="locked">Đang khóa</option>
+        </select>
+      </div>
+    </div>
+    <div class="tw"><table class="t">
+      <thead><tr><th>Nhân sự</th><th>Vai trò</th><th>Tài khoản đăng nhập</th><th>Lần đăng nhập cuối</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="empty">Đang tải…</td></tr></tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Vai trò & quyền</h2><a class="btn sm" href="/#/admin/roles">Chỉnh trong ứng dụng</a></div>
+    <div class="tw"><table class="t"><thead><tr><th>Vai trò</th><th>Mô tả</th><th>Quyền</th><th class="n">Số người</th></tr></thead><tbody id="roles"></tbody></table></div>
+  </section>
+
+  <dialog id="dlg">
+    <form id="df" method="dialog" novalidate>
+      <h3 id="dTitle">Cấp tài khoản</h3>
+      <div class="alert bad" id="dErr" role="alert"></div>
+      <div id="dBody"></div>
+      <div class="acts"><button class="btn" value="cancel" type="button" id="dCancel">Hủy</button><button class="btn p" id="dOk" type="submit">Lưu</button></div>
+    </form>
+  </dialog>
+</Portal>
+
+<script>
+  import { api, ApiError, esc, fmtTime, toast, bindPwToggles } from '../../lib/client';
+
+  type Acc = { id: number; email: string; user_id: string; status: string; must_change: number; last_login_at: string | null; temp_locked: number; sessions: number };
+  type Staff = { id: string; name: string; title: string; role: string; status: string; accounts: Acc[] };
+  type Role = { name: string; desc: string; perms: string[] };
+  let DATA: { staff: Staff[]; orphans: Acc[]; roles: Role[]; me: string } = { staff: [], orphans: [], roles: [], me: '' };
+
+  const PERM_LABEL: Record<string, string> = { '*': 'Toàn quyền', master: 'Danh mục', create_receipt: 'Phiếu nhập', create_cost: 'Chi phí', create_outbound: 'Phiếu xuất', create_return: 'Hoàn hàng', create_disposal: 'Hủy hàng', create_adjust: 'Điều chỉnh', create_opening: 'Tồn đầu kỳ', approve: 'Phê duyệt', post: 'Ghi sổ', reverse: 'Đảo chứng từ', settings: 'Cấu hình', audit: 'Nhật ký', import: 'Nhập Excel' };
+  const $ = (id: string) => document.getElementById(id)!;
+  const dlg = $('dlg') as HTMLDialogElement;
+
+  function genPassword() {
+    const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', d = '23456789';
+    const r = crypto.getRandomValues(new Uint32Array(10));
+    let s = '';
+    for (let i = 0; i < 10; i++) s += (i % 4 === 3 ? d : a)[r[i] % (i % 4 === 3 ? d.length : a.length)];
+    return s;
+  }
+
+  async function load() {
+    try {
+      DATA = await api('/api/accounts');
+      render();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) { $('deny').hidden = false; $('rows').innerHTML = ''; (document.getElementById('addBtn') as HTMLButtonElement).disabled = true; }
+      else toast(e instanceof Error ? e.message : 'Lỗi', true);
+    }
+  }
+
+  function accState(a: Acc) {
+    if (a.status !== 'Active') return '<span class="pill bad">Đã khóa</span>';
+    if (a.temp_locked) return '<span class="pill warn">Tạm khóa</span>';
+    if (a.must_change) return '<span class="pill warn">Chờ đổi mật khẩu</span>';
+    return '<span class="pill ok">Hoạt động</span>';
+  }
+
+  function render() {
+    const q = ($('q') as HTMLInputElement).value.trim().toLowerCase();
+    const fl = ($('fl') as HTMLSelectElement).value;
+    const all = DATA.staff;
+    const withAcc = all.filter((u) => u.accounts.length);
+    const locked = all.filter((u) => u.accounts.some((a) => a.status !== 'Active'));
+    $('stats').innerHTML = [
+      [all.length, 'Nhân sự'], [withAcc.length, 'Đã có tài khoản'], [all.length - withAcc.length, 'Chưa có tài khoản'], [locked.length, 'Tài khoản đang khóa'],
+    ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+
+    const rows = all.filter((u) => {
+      if (fl === 'has' && !u.accounts.length) return false;
+      if (fl === 'none' && u.accounts.length) return false;
+      if (fl === 'locked' && !u.accounts.some((a) => a.status !== 'Active')) return false;
+      if (!q) return true;
+      return (u.name + ' ' + u.title + ' ' + u.role + ' ' + u.accounts.map((a) => a.email).join(' ')).toLowerCase().includes(q);
+    });
+    $('rows').innerHTML = rows.length ? rows.map((u) => {
+      const accHtml = u.accounts.length ? u.accounts.map((a) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>${esc(a.email)}</span>${accState(a)}</div>`).join('') : '<span class="muted">Chưa cấp</span>';
+      const last = u.accounts.map((a) => a.last_login_at).filter(Boolean).sort().pop();
+      const acts = u.accounts.length
+        ? u.accounts.map((a) => `<button class="btn sm" data-act="edit" data-id="${a.id}">Sửa</button> <button class="btn sm" data-act="reset" data-id="${a.id}">Đặt lại mật khẩu</button> ${a.status === 'Active' ? `<button class="btn sm d" data-act="lock" data-id="${a.id}">Khóa</button>` : `<button class="btn sm" data-act="unlock" data-id="${a.id}">Mở khóa</button>`}`).join('<br>')
+        : `<button class="btn sm p" data-act="grant" data-user="${esc(u.id)}">Cấp tài khoản</button>`;
+      return `<tr><td><b>${esc(u.name)}</b>${u.id === DATA.me ? ' <span class="pill">Bạn</span>' : ''}${u.status !== 'Active' ? ' <span class="pill bad">Ngừng hoạt động</span>' : ''}<br><small class="muted">${esc(u.title || '—')}</small></td>
+        <td>${esc(u.role)}</td><td>${accHtml}</td><td class="muted">${fmtTime(last)}</td><td class="n">${acts}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" class="empty">Không có nhân sự nào khớp.</td></tr>';
+
+    $('roles').innerHTML = DATA.roles.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="muted">${esc(r.desc)}</td><td>${r.perms.length ? r.perms.map((p) => esc(PERM_LABEL[p] || p)).join(', ') : '<span class="muted">Chỉ xem</span>'}</td><td class="n">${all.filter((u) => u.role === r.name).length}</td></tr>`).join('');
+  }
+
+  const roleOptions = (sel?: string) => DATA.roles.map((r) => `<option value="${esc(r.name)}"${r.name === sel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+  const findAcc = (id: number) => { for (const u of DATA.staff) for (const a of u.accounts) if (a.id === id) return { a, u }; return null; };
+
+  let onSubmit: (() => Promise<void>) | null = null;
+  function open(title: string, html: string, okLabel: string, fn: () => Promise<void>) {
+    $('dTitle').textContent = title;
+    $('dBody').innerHTML = html;
+    $('dErr').textContent = '';
+    $('dOk').textContent = okLabel;
+    onSubmit = fn;
+    bindPwToggles($('dBody'));
+    dlg.showModal();
+  }
+  $('dCancel').addEventListener('click', () => dlg.close());
+  $('df').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!onSubmit) return;
+    const ok = $('dOk') as HTMLButtonElement;
+    ok.disabled = true;
+    try { await onSubmit(); dlg.close(); await load(); }
+    catch (ex) { $('dErr').textContent = ex instanceof Error ? ex.message : 'Lỗi'; }
+    finally { ok.disabled = false; }
+  });
+  const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+  const pwField = (label: string) => `<div class="field"><label for="fPw">${label}</label><div class="pw"><input class="input" id="fPw" value="${genPassword()}" autocomplete="new-password" /><button type="button">Ẩn</button></div><small>Mật khẩu tạm đã được tạo sẵn; người dùng phải đổi ở lần đăng nhập đầu. Hãy gửi cho họ qua kênh an toàn.</small></div>`;
+
+  function grant(userId?: string) {
+    const free = DATA.staff.filter((u) => !u.accounts.length && u.status === 'Active');
+    const pick = userId ? DATA.staff.find((u) => u.id === userId) : null;
+    open('Cấp tài khoản đăng nhập', `
+      <div class="field"><label for="fUser">Nhân sự</label>
+        <select class="input" id="fUser">${pick ? `<option value="${esc(pick.id)}">${esc(pick.name)} · ${esc(pick.role)}</option>` : free.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.role)}</option>`).join('') + '<option value="">+ Nhân sự mới</option>'}</select></div>
+      <div id="newWrap" hidden>
+        <div class="row2"><div class="field"><label for="fName">Họ tên</label><input class="input" id="fName" /></div>
+        <div class="field"><label for="fTitle">Chức vụ</label><input class="input" id="fTitle" /></div></div>
+        <div class="field"><label for="fRole">Vai trò</label><select class="input" id="fRole">${roleOptions('Thủ kho')}</select></div>
+      </div>
+      <div class="field"><label for="fEmail">Email đăng nhập</label><input class="input" id="fEmail" type="email" autocomplete="off" /></div>
+      ${pwField('Mật khẩu tạm')}`, 'Cấp tài khoản', async () => {
+      const userId = val('fUser');
+      const body: any = { email: val('fEmail'), password: val('fPw') };
+      if (userId) body.userId = userId; else { body.name = val('fName'); body.title = val('fTitle'); body.role = val('fRole'); }
+      await api('/api/accounts', { body });
+      toast('Đã cấp tài khoản cho ' + body.email);
+    });
+    const sel = document.getElementById('fUser') as HTMLSelectElement;
+    const sync = () => { $('newWrap').hidden = !!sel.value; };
+    sel.addEventListener('change', sync); sync();
+  }
+
+  $('addBtn').addEventListener('click', () => grant());
+  $('q').addEventListener('input', render);
+  $('fl').addEventListener('change', render);
+  $('rows').addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null;
+    if (!b) return;
+    const act = b.dataset.act!;
+    if (act === 'grant') return grant(b.dataset.user);
+    const hit = findAcc(+b.dataset.id!);
+    if (!hit) return;
+    const { a, u } = hit;
+    if (act === 'edit') {
+      open('Sửa tài khoản · ' + u.name, `
+        <div class="field"><label for="fEmail">Email đăng nhập</label><input class="input" id="fEmail" type="email" value="${esc(a.email)}" /></div>
+        <div class="row2"><div class="field"><label for="fName">Họ tên</label><input class="input" id="fName" value="${esc(u.name)}" /></div>
+        <div class="field"><label for="fTitle">Chức vụ</label><input class="input" id="fTitle" value="${esc(u.title)}" /></div></div>
+        <div class="field"><label for="fRole">Vai trò</label><select class="input" id="fRole">${roleOptions(u.role)}</select></div>
+        <div class="alert info" style="margin:0">Phiên đăng nhập hiện có: ${a.sessions}. Thu hồi tài khoản sẽ đăng xuất người này ngay.</div>
+        ${u.id !== DATA.me ? '<p style="margin:14px 0 0"><button type="button" class="btn sm d" id="revoke">Thu hồi tài khoản</button></p>' : ''}`, 'Lưu', async () => {
+        const body: any = {};
+        if (val('fEmail').trim().toLowerCase() !== a.email) body.email = val('fEmail');
+        if (val('fName').trim() !== u.name) body.name = val('fName');
+        if (val('fTitle').trim() !== (u.title || '')) body.title = val('fTitle');
+        if (val('fRole') !== u.role) body.role = val('fRole');
+        if (!Object.keys(body).length) return;
+        await api('/api/accounts/' + a.id, { method: 'PATCH', body });
+        toast('Đã lưu thay đổi');
+      });
+      document.getElementById('revoke')?.addEventListener('click', async () => {
+        if (!confirm(`Thu hồi tài khoản ${a.email}? Hồ sơ nhân sự vẫn được giữ.`)) return;
+        try { await api('/api/accounts/' + a.id, { method: 'DELETE' }); dlg.close(); toast('Đã thu hồi tài khoản'); load(); }
+        catch (ex) { $('dErr').textContent = ex instanceof Error ? ex.message : 'Lỗi'; }
+      });
+    } else if (act === 'reset') {
+      open('Đặt lại mật khẩu · ' + u.name, `<p class="muted" style="margin-top:0">Tài khoản: <b>${esc(a.email)}</b>. Người dùng sẽ bị đăng xuất khỏi mọi thiết bị.</p>${pwField('Mật khẩu tạm mới')}`, 'Đặt lại', async () => {
+        await api('/api/accounts/' + a.id, { method: 'PATCH', body: { password: val('fPw') } });
+        toast('Đã đặt lại mật khẩu');
+      });
+    } else if (act === 'lock' || act === 'unlock') {
+      if (act === 'lock' && !confirm(`Khóa tài khoản ${a.email}? Người này sẽ bị đăng xuất ngay.`)) return;
+      try { await api('/api/accounts/' + a.id, { method: 'PATCH', body: { status: act === 'lock' ? 'Locked' : 'Active' } }); toast(act === 'lock' ? 'Đã khóa tài khoản' : 'Đã mở khóa'); load(); }
+      catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
+    }
+  });
+
+  load();
+</script>

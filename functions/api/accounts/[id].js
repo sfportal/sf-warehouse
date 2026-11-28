@@ -1,0 +1,83 @@
+// PATCH  /api/accounts/:id  → đổi email, khóa/mở khóa, đặt lại mật khẩu, đổi vai trò/chức vụ nhân sự
+// DELETE /api/accounts/:id  → thu hồi tài khoản đăng nhập (giữ nguyên hồ sơ nhân sự)
+import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, pushAudit, permsOf, isAdminPerms } from '../../_lib/auth.js';
+import { mutateState, SKIP } from '../../_lib/store.js';
+import { requireAdmin, handle, HttpErr, logAccount } from '../../_lib/admin.js';
+
+async function load(db, id) {
+  const a = await db.prepare('SELECT id, email, user_id, status FROM accounts WHERE id = ?').bind(+id).first();
+  if (!a) throw new HttpErr(404, 'Không tìm thấy tài khoản.');
+  return a;
+}
+
+export const onRequestPatch = handle(async (context) => {
+  const deny = requireAdmin(context); if (deny) return deny;
+  const { env, request, params, data } = context;
+  const db = env.DB;
+  const a = await load(db, params.id);
+  const b = await readJson(request);
+  if (!b) throw new HttpErr(400, 'Dữ liệu không hợp lệ.');
+  const self = a.id === data.session.account.id;
+  const me = data.session.user;
+  const sets = [], binds = [], notes = [];
+
+  if (b.email !== undefined) {
+    const email = normEmail(b.email);
+    if (!validEmail(email)) throw new HttpErr(400, 'Email không hợp lệ.');
+    if (email !== a.email) { sets.push('email = ?'); binds.push(email); notes.push('email ' + email); }
+  }
+  if (b.status !== undefined) {
+    if (!['Active', 'Locked'].includes(b.status)) throw new HttpErr(400, 'Trạng thái không hợp lệ.');
+    if (self && b.status !== 'Active') throw new HttpErr(409, 'Không thể tự khóa tài khoản của chính bạn.');
+    sets.push('status = ?'); binds.push(b.status); notes.push(b.status === 'Active' ? 'mở khóa' : 'khóa');
+  }
+  if (b.password !== undefined) {
+    const p = passwordProblem(b.password); if (p) throw new HttpErr(400, p);
+    sets.push('pass_hash = ?', 'must_change = ?', 'failed_count = 0', 'locked_until = NULL');
+    binds.push(await hashPassword(b.password), b.mustChange === false ? 0 : 1);
+    notes.push('đặt lại mật khẩu');
+  }
+
+  // Vai trò / chức vụ / trạng thái của nhân sự nằm trong dữ liệu kho.
+  if (b.role !== undefined || b.title !== undefined || b.name !== undefined) {
+    notes.push('hồ sơ nhân sự');
+    await mutateState(db, (s) => {
+      const u = (s.users || []).find((x) => x.id === a.user_id);
+      if (!u) throw new HttpErr(404, 'Nhân sự gắn với tài khoản không còn tồn tại.');
+      const before = JSON.stringify(u);
+      if (b.role !== undefined) {
+        if (!(s.roles || {})[b.role]) throw new HttpErr(400, 'Vai trò không tồn tại.');
+        if (self && !isAdminPerms((s.roles[b.role].perms) || [])) throw new HttpErr(409, 'Không thể bỏ quyền quản trị của chính bạn.');
+        if (u.role !== b.role) { pushAudit(s, me, 'Đổi vai trò', u.name, u.role, b.role); u.role = b.role; }
+      }
+      if (b.title !== undefined) u.title = String(b.title).trim();
+      if (b.name !== undefined && String(b.name).trim()) u.name = String(b.name).trim();
+      const admins = s.users.filter((x) => x.status === 'Active' && isAdminPerms(permsOf(s, x)));
+      if (!admins.length) throw new HttpErr(409, 'Phải còn ít nhất một quản trị viên đang hoạt động.');
+      if (JSON.stringify(u) === before) return SKIP;
+    }, data.session.account.email);
+  }
+
+  if (sets.length) {
+    sets.push("updated_at = datetime('now')");
+    const stmts = [db.prepare(`UPDATE accounts SET ${sets.join(', ')} WHERE id = ?`).bind(...binds, a.id)];
+    if (b.status === 'Locked' || b.password !== undefined) stmts.push(db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id));
+    await db.batch(stmts);
+  }
+  if (notes.length) await logAccount(db, data.session.account.email, a.email, 'Sửa tài khoản', notes.join(', '));
+  return json({ ok: true });
+});
+
+export const onRequestDelete = handle(async (context) => {
+  const deny = requireAdmin(context); if (deny) return deny;
+  const { env, params, data } = context;
+  const db = env.DB;
+  const a = await load(db, params.id);
+  if (a.id === data.session.account.id) throw new HttpErr(409, 'Không thể thu hồi tài khoản bạn đang dùng.');
+  await db.batch([
+    db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id),
+    db.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id),
+  ]);
+  await logAccount(db, data.session.account.email, a.email, 'Thu hồi tài khoản', '');
+  return json({ ok: true });
+});

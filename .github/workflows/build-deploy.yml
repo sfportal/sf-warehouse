@@ -1,5 +1,7 @@
-name: Build & Deploy
+name: Build & Test
 
+# Cloudflare Pages tự build và deploy khi có commit mới.
+# Workflow này chỉ kiểm tra: build Astro thành công và test backend Node chạy đạt.
 on:
   push:
     branches: [main]
@@ -10,6 +12,20 @@ permissions:
   contents: read
 
 jobs:
+  site:
+    name: Build Astro site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check output
+        run: test -f dist/index.html && test -f dist/login/index.html && test -f dist/app/app.js
+
   backend-test:
     name: Backend test (mi-backend)
     runs-on: ubuntu-latest
@@ -20,43 +36,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: mi-backend/mi-backend/package-lock.json
       - run: npm ci
-      - run: npm run build
       - run: npm test
-
-  build-site:
-    name: Build front-end
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Collect static files
-        run: |
-          mkdir -p _site
-          cp index.html favicon.ico favicon.svg _site/
-          cp -r assets _site/
-          cp index.html _site/404.html
-          touch _site/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-  deploy:
-    name: Deploy to GitHub Pages
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [backend-test, build-site]
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

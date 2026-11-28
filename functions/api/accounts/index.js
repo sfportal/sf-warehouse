@@ -1,0 +1,60 @@
+// GET  /api/accounts  → danh sách nhân sự kèm tài khoản đăng nhập, vai trò
+// POST /api/accounts  → cấp tài khoản (cho nhân sự có sẵn hoặc tạo nhân sự mới)
+import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, nextUserId, pushAudit } from '../../_lib/auth.js';
+import { ensureState, mutateState } from '../../_lib/store.js';
+import { requireAdmin, handle, HttpErr, logAccount } from '../../_lib/admin.js';
+
+export const onRequestGet = handle(async (context) => {
+  const deny = requireAdmin(context); if (deny) return deny;
+  const db = context.env.DB;
+  const cur = await ensureState(db);
+  const r = await db.prepare(
+    `SELECT a.id, a.email, a.user_id, a.status, a.must_change, a.last_login_at, a.created_at,
+            (a.locked_until > datetime('now')) AS temp_locked,
+            (SELECT COUNT(*) FROM sessions s WHERE s.account_id = a.id AND s.expires_at > datetime('now')) AS sessions
+     FROM accounts a ORDER BY a.created_at`
+  ).all();
+  const accounts = r.results || [];
+  const staff = (cur.state.users || []).map((u) => ({
+    id: u.id, name: u.name, title: u.title || '', role: u.role, status: u.status,
+    accounts: accounts.filter((a) => a.user_id === u.id),
+  }));
+  const orphans = accounts.filter((a) => !staff.some((u) => u.id === a.user_id));
+  const roles = Object.entries(cur.state.roles || {}).map(([name, r]) => ({ name, desc: r.desc || '', perms: r.perms || [] }));
+  return json({ staff, orphans, roles, me: context.data.session.user.id });
+});
+
+export const onRequestPost = handle(async (context) => {
+  const deny = requireAdmin(context); if (deny) return deny;
+  const { env, request, data } = context;
+  const db = env.DB;
+  const b = await readJson(request);
+  if (!b) throw new HttpErr(400, 'Dữ liệu không hợp lệ.');
+  const email = normEmail(b.email);
+  if (!validEmail(email)) throw new HttpErr(400, 'Email không hợp lệ.');
+  const p = passwordProblem(b.password); if (p) throw new HttpErr(400, p);
+  const exists = await db.prepare('SELECT id FROM accounts WHERE email = ?').bind(email).first();
+  if (exists) throw new HttpErr(409, 'Email này đã được dùng cho tài khoản khác.');
+  const me = data.session.user;
+
+  let userId = b.userId;
+  if (userId) {
+    const cur = await ensureState(db);
+    if (!(cur.state.users || []).some((x) => x.id === userId)) throw new HttpErr(404, 'Không tìm thấy nhân sự.');
+  } else {
+    ({ out: userId } = await mutateState(db, (s) => {
+      const name = String(b.name || '').trim();
+      if (!name) throw new HttpErr(400, 'Nhập họ tên nhân sự.');
+      if (!(s.roles || {})[b.role]) throw new HttpErr(400, 'Vai trò không tồn tại.');
+      const u = { id: nextUserId(s), name, title: String(b.title || '').trim(), role: b.role, status: 'Active' };
+      s.users.push(u);
+      pushAudit(s, me, 'Tạo người dùng', u.name, '', u.role);
+      return u.id;
+    }, data.session.account.email));
+  }
+
+  const r = await db.prepare('INSERT INTO accounts (email, pass_hash, user_id, must_change, created_by) VALUES (?, ?, ?, ?, ?)')
+    .bind(email, await hashPassword(b.password), userId, b.mustChange === false ? 0 : 1, data.session.account.email).run();
+  await logAccount(db, data.session.account.email, email, 'Cấp tài khoản', 'nhân sự ' + userId);
+  return json({ ok: true, id: r.meta.last_row_id, userId }, 201);
+});

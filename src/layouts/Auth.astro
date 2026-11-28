@@ -1,0 +1,25 @@
+---
+import Base from './Base.astro';
+import Logo from '../components/Logo.astro';
+import { APP_VERSION } from '../lib/version';
+interface Props { title: string }
+const { title } = Astro.props;
+---
+<Base title={title}>
+  <div class="auth">
+    <section class="auth-art" aria-hidden="true">
+      <div class="brand"><Logo /><div><b>SF Warehouse</b><small>ERP quản lý tồn kho FIFO</small></div></div>
+      <div>
+        <h2>Quản lý kho theo LOT, vị trí và giá vốn FIFO chính xác.</h2>
+        <p>Một nơi để nhập, xuất, phê duyệt, ghi sổ và đối soát tồn kho cho cả đội.</p>
+        <ul>
+          <li>Phân quyền theo vai trò: thủ kho, kế toán, quản lý…</li>
+          <li>Quy trình Nháp → Chờ duyệt → Đã duyệt → Ghi sổ</li>
+          <li>Lịch sử dữ liệu, sao lưu và khôi phục</li>
+        </ul>
+      </div>
+      <small style="color:var(--navy-ink)">Phiên bản {APP_VERSION}</small>
+    </section>
+    <main class="auth-main"><div class="auth-card"><slot /></div></main>
+  </div>
+</Base>
