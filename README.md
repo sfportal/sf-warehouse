@@ -29,6 +29,11 @@ Hệ thống quản lý tồn kho theo phương pháp **FIFO (First-In, First-Ou
 ├── render.yaml                 # Cấu hình deploy Back-end Docker lên Render
 ├── supabase-direct.sql         # Script tạo RPC trên Supabase (tùy chọn không cần Node server)
 ├── Mo Management Inventory.bat # Script mở nhanh ứng dụng trên Windows
+├── start-app.ps1               # Script khởi động backend & mở trình duyệt
+├── assets/
+│   └── favicons/               # Bộ icon các kích thước & bản base64
+├── docs/
+│   └── routes/                 # Danh sách route kiểm thử giao diện
 └── mi-backend/
     └── mi-backend/
         ├── package.json        # Cấu hình Node.js (>= 18), chỉ dùng thư viện `pg`
