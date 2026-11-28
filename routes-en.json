@@ -1,0 +1,161 @@
+{
+  "lang": "en",
+  "out": [
+    {
+      "route": "dashboard",
+      "title": "Overview",
+      "badText": "",
+      "len": 18134
+    },
+    {
+      "route": "m/products",
+      "title": "Product",
+      "badText": "",
+      "len": 16577
+    },
+    {
+      "route": "m/warehouses",
+      "title": "Warehouse",
+      "badText": "",
+      "len": 15716
+    },
+    {
+      "route": "m/suppliers",
+      "title": "Supplier",
+      "badText": "",
+      "len": 15990
+    },
+    {
+      "route": "m/customers",
+      "title": "Customers",
+      "badText": "",
+      "len": 15981
+    },
+    {
+      "route": "m/locations",
+      "title": "Storage locations",
+      "badText": "",
+      "len": 18100
+    },
+    {
+      "route": "stock",
+      "title": "Inventory",
+      "badText": "",
+      "len": 17191
+    },
+    {
+      "route": "layers",
+      "title": "LOT / FIFO Layer",
+      "badText": "",
+      "len": 18919
+    },
+    {
+      "route": "list/openings",
+      "title": "Opening stock",
+      "badText": "",
+      "len": 16229
+    },
+    {
+      "route": "list/receipts",
+      "title": "Receipt",
+      "badText": "",
+      "len": 17843
+    },
+    {
+      "route": "list/costs",
+      "title": "Purchase costs",
+      "badText": "",
+      "len": 15975
+    },
+    {
+      "route": "list/outbounds",
+      "title": "Issue",
+      "badText": "",
+      "len": 17234
+    },
+    {
+      "route": "list/returns",
+      "title": "Returns",
+      "badText": "",
+      "len": 16270
+    },
+    {
+      "route": "list/disposals",
+      "title": "Disposals",
+      "badText": "",
+      "len": 16238
+    },
+    {
+      "route": "list/adjustments",
+      "title": "Stock adjustment",
+      "badText": "",
+      "len": 16117
+    },
+    {
+      "route": "import/in",
+      "title": "Upload receipts",
+      "badText": "",
+      "len": 16123
+    },
+    {
+      "route": "import/out",
+      "title": "Upload issues",
+      "badText": "",
+      "len": 15930
+    },
+    {
+      "route": "r/nxt",
+      "title": "Inventory ledger (receipts, issues, stock)",
+      "badText": "",
+      "len": 25251
+    },
+    {
+      "route": "r/loc",
+      "title": "Stock by location",
+      "badText": "",
+      "len": 19175
+    },
+    {
+      "route": "r/fifo",
+      "title": "FIFO Layer",
+      "badText": "",
+      "len": 19763
+    },
+    {
+      "route": "recalc",
+      "title": "Recalculate FIFO",
+      "badText": "",
+      "len": 17359
+    },
+    {
+      "route": "tests",
+      "title": "FIFO tests",
+      "badText": "",
+      "len": 28557
+    },
+    {
+      "route": "admin/users",
+      "title": "Users",
+      "badText": "",
+      "len": 17856
+    },
+    {
+      "route": "admin/roles",
+      "title": "Permissions",
+      "badText": "",
+      "len": 19110
+    },
+    {
+      "route": "admin/settings",
+      "title": "Configuration",
+      "badText": "",
+      "len": 17257
+    },
+    {
+      "route": "admin/audit",
+      "title": "Change log",
+      "badText": "",
+      "len": 16505
+    }
+  ]
+}

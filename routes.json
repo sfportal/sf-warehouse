@@ -1,0 +1,158 @@
+[
+  {
+    "route": "dashboard",
+    "title": "Bảng tổng quan",
+    "badText": "",
+    "len": 17998
+  },
+  {
+    "route": "m/products",
+    "title": "Sản phẩm",
+    "badText": "",
+    "len": 16532
+  },
+  {
+    "route": "m/warehouses",
+    "title": "Kho",
+    "badText": "",
+    "len": 15643
+  },
+  {
+    "route": "m/suppliers",
+    "title": "Nhà cung cấp",
+    "badText": "",
+    "len": 15945
+  },
+  {
+    "route": "m/customers",
+    "title": "Khách hàng",
+    "badText": "",
+    "len": 15926
+  },
+  {
+    "route": "m/locations",
+    "title": "Vị trí kho",
+    "badText": "",
+    "len": 18009
+  },
+  {
+    "route": "stock",
+    "title": "Tồn kho",
+    "badText": "",
+    "len": 17079
+  },
+  {
+    "route": "layers",
+    "title": "LOT / FIFO Layer",
+    "badText": "",
+    "len": 18470
+  },
+  {
+    "route": "list/openings",
+    "title": "Tồn đầu kỳ",
+    "badText": "",
+    "len": 16143
+  },
+  {
+    "route": "list/receipts",
+    "title": "Phiếu nhập",
+    "badText": "",
+    "len": 17493
+  },
+  {
+    "route": "list/costs",
+    "title": "Chi phí thu mua",
+    "badText": "",
+    "len": 15912
+  },
+  {
+    "route": "list/outbounds",
+    "title": "Phiếu xuất",
+    "badText": "",
+    "len": 16850
+  },
+  {
+    "route": "list/returns",
+    "title": "Hoàn hàng",
+    "badText": "",
+    "len": 16155
+  },
+  {
+    "route": "list/disposals",
+    "title": "Hủy hàng",
+    "badText": "",
+    "len": 16151
+  },
+  {
+    "route": "list/adjustments",
+    "title": "Điều chỉnh tồn",
+    "badText": "",
+    "len": 16030
+  },
+  {
+    "route": "import/in",
+    "title": "Tải lên nhập kho",
+    "badText": "",
+    "len": 16042
+  },
+  {
+    "route": "import/out",
+    "title": "Tải lên xuất kho",
+    "badText": "",
+    "len": 15863
+  },
+  {
+    "route": "r/nxt",
+    "title": "Sổ nhập xuất tồn",
+    "badText": "",
+    "len": 24140
+  },
+  {
+    "route": "r/loc",
+    "title": "Hàng theo vị trí",
+    "badText": "",
+    "len": 18907
+  },
+  {
+    "route": "r/fifo",
+    "title": "FIFO Layer",
+    "badText": "",
+    "len": 19323
+  },
+  {
+    "route": "recalc",
+    "title": "Tính lại FIFO",
+    "badText": "",
+    "len": 17178
+  },
+  {
+    "route": "tests",
+    "title": "Kiểm thử FIFO",
+    "badText": "",
+    "len": 27458
+  },
+  {
+    "route": "admin/users",
+    "title": "Người dùng",
+    "badText": "",
+    "len": 17794
+  },
+  {
+    "route": "admin/roles",
+    "title": "Phân quyền",
+    "badText": "",
+    "len": 18883
+  },
+  {
+    "route": "admin/settings",
+    "title": "Cấu hình",
+    "badText": "",
+    "len": 17186
+  },
+  {
+    "route": "admin/audit",
+    "title": "Nhật ký thay đổi",
+    "badText": "",
+    "len": 15177
+  }
+]

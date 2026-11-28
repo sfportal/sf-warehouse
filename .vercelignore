@@ -1,0 +1,6 @@
+mi-backend/
+.playwright-mcp/
+*.bat
+*.ps1
+render.yaml
+supabase-direct.sql

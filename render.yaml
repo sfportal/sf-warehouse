@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: management-inventory
+    runtime: docker
+    plan: free
+    rootDir: mi-backend/mi-backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: MI_SYNC_KEY
+        sync: false
+      - key: MI_SECRET
+        sync: false
+      - key: MI_SAMPLE
+        value: none
+      - key: MI_WEB_FILE
+        value: /app/public/index.html
+      - key: PORT
+        value: 3000
+
