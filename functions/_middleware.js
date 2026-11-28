@@ -4,6 +4,7 @@ import { getSession, getSuperSession, fail } from './_lib/auth.js';
 const PUBLIC = [
   /^\/login\/?$/,
   /^\/setup\/?$/,
+  /^\/guide\/?$/,
   /^\/_astro\//,
   /^\/assets\//,
   /^\/favicon\.(ico|svg)$/,

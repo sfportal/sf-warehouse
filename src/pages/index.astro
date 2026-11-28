@@ -2,6 +2,7 @@
 // Trang ứng dụng quản lý kho FIFO. Toàn bộ nghiệp vụ nằm trong /app/app.js (giữ nguyên quy trình gốc).
 import '../styles/tokens.css';
 import '../styles/app.css';
+import '../styles/theme.css';
 import { APP_VERSION } from '../lib/version';
 ---
 <!DOCTYPE html>
@@ -22,5 +23,6 @@ import { APP_VERSION } from '../lib/version';
   <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script is:inline src={`/app/app.js?v=${APP_VERSION}`}></script>
   <script is:inline src={`/app/debt.js?v=${APP_VERSION}`}></script>
+  <script is:inline src={`/app/ux.js?v=${APP_VERSION}`}></script>
 </body>
 </html>

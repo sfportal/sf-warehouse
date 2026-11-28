@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.4.0',
+    date: '2026-11-28',
+    title: 'Giao diện mới và trang Hướng dẫn',
+    changes: [
+      'Giao diện mới tông tím Salefronts: menu trái sáng, chữ và nút lớn hơn, dễ bấm trên máy tính bảng.',
+      'Nút "Tạo mới" trên thanh trên cùng: lập phiếu nhập, chi phí, phiếu xuất, phiếu thu / chi bằng một lần bấm.',
+      'Bảng tổng quan có các ô bắt đầu nhanh: Mua hàng, Xuất hàng, Công nợ, Chờ duyệt / ghi sổ, Hướng dẫn.',
+      'Trang Hướng dẫn (/guide): quy trình từng bước từ thu mua, xuất container, duyệt ghi sổ đến công nợ; vai trò từng loại tài khoản; ảnh minh họa phóng to được.',
+    ],
+  },
+  {
     version: '2.3.0',
     date: '2026-11-28',
     title: 'Công nợ, bảng kê 02 và lãi lỗ theo container',
