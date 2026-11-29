@@ -666,7 +666,7 @@ function navHtml(){
 function titleOf(){ const [a,b]=ROUTE; for(const g of NAV) for(const [r,l] of g.i) if(r===ROUTE.slice(0,2).join('/')||r===a) return l; return a==='doc'?KIND_ROUTE[b]:'MANAGEMENT INVENTORY'; }
 function accountMenuHtml(u){
   const ini=String(u.name||'?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
-  const links=[['/account','Tài khoản của tôi'],can('settings')?['/admin/accounts','Nhân sự & tài khoản']:null,['/versions','Phiên bản & lịch sử dữ liệu']].filter(Boolean);
+  const links=[['/account','Tài khoản của tôi'],can('settings')?['/admin/accounts','Nhân sự & tài khoản']:null,['/versions','Lịch sử dữ liệu']].filter(Boolean);
   return '<details class="acct"><summary aria-label="Tài khoản"><span class="acct-av">'+esc(ini)+'</span><span class="acct-tx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></summary>'
     +'<div class="acct-menu" role="menu">'+(ACCOUNT&&ACCOUNT.email?'<div class="acct-mail">'+esc(ACCOUNT.email)+(TENANT?'<br><small>'+esc(TENANT.name)+' · '+esc(TENANT.code)+'</small>':'')+'</div>':'')
     +links.map(([h,l])=>'<a role="menuitem" href="'+h+'">'+esc(trText(l))+'</a>').join('')
@@ -683,7 +683,7 @@ function shell(content){
 function render(){
   ROUTE=parseRoute(); const pg=document.getElementById('page'); const sc=pg?pg.scrollTop:0; const same=render.last===ROUTE.join('/');
   const sd=document.getElementById('side'), sdT=sd?sd.scrollTop:0, nv=sd&&sd.querySelector('.nav'), nvT=nv?nv.scrollTop:0;
-  let html; try{ html=view(ROUTE); }catch(e){ console.error(e); html='<div class="alert bad"><b>Lỗi hiển thị.</b> '+esc(e.message)+'</div>'; }
+  let html; try{ html=view(ROUTE); }catch(e){ console.error(e); if(window.SF_LOG) SF_LOG(e,'render:'+ROUTE.join('/')); html='<div class="alert bad"><b>Lỗi hiển thị.</b> '+esc(e.message)+'</div>'; }
   document.getElementById('app').innerHTML=shell(html); applyLang(document.getElementById('app'));
   const np=document.getElementById('page'); if(same&&np) np.scrollTop=sc;
   const sd2=document.getElementById('side'); if(sd2){ sd2.scrollTop=sdT; const nv2=sd2.querySelector('.nav'); if(nv2) nv2.scrollTop=nvT; }

@@ -1,7 +1,9 @@
-name: Build & Test
+name: CI/CD
 
-# Cloudflare Pages tự build và deploy khi có commit mới.
-# Workflow này chỉ kiểm tra: build Astro thành công và test backend Node chạy đạt.
+# CI: build Astro, kiểm tra cú pháp Functions và script ứng dụng, chạy test backend.
+# CD: Cloudflare Pages tự build và triển khai khi có commit mới trên main.
+#     Job "verify-deploy" chờ bản mới chạy trên production (/api/health trả đúng commit),
+#     rồi kiểm tra database và migration mới nhất đã được áp dụng.
 on:
   push:
     branches: [main]
@@ -24,7 +26,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Check output
-        run: test -f dist/index.html && test -f dist/login/index.html && test -f dist/app/app.js
+        run: test -f dist/index.html && test -f dist/login/index.html && test -f dist/app/app.js && test -f dist/super/system/index.html
+      - name: Syntax check (Functions + app scripts)
+        run: |
+          for f in $(find functions -name '*.js') public/app/*.js public/assets/*.js; do node --check "$f" || exit 1; done
 
   backend-test:
     name: Backend test (mi-backend)
@@ -41,3 +46,37 @@ jobs:
           cache-dependency-path: mi-backend/mi-backend/package-lock.json
       - run: npm ci
       - run: npm test
+
+  verify-deploy:
+    name: Kiểm tra sau triển khai (production)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [site]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://sf-warehouse.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chờ Cloudflare Pages chạy đúng commit này
+        run: |
+          for i in $(seq 1 60); do
+            body=$(curl -fsS "$SITE/api/health" || true)
+            commit=$(echo "$body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).commit||"")}catch{console.log("")}})')
+            if [ "$commit" = "$GITHUB_SHA" ]; then echo "Đã triển khai: $body"; echo "$body" > health.json; exit 0; fi
+            echo "Lần $i: production đang chạy ${commit:-?}, chờ ${GITHUB_SHA}…"; sleep 15
+          done
+          echo "::error::Sau 15 phút production vẫn chưa chạy commit $GITHUB_SHA"; exit 1
+      - name: Kiểm tra database và migration
+        run: |
+          latest=$(ls migrations/*.sql | sort | tail -1 | xargs basename)
+          node -e '
+            const h = require("./health.json"), want = process.argv[1];
+            if (!h.ok || !h.db) { console.log("::error::Database không phản hồi"); process.exit(1); }
+            if (h.migration !== want) { console.log(`::error::Migration mới nhất trên production là ${h.migration}, mã nguồn cần ${want}. Hãy áp dụng migration lên D1.`); process.exit(1); }
+            console.log("OK: v" + h.version + ", migration " + h.migration);
+          ' "$latest"
+      - name: Kiểm tra trang và API chính
+        run: |
+          curl -fsS -o /dev/null -w "login %{http_code}\n" "$SITE/login"
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/rpc/mi_get_state"); echo "rpc chưa đăng nhập → $code"; [ "$code" = "401" ]
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/super/system"); echo "super/system chưa đăng nhập → $code"; [ "$code" = "401" ]

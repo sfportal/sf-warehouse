@@ -246,3 +246,28 @@
 :root .cl-l small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.45} :root .cl-l small.inf{color:var(--ink)}
 :root .cl-f{display:grid;grid-template-columns:130px 1fr 130px 1fr;gap:6px} :root .cl-f select,:root .cl-f input{height:32px;font-size:12.5px;padding:0 8px}
 @media (max-width:1100px){:root .cl-row{grid-template-columns:1fr} :root .cl-f{grid-template-columns:1fr 1fr}}
+/* v2.8.0 tìm kiếm thông minh */
+:root .help-btn{white-space:nowrap}
+:root .top .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+:root .sx-btn{display:inline-flex;align-items:center;gap:8px;height:38px;min-width:200px;max-width:380px;flex:1 1 320px;margin-left:16px;padding:0 10px 0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+:root .sx-btn:hover{border-color:var(--blue);color:var(--ink)} :root .sx-btn svg{width:17px;height:17px;flex:none}
+:root .sx-btn .sx-ph{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root .sx-btn kbd,:root .sx kbd{font:600 11px/1 ui-monospace,monospace;padding:4px 6px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+:root .sx-wrap{position:fixed;inset:0;z-index:200} :root .sx-wrap[hidden]{display:none}
+:root .sx-ov{position:absolute;inset:0;background:rgba(18,16,25,.45)}
+:root .sx{position:relative;margin:9vh auto 0;width:min(680px,calc(100vw - 24px));max-height:76vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 64px rgba(18,16,25,.32);overflow:hidden}
+:root .sx-in{display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line-2)} :root .sx-in svg{width:19px;height:19px;color:var(--muted);flex:none}
+:root .sx-in input{flex:1;height:54px;border:0;background:transparent;font-size:16px;color:var(--ink);outline:none;box-shadow:none;padding:0}
+:root .sx-list{overflow:auto;padding:6px}
+:root .sx-g{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
+:root .sx-i{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:10px;cursor:pointer;color:var(--ink)}
+:root .sx-i>svg{width:18px;height:18px;color:var(--muted);flex:none} :root .sx-i kbd{visibility:hidden}
+:root .sx-i.on{background:var(--blue-50)} :root .sx-i.on>svg{color:var(--blue)} :root .sx-i.on kbd{visibility:visible}
+:root .sx-t{flex:1;min-width:0} :root .sx-t b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root .sx-t small{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+:root .sx mark{background:transparent;color:var(--blue);font-weight:700}
+:root .sx-empty{padding:28px 16px;text-align:center;color:var(--muted)} :root .sx-empty b{display:block;color:var(--ink);margin-bottom:4px}
+:root .sx-foot{display:flex;flex-wrap:wrap;gap:6px 16px;padding:9px 14px;border-top:1px solid var(--line-2);font-size:12px;color:var(--muted);background:var(--surface-2)}
+:root .sx-foot code{font-size:11.5px;color:var(--ink)}
+body.sx-open{overflow:hidden}
+@media (max-width:900px){:root .sx-btn{min-width:0;flex:0 0 auto;margin-left:6px;padding:0 10px} :root .sx-btn .sx-ph,:root .sx-btn kbd{display:none} :root .sx-foot span:last-child{display:none}}

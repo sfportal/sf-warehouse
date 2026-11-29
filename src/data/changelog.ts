@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.8.0',
+    date: '2026-11-29',
+    title: 'Tìm kiếm thông minh, nhật ký lỗi hệ thống, CI/CD, nhật ký phiên bản cho Superadmin',
+    changes: [
+      'Tìm kiếm thông minh trên thanh trên (bấm ô tìm kiếm, Ctrl+K / ⌘+K hoặc phím /): tìm cùng lúc chức năng, thao tác nhanh (tạo phiếu nhập, xuất, chi phí, phiếu thu, phiếu chi), chứng từ theo số phiếu, số hóa đơn, số container, đối tác, LOT, biển số xe; phiếu thu chi; khách hàng, nhà cung cấp theo mã, tên, SĐT, MST, MSVT; sản phẩm; LOT. Gõ không dấu vẫn ra, tô sáng chữ khớp, chọn bằng phím mũi tên và Enter.',
+      'Lọc nhanh bằng tiền tố trong ô tìm kiếm: pn: phiếu nhập, px: phiếu xuất, ct: mọi chứng từ, kh: khách hàng, ncc: nhà cung cấp, sp: sản phẩm, lot: LOT, cn: chức năng. Khi chưa gõ, hiện mục mở gần đây, thao tác nhanh và chứng từ chờ xử lý.',
+      'Nhật ký lỗi hệ thống (Superadmin → Hệ thống & phiên bản): tự ghi lỗi JavaScript trên trình duyệt người dùng và lỗi máy chủ 5xx kèm trang, doanh nghiệp, người dùng, phiên bản, commit; gộp lỗi trùng và đếm số lần; xem chi tiết stack, đánh dấu đã xử lý hoặc mở lại. Không ghi dữ liệu kho hay mật khẩu.',
+      'CI/CD: GitHub Actions build, kiểm tra cú pháp Functions và script ứng dụng, chạy test backend; sau khi Cloudflare Pages triển khai, job "Kiểm tra sau triển khai" chờ production chạy đúng commit, kiểm tra database, migration mới nhất và các API chính. Trang Superadmin hiển thị kết quả các lượt CI, lịch sử triển khai theo commit và danh sách migration database.',
+      'API kiểm tra sức khỏe /api/health: phiên bản, commit, trạng thái database, migration mới nhất.',
+      'Nhật ký phiên bản (ghi rõ từng thay đổi của mỗi bản) chuyển vào trang Superadmin, chỉ Superadmin xem. Trang của doanh nghiệp đổi tên thành "Lịch sử dữ liệu", chỉ còn bản lưu và khôi phục dữ liệu.',
+    ],
+  },
+  {
     version: '2.7.0',
     date: '2026-11-29',
     title: 'Ngân hàng SePay, giao nhận hàng, ngành hàng và hồ sơ xuất khẩu sầu riêng',

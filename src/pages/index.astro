@@ -20,6 +20,7 @@ import { APP_VERSION } from '../lib/version';
 </head>
 <body>
   <div id="app"></div>
+  <script is:inline src={`/assets/errlog.js?v=${APP_VERSION}`}></script>
   <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script is:inline src={`/app/app.js?v=${APP_VERSION}`}></script>
   <script is:inline src={`/app/debt.js?v=${APP_VERSION}`}></script>
@@ -28,5 +29,6 @@ import { APP_VERSION } from '../lib/version';
   <script is:inline src={`/app/attach.js?v=${APP_VERSION}`}></script>
   <script is:inline src={`/app/bank.js?v=${APP_VERSION}`}></script>
   <script is:inline src={`/app/ops.js?v=${APP_VERSION}`}></script>
+  <script is:inline src={`/app/search.js?v=${APP_VERSION}`}></script>
 </body>
 </html>

@@ -16,6 +16,7 @@ const { title } = Astro.props;
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <meta name="app-version" content={APP_VERSION} />
+  <script is:inline src={`/assets/errlog.js?v=${APP_VERSION}`}></script>
 </head>
 <body>
   <slot />

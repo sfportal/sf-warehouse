@@ -1,0 +1,210 @@
+---
+import Base from '../../layouts/Base.astro';
+import Logo from '../../components/Logo.astro';
+import { CHANGELOG } from '../../data/changelog';
+import { APP_VERSION, BUILD_TIME } from '../../lib/version';
+---
+<Base title="Superadmin · Hệ thống">
+  <header class="top">
+    <a href="/super" class="brand"><Logo /><div><b>Salefronts</b><small>Superadmin</small></div></a>
+    <nav aria-label="Điều hướng"><a href="/super">Doanh nghiệp</a><a href="/super/system" class="on" aria-current="page">Hệ thống &amp; phiên bản</a></nav>
+    <span class="sp"></span>
+    <div class="who">
+      <span class="av">S</span>
+      <span class="txt"><b id="whoName">Superadmin</b><small>Quản lý hệ thống</small></span>
+      <button class="btn sm" id="logoutBtn" type="button">Đăng xuất</button>
+    </div>
+  </header>
+  <main class="page">
+    <div class="page-h">
+      <div><h1>Hệ thống &amp; phiên bản</h1><p>Lỗi hệ thống khi người dùng sử dụng, CI/CD và lịch sử triển khai, nhật ký thay đổi từng phiên bản. Chỉ Superadmin xem được trang này.</p></div>
+      <div class="toolbar"><button class="btn" id="reload" type="button">Tải lại</button></div>
+    </div>
+    <div class="stats" id="stats">
+      <div class="stat"><b>v{APP_VERSION}</b><span>Phiên bản đang chạy</span></div>
+    </div>
+
+    <div class="sys-tabs" role="tablist" aria-label="Mục">
+      <button role="tab" class="on" data-tab="err" aria-selected="true">Lỗi hệ thống <span class="cnt" id="errCnt"></span></button>
+      <button role="tab" data-tab="ci" aria-selected="false">CI/CD &amp; triển khai</button>
+      <button role="tab" data-tab="rel" aria-selected="false">Nhật ký phiên bản</button>
+    </div>
+
+    <section class="card" data-pane="err">
+      <div class="card-h">
+        <h2>Lỗi hệ thống</h2>
+        <div class="toolbar">
+          <select class="input" id="fStatus" aria-label="Trạng thái"><option value="open">Chưa xử lý</option><option value="resolved">Đã xử lý</option><option value="all">Tất cả</option></select>
+          <select class="input" id="fSource" aria-label="Nguồn"><option value="">Mọi nguồn</option><option value="server">Máy chủ</option><option value="client">Trình duyệt</option></select>
+          <input class="input" id="fQ" type="search" placeholder="Tìm thông điệp, doanh nghiệp, trang…" aria-label="Tìm lỗi" />
+          <button class="btn" id="resolveAll" type="button">Đánh dấu tất cả đã xử lý</button>
+        </div>
+      </div>
+      <div class="card-b" style="padding-bottom:0"><div class="alert info">Hệ thống tự ghi lỗi JavaScript trên trình duyệt người dùng và lỗi máy chủ (mã 5xx). Lỗi giống nhau được gộp một dòng và đếm số lần. Không ghi dữ liệu kho hay mật khẩu.</div></div>
+      <div class="tw"><table class="t">
+        <thead><tr><th>Nguồn</th><th>Lỗi</th><th>Doanh nghiệp / người dùng</th><th class="n">Số lần</th><th>Lần cuối</th><th>Phiên bản</th><th></th></tr></thead>
+        <tbody id="errRows"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section class="card" data-pane="ci" hidden>
+      <div class="card-h"><h2>CI/CD</h2><a class="btn sm" id="ciLink" target="_blank" rel="noopener">Mở GitHub Actions</a></div>
+      <div class="card-b" style="padding-bottom:0"><div class="alert info">Mỗi lần đẩy mã lên nhánh main: GitHub Actions build và chạy kiểm thử, Cloudflare Pages tự triển khai, sau đó bước "Kiểm tra sau triển khai" gọi /api/health để xác nhận bản mới đã chạy và migration database đã áp dụng.</div></div>
+      <div class="tw"><table class="t">
+        <thead><tr><th>Kết quả</th><th>Workflow</th><th>Nội dung</th><th>Commit</th><th>Thời gian</th><th></th></tr></thead>
+        <tbody id="ciRows"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody>
+      </table></div>
+    </section>
+    <section class="card" data-pane="ci" hidden>
+      <div class="card-h"><h2>Lịch sử triển khai</h2><span class="muted" style="font-size:12px">Ghi nhận khi bản mới nhận yêu cầu đầu tiên</span></div>
+      <div class="tw"><table class="t">
+        <thead><tr><th>Phiên bản</th><th>Commit</th><th>Nhánh</th><th>Bắt đầu chạy</th><th>Yêu cầu gần nhất</th></tr></thead>
+        <tbody id="depRows"><tr><td colspan="5" class="empty">Đang tải…</td></tr></tbody>
+      </table></div>
+    </section>
+    <section class="card" data-pane="ci" hidden>
+      <div class="card-h"><h2>Migration database</h2></div>
+      <div class="tw"><table class="t">
+        <thead><tr><th>#</th><th>Tên</th><th>Áp dụng lúc</th></tr></thead>
+        <tbody id="migRows"><tr><td colspan="3" class="empty">Đang tải…</td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section class="card" data-pane="rel" hidden>
+      <div class="card-h"><h2>Nhật ký phiên bản</h2><span class="muted" style="font-size:12px">Build {BUILD_TIME.slice(0, 16).replace('T', ' ')} UTC</span></div>
+      <div class="card-b">
+        {CHANGELOG.map((r) => (
+          <div class={'rel' + (r.version === APP_VERSION ? ' cur' : '')}>
+            <h3>v{r.version} · {r.title} {r.version === APP_VERSION && <span class="pill ok">Đang chạy</span>}</h3>
+            <small class="muted">{r.date} · {r.changes.length} thay đổi</small>
+            <ul>{r.changes.map((c) => <li>{c}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  </main>
+
+  <dialog id="dlg" class="err-dlg">
+    <form method="dialog">
+      <h3 id="dTitle">Chi tiết lỗi</h3>
+      <div id="dBody"></div>
+      <div class="acts"><button class="btn" value="close">Đóng</button></div>
+    </form>
+  </dialog>
+</Base>
+
+<style is:global>
+  .sys-tabs{display:flex;gap:4px;margin:4px 0 14px;border-bottom:1px solid var(--line)}
+  .sys-tabs button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+  .sys-tabs button.on{color:var(--ink);border-bottom-color:var(--blue-600)}
+  .sys-tabs .cnt{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:var(--bad,#C2410C);color:#fff;font-size:11px;margin-left:4px}
+  .sys-tabs .cnt:empty{display:none}
+  .err-msg{max-width:520px;font-size:13px;font-weight:500;word-break:break-word}
+  .sys-nw,.sys-nw .pill{white-space:nowrap}
+  .err-url{display:block;color:var(--muted);font-size:12px;margin-top:2px;word-break:break-all}
+  .err-dlg{max-width:820px;width:calc(100vw - 32px)}
+  .err-dlg pre{white-space:pre-wrap;word-break:break-word;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;max-height:340px;overflow:auto}
+  .err-dlg dl{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:13px;margin:0 0 10px} .err-dlg dt{color:var(--muted)}
+</style>
+
+<script>
+  import { api, esc, fmtTime, toast } from '../../lib/client';
+  type Err = { id: number; source: string; message: string; stack: string | null; url: string | null; method: string | null; status: number | null; tenant_code: string | null; user_email: string | null; ua: string | null; app_version: string | null; commit_sha: string | null; count: number; first_at: string; last_at: string; resolved_at: string | null; resolved_by: string | null };
+  type Run = { id: number; name: string; sha: string; branch: string; event: string; status: string; conclusion: string | null; title: string; at: string; url: string };
+  type Sys = { app: { version: string; commit: string; branch: string | null }; errors: Err[]; stats: Record<string, number>; deployments: { commit_sha: string; branch: string | null; version: string; first_seen_at: string; last_seen_at: string }[]; migrations: { id: number; name: string; applied_at: string }[]; ci: { repo: string; url: string; runs: Run[]; error: string | null } };
+  const $ = (id: string) => document.getElementById(id)!;
+  let D: Sys | null = null;
+  const utc = (s: string) => fmtTime(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+  const short = (s: string | null) => (s ? s.slice(0, 7) : '—');
+  const ghCommit = (sha: string) => sha && sha !== 'local' && D ? `<a href="https://github.com/${D.ci.repo}/commit/${esc(sha)}" target="_blank" rel="noopener"><code>${esc(sha.slice(0, 7))}</code></a>` : '<code>local</code>';
+
+  async function load() {
+    try { D = await api<Sys>('/api/super/system?status=' + ($('fStatus') as HTMLSelectElement).value); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Lỗi', true); return; }
+    const s = D.stats;
+    const lastRun = D.ci.runs[0];
+    $('stats').innerHTML = [
+      [`v${esc(D.app.version)}`, 'Phiên bản đang chạy'],
+      [ghCommit(D.app.commit), 'Commit đang chạy'],
+      [String(s.open || 0), 'Lỗi chưa xử lý'],
+      [String(s.last24 || 0), 'Lượt lỗi 24 giờ qua'],
+      [lastRun ? ciPill(lastRun) : '—', 'CI gần nhất'],
+    ].map(([b, l]) => `<div class="stat"><b>${b}</b><span>${l}</span></div>`).join('');
+    $('errCnt').textContent = s.open ? String(s.open) : '';
+    ($('ciLink') as HTMLAnchorElement).href = D.ci.url;
+    renderErrors(); renderCi();
+    if (D.ci.error && !D.ci.runs.length) {
+      try {
+        const r = await fetch(`https://api.github.com/repos/${D.ci.repo}/actions/runs?per_page=15`, { headers: { Accept: 'application/vnd.github+json' } });
+        if (r.ok) {
+          const j = await r.json();
+          D.ci.runs = (j.workflow_runs || []).map((w: any) => ({ id: w.id, name: w.name, sha: w.head_sha, branch: w.head_branch, event: w.event, status: w.status, conclusion: w.conclusion, title: w.display_title, at: w.created_at, url: w.html_url }));
+          D.ci.error = null; renderCi(); load2();
+        }
+      } catch { /* giữ thông báo lỗi */ }
+    }
+  }
+  function load2() { if (!D) return; const r = D.ci.runs[0]; const cards = $('stats').querySelectorAll('.stat b'); if (r && cards[4]) cards[4].innerHTML = ciPill(r); }
+
+  function ciPill(r: Run) {
+    if (r.status !== 'completed') return '<span class="pill warn">Đang chạy</span>';
+    return r.conclusion === 'success' ? '<span class="pill ok">Đạt</span>' : `<span class="pill bad">${esc(r.conclusion || 'Lỗi')}</span>`;
+  }
+
+  function renderErrors() {
+    if (!D) return;
+    const src = ($('fSource') as HTMLSelectElement).value, q = ($('fQ') as HTMLInputElement).value.trim().toLowerCase();
+    const rows = D.errors.filter((e) => (!src || e.source === src) && (!q || (e.message + ' ' + (e.url || '') + ' ' + (e.tenant_code || '') + ' ' + (e.user_email || '')).toLowerCase().includes(q)));
+    $('errRows').innerHTML = rows.length ? rows.map((e) => `<tr>
+      <td class="sys-nw">${e.source === 'server' ? '<span class="pill bad">Máy chủ</span>' : '<span class="pill warn">Trình duyệt</span>'}</td>
+      <td><div class="err-msg">${esc(e.message)}</div><span class="err-url">${esc([e.method, e.status, e.url].filter(Boolean).join(' '))}</span></td>
+      <td>${esc(e.tenant_code || '—')}<span class="err-url">${esc(e.user_email || '')}</span></td>
+      <td class="n"><b>${e.count}</b></td>
+      <td class="sys-nw">${utc(e.last_at)}<span class="err-url">từ ${utc(e.first_at)}</span></td>
+      <td>v${esc(e.app_version || '?')}<span class="err-url">${short(e.commit_sha)}</span></td>
+      <td class="n"><button class="btn sm" data-act="view" data-id="${e.id}">Chi tiết</button> ${e.resolved_at ? `<button class="btn sm" data-act="reopen" data-id="${e.id}">Mở lại</button>` : `<button class="btn sm" data-act="resolve" data-id="${e.id}">Đã xử lý</button>`}</td></tr>`).join('')
+      : `<tr><td colspan="7" class="empty">${D.errors.length ? 'Không có lỗi khớp bộ lọc.' : 'Chưa ghi nhận lỗi nào. Tốt!'}</td></tr>`;
+  }
+
+  function renderCi() {
+    if (!D) return;
+    $('ciRows').innerHTML = D.ci.runs.length ? D.ci.runs.map((r) => `<tr><td>${ciPill(r)}</td><td>${esc(r.name)}<span class="err-url">${esc(r.event)} · ${esc(r.branch)}</span></td><td>${esc(r.title)}</td><td>${ghCommit(r.sha)}</td><td>${fmtTime(r.at)}</td><td class="n"><a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Xem log</a></td></tr>`).join('')
+      : `<tr><td colspan="6" class="empty">${esc(D.ci.error || 'Chưa có lượt chạy CI.')}</td></tr>`;
+    $('depRows').innerHTML = D.deployments.length ? D.deployments.map((d, i) => `<tr><td><b>v${esc(d.version)}</b> ${i === 0 ? '<span class="pill ok">Mới nhất</span>' : ''}</td><td>${ghCommit(d.commit_sha)}</td><td>${esc(d.branch || '—')}</td><td>${utc(d.first_seen_at)}</td><td>${utc(d.last_seen_at)}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="empty">Chưa có dữ liệu triển khai.</td></tr>';
+    $('migRows').innerHTML = D.migrations.length ? D.migrations.map((m) => `<tr><td class="muted">${m.id}</td><td><code>${esc(m.name)}</code></td><td>${utc(m.applied_at)}</td></tr>`).join('') : '<tr><td colspan="3" class="empty">—</td></tr>';
+  }
+
+  function show(e: Err) {
+    $('dTitle').textContent = (e.source === 'server' ? 'Lỗi máy chủ' : 'Lỗi trình duyệt') + ' #' + e.id;
+    const row = (k: string, v: string | number | null) => (v == null || v === '' ? '' : `<dt>${k}</dt><dd>${esc(String(v))}</dd>`);
+    $('dBody').innerHTML = `<dl>${row('Thông điệp', e.message)}${row('Trang / API', [e.method, e.status, e.url].filter(Boolean).join(' '))}${row('Doanh nghiệp', e.tenant_code)}${row('Người dùng', e.user_email)}${row('Số lần', e.count)}${row('Lần đầu', utc(e.first_at))}${row('Lần cuối', utc(e.last_at))}${row('Phiên bản', 'v' + (e.app_version || '?') + ' · ' + (e.commit_sha || ''))}${row('Trình duyệt', e.ua)}${e.resolved_at ? row('Đã xử lý', utc(e.resolved_at) + ' · ' + (e.resolved_by || '')) : ''}</dl>${e.stack ? `<pre>${esc(e.stack)}</pre>` : ''}`;
+    ($('dlg') as HTMLDialogElement).showModal();
+  }
+
+  async function act(body: object) {
+    try { await api('/api/super/system', { body }); await load(); } catch (e) { toast(e instanceof Error ? e.message : 'Lỗi', true); }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.sys-tabs button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll<HTMLButtonElement>('.sys-tabs button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', String(x === b)); });
+    document.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
+    history.replaceState(null, '', '#' + b.dataset.tab);
+  }));
+  const startTab = location.hash.slice(1);
+  if (startTab) document.querySelector<HTMLButtonElement>(`.sys-tabs button[data-tab="${CSS.escape(startTab)}"]`)?.click();
+  $('errRows').addEventListener('click', (ev) => {
+    const b = (ev.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null; if (!b || !D) return;
+    const id = +b.dataset.id!;
+    if (b.dataset.act === 'view') { const e = D.errors.find((x) => x.id === id); if (e) show(e); }
+    else act({ action: b.dataset.act, id });
+  });
+  $('resolveAll').addEventListener('click', () => { if (confirm('Đánh dấu tất cả lỗi đang mở là đã xử lý?')) act({ action: 'resolveAll' }); });
+  $('fStatus').addEventListener('change', load);
+  $('fSource').addEventListener('change', renderErrors);
+  $('fQ').addEventListener('input', renderErrors);
+  $('reload').addEventListener('click', load);
+  $('logoutBtn').addEventListener('click', async () => { try { await api('/api/super/logout', { method: 'POST' }); } catch (e) {} location.href = '/super/login'; });
+  api<{ account: { email: string } }>('/api/super/me').then((r) => { $('whoName').textContent = r.account.email; }).catch(() => {});
+  load();
+</script>

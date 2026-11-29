@@ -1,11 +1,10 @@
 ---
 import Portal from '../layouts/Portal.astro';
-import { CHANGELOG } from '../data/changelog';
-import { APP_VERSION, BUILD_TIME } from '../lib/version';
+import { APP_VERSION } from '../lib/version';
 ---
-<Portal title="Phiên bản" active="versions">
+<Portal title="Lịch sử dữ liệu" active="versions">
   <div class="page-h">
-    <div><h1>Phiên bản</h1><p>Phiên bản ứng dụng, nhật ký thay đổi và lịch sử dữ liệu kho.</p></div>
+    <div><h1>Lịch sử dữ liệu</h1><p>Phiên bản dữ liệu kho, bản lưu và khôi phục.</p></div>
   </div>
   <div class="stats">
     <div class="stat"><b>v{APP_VERSION}</b><span>Phiên bản ứng dụng</span></div>
@@ -29,18 +28,6 @@ import { APP_VERSION, BUILD_TIME } from '../lib/version';
     </table></div>
   </section>
 
-  <section class="card">
-    <div class="card-h"><h2>Nhật ký thay đổi</h2><span class="muted" style="font-size:12px">Build {BUILD_TIME.slice(0, 16).replace('T', ' ')} UTC</span></div>
-    <div class="card-b">
-      {CHANGELOG.map((r) => (
-        <div class={'rel' + (r.version === APP_VERSION ? ' cur' : '')}>
-          <h3>v{r.version} · {r.title} {r.version === APP_VERSION && <span class="pill ok">Đang dùng</span>}</h3>
-          <small class="muted">{r.date}</small>
-          <ul>{r.changes.map((c) => <li>{c}</li>)}</ul>
-        </div>
-      ))}
-    </div>
-  </section>
 </Portal>
 
 <script>
