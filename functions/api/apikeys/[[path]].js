@@ -18,7 +18,7 @@ const view = (r) => r && ({ ...r, scopes: parseScopes(r.scopes), warehouses: r.w
 function cleanInput(b, whIds, partial) {
   const out = {};
   if (!partial || b.name !== undefined) { const n = String(b.name || '').trim(); if (!n) throw new HttpErr(400, 'Đặt tên cho API key (vd: "Phần mềm kế toán", "Claude").'); if (n.length > 80) throw new HttpErr(400, 'Tên tối đa 80 ký tự.'); out.name = n; }
-  if (!partial || b.scopes !== undefined) { const s = parseScopes(b.scopes); if (!s.includes('read')) s.unshift('read'); // luôn có quyền đọc out.scopes = JSON.stringify(s); }
+  if (!partial || b.scopes !== undefined) { const s = parseScopes(b.scopes); if (!s.includes('read')) s.unshift('read'); /* luôn có quyền đọc */ out.scopes = JSON.stringify(s); }
   if (!partial || b.warehouses !== undefined) {
     const w = Array.isArray(b.warehouses) ? [...new Set(b.warehouses.map(String))] : [];
     const badW = w.filter((x) => !whIds.includes(x)); if (badW.length) throw new HttpErr(400, 'Kho không tồn tại: ' + badW.join(', '));
