@@ -74,16 +74,20 @@ function cookieHeader(request, value, maxAge, name = COOKIE) {
 // Phiên của doanh nghiệp (sessions) và của Superadmin (super_sessions) dùng chung cách tạo, khác bảng và cookie.
 const KINDS = { tenant: { table: 'sessions', cookie: COOKIE }, super: { table: 'super_sessions', cookie: SUPER_COOKIE } };
 
-export async function createSession(db, request, accountId, kind = 'tenant') {
+export async function createSession(db, request, accountId, kind = 'tenant', opts = {}) {
   const K = KINDS[kind];
+  const hours = opts.hours || SESSION_DAYS * 24;
   const token = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' }[c]));
-  const expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString().replace('T', ' ').slice(0, 19);
+  const expires = new Date(Date.now() + hours * 36e5).toISOString().replace('T', ' ').slice(0, 19);
   await db.batch([
-    db.prepare(`INSERT INTO ${K.table} (token_hash, account_id, expires_at, user_agent) VALUES (?, ?, ?, ?)`)
-      .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200)),
+    kind === 'tenant'
+      ? db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at, user_agent, via_super) VALUES (?, ?, ?, ?, ?)')
+        .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200), opts.viaSuper || null)
+      : db.prepare(`INSERT INTO ${K.table} (token_hash, account_id, expires_at, user_agent) VALUES (?, ?, ?, ?)`)
+        .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200)),
     db.prepare(`DELETE FROM ${K.table} WHERE expires_at < datetime('now')`),
   ]);
-  return cookieHeader(request, token, SESSION_DAYS * 86400, K.cookie);
+  return cookieHeader(request, token, hours * 3600, K.cookie);
 }
 
 export async function destroySession(db, request, kind = 'tenant') {
@@ -133,7 +137,7 @@ export async function getSession(env, request, opts = {}) {
   const token = getCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.tenant_id, t.code AS t_code, t.name AS t_name, t.status AS t_status
+    `SELECT s.via_super, a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.tenant_id, t.code AS t_code, t.name AS t_name, t.status AS t_status
      FROM sessions s JOIN accounts a ON a.id = s.account_id JOIN tenants t ON t.id = a.tenant_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
   ).bind(await sha256(token)).first();
@@ -141,14 +145,17 @@ export async function getSession(env, request, opts = {}) {
   const cur = opts.state || (await readState(env.DB, row.tenant_id));
   if (!cur) return null;
   const isOwner = !!row.is_owner;
-  const user = isOwner ? ownerUser(cur.state, row.email) : (cur.state.users || []).find((u) => u.id === row.user_id);
+  const viaSuper = row.via_super || null;
+  const user = viaSuper ? { id: OWNER_ID, name: 'Superadmin', title: 'Superadmin · ' + viaSuper, role: fullRoleName(cur.state), status: 'Active', virtual: true }
+    : isOwner ? ownerUser(cur.state, row.email) : (cur.state.users || []).find((u) => u.id === row.user_id);
   if (!user || user.status !== 'Active') return null;
   const perms = isOwner ? ['*'] : permsOf(cur.state, user);
   return {
     isOwner,
+    viaSuper,
     tid: row.tenant_id,
     tenant: { id: row.tenant_id, code: row.t_code, name: row.t_name },
-    account: { id: row.id, email: row.email, mustChange: !!row.must_change, isOwner },
+    account: { id: row.id, email: viaSuper || row.email, mustChange: viaSuper ? false : !!row.must_change, isOwner },
     user: Object.assign({ id: user.id, name: user.name, title: user.title || '', role: user.role, status: user.status }, isOwner ? { virtual: true } : {}),
     perms,
     isAdmin: isAdminPerms(perms),

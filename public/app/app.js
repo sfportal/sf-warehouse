@@ -509,6 +509,7 @@ async function flushSave(force){
       throw new Error(msg);
     }
     if(j.rev!=null) API_REV=j.rev; SAVE_ERR_SHOWN=false; syncBadge('saved');
+    if(Array.isArray(j.audit)){ const sent=new Set((payload.audit||[]).map(x=>x.id)); S.audit=S.audit.filter(x=>!sent.has(x.id)).concat(j.audit); }
   }catch(e){
     SAVE_ERR=e.message||String(e); syncBadge('error');
     if(!SAVE_ERR_SHOWN){ SAVE_ERR_SHOWN=true; toast('Chưa lưu được lên máy chủ. Bấm vào thông báo góc phải để thử lại.',true); }
@@ -530,10 +531,10 @@ function applyState(o){
   if(!o||o.ver!==3||!o.docs) throw new Error('Dữ liệu máy chủ không hợp lệ.');
   S=o; ensureRoles(S); ensureProducts(S); ensureLocations(S); rebuildAll(S);
 }
-let ACCOUNT=null, TENANT=null;
+let ACCOUNT=null, TENANT=null, VIA_SUPER=null, ACCLOG=[];
 async function loadStateFromApi(){
   const j=await sbRpc('mi_get_state',{});
-  ACCOUNT=j.account||null; TENANT=j.tenant||null;
+  ACCOUNT=j.account||null; TENANT=j.tenant||null; VIA_SUPER=j.viaSuper||null; ACCLOG=Array.isArray(j.accountLog)?j.accountLog:[];
   if(!j||!j.state) throw new Error('Chưa có dữ liệu trên máy chủ.');
   applyState(j.state); API_REV=j.rev; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
 }
@@ -681,9 +682,12 @@ function shell(content){
 }
 function render(){
   ROUTE=parseRoute(); const pg=document.getElementById('page'); const sc=pg?pg.scrollTop:0; const same=render.last===ROUTE.join('/');
+  const sd=document.getElementById('side'), sdT=sd?sd.scrollTop:0, nv=sd&&sd.querySelector('.nav'), nvT=nv?nv.scrollTop:0;
   let html; try{ html=view(ROUTE); }catch(e){ console.error(e); html='<div class="alert bad"><b>Lỗi hiển thị.</b> '+esc(e.message)+'</div>'; }
   document.getElementById('app').innerHTML=shell(html); applyLang(document.getElementById('app'));
-  const np=document.getElementById('page'); if(same&&np) np.scrollTop=sc; render.last=ROUTE.join('/');
+  const np=document.getElementById('page'); if(same&&np) np.scrollTop=sc;
+  const sd2=document.getElementById('side'); if(sd2){ sd2.scrollTop=sdT; const nv2=sd2.querySelector('.nav'); if(nv2) nv2.scrollTop=nvT; }
+  render.last=ROUTE.join('/');
   if(typeof afterRender==='function') afterRender();
 }
 function view(r){
@@ -1736,11 +1740,12 @@ function vSettings(){
    +'<div class="panel"><div class="ph"><h2>Đơn vị tính</h2></div><div class="pb">'+S.units.map(c=>'<span class="pill mute" style="margin:0 6px 6px 0">'+esc(c)+'</span>').join('')+(ro?'':'<div style="display:flex;gap:8px;margin-top:8px"><input id="newUnit" placeholder="ĐVT mới"><button class="btn" data-act="unitAdd">Thêm</button></div>')+'</div></div>'
    +'<div class="panel"><div class="ph"><h2>Dữ liệu</h2></div><div class="pb" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="backup">'+ico('dl')+'Xuất bản sao lưu (JSON)</button>'+(ro?'':'<button class="btn" data-act="sampleData">Nạp dữ liệu mẫu</button><button class="btn d" data-act="resetEmpty">Xóa toàn bộ dữ liệu</button>')+'</div></div></div></div>';
 }
+const auditAll=()=>S.audit.concat(ACCLOG.map(r=>({id:'L'+r.id,ts:String(r.at).replace(' ','T')+'Z',user:String(r.actor||'').replace(/^super:/,'Superadmin · '),role:'Tài khoản',action:r.action,doc:r.target||'',oldValue:'',newValue:r.detail||'',reason:'',session:'máy chủ'}))).sort((a,b)=>a.ts<b.ts?1:a.ts>b.ts?-1:0);
 function vAudit(){
   if(!can('audit')) return head('Nhật ký thay đổi')+'<div class="alert warn">Vai trò '+esc(me().role)+' không có quyền xem Nhật ký thay đổi. Hãy chuyển sang tài khoản có quyền xem Nhật ký thay đổi (ví dụ Quản trị viên hoặc Kiểm toán).</div>';
-  const f=UI.audit, q=(f.q||'').toLowerCase(); const rows=S.audit.filter(a=>(!f.user||a.user===f.user)&&(!q||JSON.stringify(a).toLowerCase().includes(q))).slice(0,300);
-  return head('Nhật ký thay đổi','Mỗi thay đổi lưu người dùng, hành động, chứng từ, giá trị cũ/mới, thời điểm, phiên và lý do.','<button class="btn" data-act="exportCsv" data-a="audit">'+ico('dl')+'Xuất CSV</button>')
-   +'<div class="panel"><div class="filters">'+uiSel('audit.user','Người dùng',opt([...new Set(S.audit.map(a=>a.user))],f.user,'Tất cả'))+uiIn('audit.q','Tìm',f.q,'text','s','Hành động, chứng từ…')+'</div><div class="tw"><table class="t"><thead><tr><th>Thời điểm</th><th>Người dùng</th><th>Hành động</th><th>Chứng từ</th><th>Giá trị cũ</th><th>Giá trị mới</th><th>Lý do</th><th>Phiên</th></tr></thead><tbody>'
+  const f=UI.audit, q=(f.q||'').toLowerCase(); const ALL=auditAll(); const rows=ALL.filter(a=>(!f.user||a.user===f.user)&&(!q||JSON.stringify(a).toLowerCase().includes(q))).slice(0,300);
+  return head('Nhật ký thay đổi','Mỗi thay đổi lưu người dùng, hành động, chứng từ, giá trị cũ/mới, thời điểm, phiên và lý do. Gồm cả đăng nhập, đăng xuất và thay đổi tài khoản. Máy chủ tự đóng dấu người thao tác và tự ghi khi thiếu.','<button class="btn" data-act="exportCsv" data-a="audit">'+ico('dl')+'Xuất CSV</button>')
+   +'<div class="panel"><div class="filters">'+uiSel('audit.user','Người dùng',opt([...new Set(ALL.map(a=>a.user))],f.user,'Tất cả'))+uiIn('audit.q','Tìm',f.q,'text','s','Hành động, chứng từ…')+'</div><div class="tw"><table class="t"><thead><tr><th>Thời điểm</th><th>Người dùng</th><th>Hành động</th><th>Chứng từ</th><th>Giá trị cũ</th><th>Giá trị mới</th><th>Lý do</th><th>Phiên</th></tr></thead><tbody>'
    +(rows.map(a=>'<tr><td>'+new Date(a.ts).toLocaleString(LOC())+'</td><td>'+esc(a.user)+' <span class="hint">'+esc(a.role)+'</span></td><td>'+esc(a.action)+'</td><td>'+esc(a.doc)+'</td><td>'+esc(a.oldValue)+'</td><td>'+esc(a.newValue)+'</td><td>'+esc(a.reason)+'</td><td class="hint">'+esc(a.session)+'</td></tr>').join('')||'<tr><td colspan="8">'+empty('Chưa có bản ghi')+'</td></tr>')+'</tbody></table></div></div>';
 }
 /* =====================  XUẤT FILE  ===================== */
@@ -1762,7 +1767,7 @@ function exportCsv(a,b){
   if(a==='cogs') return csvOut('gia-von-'+D,[['Phiếu XK','Ngày','Sản phẩm','Kho','LOT','SL','Đơn giá vốn','Giá vốn','Hoàn'],...cogsRows().map(x=>[x.outboundNo,x.date,pName(x.productId),wName(x.warehouseId),x.lot,x.qty,Math.round(x.unitCost),x.totalCost,x.returnedQty])]);
   if(a==='ending'){ const e=endingData(); return csvOut('ton-cuoi-ky-'+e.asOf,[['Sản phẩm','Kho','LOT','Ngày nhập','Tồn','Đơn giá','Giá trị'],...e.L.map(x=>[pName(x.productId),wName(x.warehouseId),x.lot,x.receiptDate,x.remaining,Math.round(x.unitCost),x.remainingValue])]); }
   if(a==='aging'){ const e=agingData(); return csvOut('tuoi-ton-'+e.asOf,[['Sản phẩm','Kho','LOT','Ngày nhập','Tồn','Giá trị','Tuổi (ngày)'],...e.L.map(x=>[pName(x.L.productId),wName(x.L.warehouseId),x.L.lot,x.L.receiptDate,x.L.remaining,x.L.remainingValue,x.age])]); }
-  if(a==='audit') return csvOut('audit-log-'+D,[['Thời điểm','Người dùng','Vai trò','Hành động','Chứng từ','Giá trị cũ','Giá trị mới','Lý do'],...S.audit.map(x=>[x.ts,x.user,x.role,x.action,x.doc,x.oldValue,x.newValue,x.reason])]);
+  if(a==='audit') return csvOut('audit-log-'+D,[['Thời điểm','Người dùng','Vai trò','Hành động','Chứng từ','Giá trị cũ','Giá trị mới','Lý do'],...auditAll().map(x=>[x.ts,x.user,x.role,x.action,x.doc,x.oldValue,x.newValue,x.reason])]);
 }
 /* =====================  LƯU / CHUYỂN TRẠNG THÁI CHỨNG TỪ  ===================== */
 function mapAdj(l,d){

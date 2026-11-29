@@ -110,3 +110,85 @@
 :root .nav .gh .cnt{background:var(--coral-50);color:var(--coral);font-weight:700}
 :root .side .sync-note{color:var(--muted)}
 :root .panel>.ph select,:root .panel>.ph input[type=date]{width:auto;min-width:170px}
+/* ===== Bảng tổng quan kinh doanh ===== */
+:root{--s-in:#5B47B5;--s-out:#1E9E8F}
+:root[data-theme="dark"]{--s-in:#8B7BE8;--s-out:#2FB3A2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s-in:#8B7BE8;--s-out:#2FB3A2}}
+:root .db-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+:root .db-head h1{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
+:root .db-head .sub{margin:0;color:var(--muted)}
+:root .db-qa{display:flex;gap:8px;flex-wrap:wrap}
+:root .db-qa .btn{text-decoration:none}
+:root .db-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+:root .db-bar .tabs{margin:0;flex:1;min-width:0;overflow-x:auto;flex-wrap:nowrap}
+:root .db-bar .tabs button,:root .db-per button{white-space:nowrap}
+:root .db-per{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+:root .db-per button{border:0;background:none;padding:7px 14px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}
+:root .db-per button.on{background:var(--blue);color:#fff}
+:root .db-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:16px}
+:root .db-kpi{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;font:inherit;color:var(--ink);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+:root div.db-kpi{cursor:default}
+:root button.db-kpi:hover{border-color:var(--blue);box-shadow:0 6px 18px -8px rgba(91,71,181,.35)}
+:root .db-kpi .t{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);font-weight:600}
+:root .db-kpi .t i{width:30px;height:30px;border-radius:9px;background:var(--info-bg);color:var(--blue);display:grid;place-items:center;flex:none}
+:root .db-kpi .t i svg{width:16px;height:16px}
+:root .db-kpi .vr{display:flex;justify-content:space-between;align-items:center;gap:8px}
+:root .db-kpi .vr b{font-size:24px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+:root .db-kpi .s{font-size:12.5px;color:var(--muted)}
+:root .db-kpi.neg .vr b{color:var(--bad)}
+:root .db-kpi.warn .s{color:var(--warn);font-weight:600}
+:root .db-delta{margin-left:auto;font-size:12px;font-weight:700;padding:2px 7px;border-radius:999px}
+:root .db-delta.up{background:var(--ok-bg);color:var(--ok)} :root .db-delta.dn{background:var(--bad-bg);color:var(--bad)}
+:root .db-spark{width:96px;height:28px;flex:none}
+:root .db-spark.i polyline{stroke:var(--s-in)} :root .db-spark.o polyline{stroke:var(--s-out)}
+:root .db-g21{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+:root .db-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}
+:root .db-p{margin:0;display:flex;flex-direction:column}
+:root .db-p .ph h2{font-size:15.5px}
+:root .db-p .pb{flex:1}
+:root .db-leg{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+:root .db-leg i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-left:8px}
+:root .db-leg i.si,:root .db-chart .si{background:var(--s-in);fill:var(--s-in)}
+:root .db-leg i.so,:root .db-chart .so{background:var(--s-out);fill:var(--s-out)}
+:root .db-chart{width:100%;height:auto;display:block}
+:root .db-chart text{font-size:11px;fill:var(--muted);font-family:inherit}
+:root .db-chart .gr{stroke:var(--line-2);stroke-width:1}
+:root .db-chart .hit{fill:transparent;cursor:crosshair}
+:root .db-chart .hit:hover{fill:var(--blue);fill-opacity:.06}
+:root .db-sum{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px;padding-top:10px;border-top:1px solid var(--line-2)}
+:root .db-sum b{color:var(--ink)}
+:root .db-pl{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--line);font-size:14px}
+:root .db-pl b{font-variant-numeric:tabular-nums} :root .db-pl b.m{color:var(--muted);font-weight:600}
+:root .db-pl.tot{border-bottom:0;font-size:16px;padding-top:12px} :root .db-pl.tot b{color:var(--blue)}
+:root .db-mg{margin-top:10px} :root .db-mg>div{height:10px;border-radius:999px;background:var(--line-2);overflow:hidden}
+:root .db-mg>div span{display:block;height:100%;background:var(--s-out);border-radius:999px}
+:root .db-mg small{display:block;margin-top:6px;color:var(--muted);font-size:12.5px}
+:root .db-debt+.db-debt{margin-top:16px;padding-top:14px;border-top:1px solid var(--line-2)}
+:root .db-debt .hd{display:flex;justify-content:space-between;margin-bottom:8px;font-size:14px}
+:root .db-debt .hd a{color:var(--ink);font-weight:600;text-decoration:none} :root .db-debt .hd a:hover{color:var(--blue)}
+:root .db-hb{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;font-size:13px}
+:root .db-hb .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root .db-hb .nm b{font-weight:600} :root .db-hb .nm small{display:block;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+:root .db-hb .br{height:8px;background:var(--line-2);border-radius:999px;overflow:hidden}
+:root .db-hb .br i{display:block;height:100%;border-radius:999px;min-width:3px}
+:root .db-hb .br i.i{background:var(--s-in)} :root .db-hb .br i.o{background:var(--s-out)} :root .db-hb .br i.neg{background:var(--bad)}
+:root .db-hb .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+:root .db-hb .v small{display:block;color:var(--muted);font-weight:500;font-size:11.5px}
+:root .db-hb .v em{font-style:normal;color:var(--bad);font-size:11px;font-weight:700}
+:root .db-todo{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line-2);border-radius:12px;margin-bottom:8px;color:var(--ink);text-decoration:none;font-size:13.5px}
+:root .db-todo:hover{border-color:var(--blue)} :root .db-todo span:nth-child(2){flex:1} :root .db-todo svg{width:16px;height:16px;color:var(--muted)}
+:root .db-ok{display:flex;align-items:center;gap:10px;color:var(--ok);background:var(--ok-bg);padding:14px;border-radius:12px;font-weight:600}
+:root .db-ok svg{width:18px;height:18px}
+:root .db-act{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line-2);font-size:13px}
+:root .db-act:last-child{border-bottom:0} :root .db-act>div{flex:1;min-width:0} :root .db-act>div>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root .db-act small{color:var(--muted)}
+:root .db-act .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none;background:var(--muted)}
+:root .db-act .dot.k-receipts{background:var(--s-in)} :root .db-act .dot.k-outbounds{background:var(--s-out)}
+.db-tt{position:fixed;z-index:200;pointer-events:none;background:#1D1B2C;color:#fff;font-size:12.5px;padding:7px 10px;border-radius:8px;max-width:320px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-family:'Be Vietnam Pro',system-ui,sans-serif}
+.db-tt[hidden]{display:none}
+@media (max-width:1200px){:root .db-g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){:root .db-g21,:root .db-g3{grid-template-columns:1fr} :root .db-head h1{font-size:20px}}
+:root .super-bar{display:flex;align-items:center;gap:10px;background:#1D1B2C;color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:13.5px}
+:root .super-bar svg{width:18px;height:18px;flex:none;color:#C9BEFF}
+:root .super-bar span{flex:1} :root .super-bar a{color:#C9BEFF;font-weight:600;white-space:nowrap}
+:root table.t td.acts-cell{white-space:normal;min-width:250px;max-width:320px;text-align:left} :root .acts-cell .btn{margin-top:4px} :root .enter-sel{width:100%;max-width:260px;height:34px;padding:0 10px;font-size:13px;display:block;border-color:var(--blue);color:var(--blue);font-weight:600}

@@ -80,7 +80,7 @@ import Logo from '../../components/Logo.astro';
       <td class="n">${t.accounts}</td>
       <td class="muted">${fmtTime(t.data_updated_at)}${t.last_login_at ? `<br><small>Đăng nhập: ${fmtTime(t.last_login_at)}</small>` : ''}</td>
       <td>${t.status === 'Active' ? '<span class="pill ok">Hoạt động</span>' : '<span class="pill bad">Tạm ngừng</span>'}</td>
-      <td class="n"><button class="btn sm" data-act="edit" data-id="${t.id}">Sửa</button> <button class="btn sm" data-act="owner" data-id="${t.id}">Mật khẩu chủ</button> <button class="btn sm" data-act="sample" data-id="${t.id}">Dữ liệu mẫu</button> ${t.status === 'Active' ? `<button class="btn sm d" data-act="suspend" data-id="${t.id}">Tạm ngừng</button>` : `<button class="btn sm" data-act="resume" data-id="${t.id}">Mở lại</button>`}</td>
+      <td class="n acts-cell">${t.status === 'Active' ? `<select class="input enter-sel" data-enter="${t.id}" aria-label="Vào nhanh doanh nghiệp ${esc(t.code)}"><option value="">Vào nhanh…</option><option value="dashboard">Bảng tổng quan</option><option value="receipts">Phiếu nhập</option><option value="outbounds">Phiếu xuất</option><option value="debt">Công nợ</option><option value="container">Lãi lỗ container</option><option value="audit">Nhật ký</option><option value="accounts">Nhân sự & tài khoản</option><option value="versions">Phiên bản dữ liệu</option></select>` : ''} <button class="btn sm" data-act="edit" data-id="${t.id}">Sửa</button> <button class="btn sm" data-act="owner" data-id="${t.id}">Mật khẩu chủ</button> <button class="btn sm" data-act="sample" data-id="${t.id}">Dữ liệu mẫu</button> ${t.status === 'Active' ? `<button class="btn sm d" data-act="suspend" data-id="${t.id}">Tạm ngừng</button>` : `<button class="btn sm" data-act="resume" data-id="${t.id}">Mở lại</button>`}</td>
     </tr>`).join('') : '<tr><td colspan="7" class="empty">Không có doanh nghiệp nào khớp.</td></tr>';
   }
 
@@ -113,6 +113,15 @@ import Logo from '../../components/Logo.astro';
   }));
 
   $('q').addEventListener('input', render);
+  $('rows').addEventListener('change', async (e) => {
+    const sel = (e.target as HTMLElement).closest('select[data-enter]') as HTMLSelectElement | null;
+    if (!sel || !sel.value) return;
+    const to = sel.value; sel.disabled = true;
+    try {
+      const r = await api<{ to: string }>('/api/super/tenants/' + sel.dataset.enter + '/enter', { body: { to } });
+      location.href = r.to;
+    } catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); sel.disabled = false; sel.value = ''; }
+  });
   $('rows').addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null;
     if (!b) return;

@@ -10,6 +10,47 @@ const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
   : JSON.stringify(v === undefined ? null : v);
 const usersView = (users) => (users || []).map((u) => { const c = Object.assign({}, u); delete c.passHash; return c; });
 
+
+// ---- Nhật ký: máy chủ giữ nhật ký chỉ-thêm, đóng dấu người thao tác, tự ghi khi thiếu ----
+const AUDIT_MAX = 3000;
+const byId = (a) => new Map((a || []).filter((x) => x && x.id).map((x) => [x.id, x]));
+function changeSummary(cur, next) {
+  const out = [];
+  for (const k of Object.keys(next.docs || {})) {
+    const A = byId((cur.docs || {})[k]), B = byId(next.docs[k]);
+    for (const [id, d] of B) {
+      const o = A.get(id);
+      if (!o) out.push('Tạo ' + (d.no || id));
+      else if (o.status !== d.status) out.push((d.no || id) + ': ' + o.status + ' → ' + d.status);
+      else if (JSON.stringify(o) !== JSON.stringify(d)) out.push('Sửa ' + (d.no || id));
+    }
+    for (const [id, o] of A) if (!B.has(id)) out.push('Xóa ' + (o.no || id));
+  }
+  for (const k of ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'payments']) {
+    const A = byId(cur[k]), B = byId(next[k]);
+    for (const [id, x] of B) { const o = A.get(id); if (!o) out.push('Tạo ' + (x.no || x.code || id)); else if (JSON.stringify(o) !== JSON.stringify(x)) out.push('Sửa ' + (x.no || x.code || id)); }
+    for (const [id, o] of A) if (!B.has(id)) out.push('Xóa ' + (o.no || o.code || id));
+  }
+  if (canon(usersView(next.users)) !== canon(usersView(cur.users))) out.push('Người dùng');
+  if (canon(next.roles || null) !== canon(cur.roles || null)) out.push('Phân quyền');
+  if (canon(next.settings || null) !== canon(cur.settings || null)) out.push('Cấu hình');
+  return out;
+}
+function mergeAudit(cur, next, s) {
+  const old = Array.isArray(cur.audit) ? cur.audit : [];
+  const known = new Set(old.map((x) => x && x.id));
+  const who = { user: s.user.name, role: s.viaSuper ? 'Superadmin' : s.user.role, acct: s.account.email };
+  const fresh = (Array.isArray(next.audit) ? next.audit : []).filter((x) => x && x.id && !known.has(x.id) && !String(x.id).startsWith('L'))
+    .map((x) => Object.assign({}, x, who, { ts: x.ts || new Date().toISOString() }));
+  const changes = fresh.length ? [] : changeSummary(cur, next);
+  if (changes.length) {
+    fresh.push(Object.assign({ id: 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: new Date().toISOString(),
+      action: 'Thay đổi dữ liệu (máy chủ ghi nhận)', doc: changes.slice(0, 3).join('; '), oldValue: '', newValue: changes.length + ' thay đổi: ' + changes.slice(0, 12).join('; '), reason: '', session: 'máy chủ' }, who));
+  }
+  next.audit = fresh.concat(old).slice(0, AUDIT_MAX);
+  return next.audit;
+}
+
 export async function onRequestPost(context) {
   const { request, env, params, data } = context;
   const s = data.session;
@@ -24,7 +65,12 @@ export async function onRequestPost(context) {
       const state = stripSecrets(cur.state);
       if (s.isOwner) state.users = (state.users || []).concat([s.user]); // Owner: hồ sơ ảo, không lưu
       state.currentUser = s.user.id; // mỗi người dùng thấy chính mình là người đang đăng nhập
-      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms, tenant: s.tenant });
+      let accountLog = [];
+      if (s.perms.includes('*') || s.perms.includes('audit')) {
+        const r = await db.prepare('SELECT id, at, actor, target, action, detail FROM account_log WHERE tenant_id = ? ORDER BY id DESC LIMIT 500').bind(s.tid).all();
+        accountLog = r.results || [];
+      }
+      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms, tenant: s.tenant, viaSuper: s.viaSuper, accountLog });
     }
 
     if (params.fn === 'mi_put_state') {
@@ -61,12 +107,13 @@ export async function onRequestPost(context) {
         const o = u && old.find((x) => x.id === u.id);
         return o && o.passHash && u.passHash === undefined ? Object.assign({}, u, { passHash: o.passHash }) : u;
       });
+      const audit = mergeAudit(cur.state, next, s);
       const rev = await writeState(db, s.tid, next, cur.rev, s.account.email);
       if (rev == null) {
         const now = await db.prepare('SELECT rev FROM mi_state WHERE id = ?').bind(s.tid).first();
         return json({ ok: false, code: 'CONFLICT', rev: now ? now.rev : null });
       }
-      return json({ ok: true, rev });
+      return json({ ok: true, rev, audit: audit.slice(0, 1500) });
     }
     return fail(404, 'Không có hàm ' + params.fn);
   } catch (e) {

@@ -4,6 +4,7 @@ import {
   createSession, destroySession, getSession, recordFailure, accountsCount,
 } from '../../_lib/auth.js';
 import { ensureState } from '../../_lib/store.js';
+import { logAccount } from '../../_lib/admin.js';
 
 export async function onRequest(context) {
   const { request, env, params } = context;
@@ -41,17 +42,20 @@ export async function onRequest(context) {
     }
     await db.prepare("UPDATE accounts SET failed_count = 0, locked_until = NULL, last_login_at = datetime('now') WHERE id = ?").bind(acc.id).run();
     const cookie = await createSession(db, request, acc.id);
+    await logAccount(db, t.id, email, email, 'Đăng nhập', (request.headers.get('User-Agent') || '').slice(0, 120));
     return json({ ok: true, mustChange: !!acc.must_change }, 200, { 'Set-Cookie': cookie });
   }
 
   if (a === 'logout' && request.method === 'POST') {
+    const cs = await getSession(env, request);
+    if (cs) await logAccount(db, cs.tid, cs.viaSuper ? 'super:' + cs.viaSuper : cs.account.email, cs.account.email, 'Đăng xuất', '');
     return json({ ok: true }, 200, { 'Set-Cookie': await destroySession(db, request) });
   }
 
   if (a === 'me' && request.method === 'GET') {
     const s = context.data.session || (await getSession(env, request));
     if (!s) return fail(401, 'Cần đăng nhập.');
-    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin, isOwner: !!s.isOwner, tenant: s.tenant });
+    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin, isOwner: !!s.isOwner, tenant: s.tenant, viaSuper: s.viaSuper });
   }
 
   // Lần đầu cài đặt: tạo tài khoản Superadmin (cần mã thiết lập SETUP_KEY / APP_PASSWORD).
@@ -74,6 +78,7 @@ export async function onRequest(context) {
   if (a === 'password' && request.method === 'POST') {
     const s = context.data.session;
     if (!s) return fail(401, 'Cần đăng nhập.');
+    if (s.viaSuper) return fail(403, 'Đang vào bằng quyền Superadmin: không đổi mật khẩu của chủ doanh nghiệp tại đây.');
     const b = await readJson(request);
     if (!b) return fail(400, 'Dữ liệu không hợp lệ.');
     const acc = await db.prepare('SELECT pass_hash FROM accounts WHERE id = ?').bind(s.account.id).first();
@@ -85,6 +90,7 @@ export async function onRequest(context) {
       db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(s.account.id),
     ]);
     const cookie = await createSession(db, request, s.account.id);
+    await logAccount(db, s.tid, s.account.email, s.account.email, 'Đổi mật khẩu', '');
     return json({ ok: true }, 200, { 'Set-Cookie': cookie });
   }
 

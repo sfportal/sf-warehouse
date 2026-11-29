@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.5.0',
+    date: '2026-11-29',
+    title: 'Bảng tổng quan kinh doanh, Superadmin vào nhanh, nhật ký đầy đủ',
+    changes: [
+      'Bảng tổng quan mới: chọn nhanh 7 ngày, 30 ngày, tháng này hoặc toàn bộ; thẻ chỉ số doanh thu, lãi gộp, mua vào, container đã xuất, tồn kho, phải thu, phải trả, có so sánh với kỳ trước.',
+      'Biểu đồ mua vào và xuất bán theo ngày, kết quả kinh doanh (doanh thu, giá vốn, chi phí bán hàng, lãi gộp), lãi gộp theo container, công nợ lớn nhất, tồn kho theo sản phẩm, nguồn hàng mua vào.',
+      'Danh sách việc cần xử lý (chứng từ chờ duyệt, nợ quá hạn, hàng sắp hết, LOT tồn lâu) và hoạt động gần đây.',
+      'Menu bên trái giữ nguyên vị trí cuộn khi chọn chức năng.',
+      'Superadmin: ô "Vào nhanh" ở từng doanh nghiệp mở thẳng Bảng tổng quan, phiếu nhập, phiếu xuất, công nợ, nhật ký, tài khoản hoặc phiên bản (phiên 8 giờ, có thanh báo đang vào bằng quyền Superadmin).',
+      'Nhật ký thay đổi: máy chủ đóng dấu người thao tác cho mọi bản ghi, không cho xóa hay sửa nhật ký cũ, tự ghi nhận khi có thay đổi dữ liệu mà thiếu nhật ký; hiển thị cả đăng nhập, đăng xuất, đổi mật khẩu, cấp tài khoản, khôi phục dữ liệu.',
+    ],
+  },
+  {
     version: '2.4.0',
     date: '2026-11-28',
     title: 'Giao diện mới và trang Hướng dẫn',
