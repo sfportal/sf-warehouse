@@ -85,7 +85,9 @@ const lotOf = l => (l.lot && String(l.lot).trim()) || NOLOT;
 const cmpLayer = (a,b)=> a.receiptDate<b.receiptDate?-1 : a.receiptDate>b.receiptDate?1 : a.seq-b.seq;
 const round0 = x => Math.round(x);
 
-function nextId(S,prefix){ S.meta.idn++; return prefix+S.meta.idn; }
+/* Id mới không trùng id đã có (dữ liệu nhập từ ngoài hoặc dữ liệu mẫu có thể có meta.idn thấp hơn id thực tế) */
+function idTaken(S,id){ if(['products','warehouses','suppliers','customers','locations','users'].some(k=>(S[k]||[]).some(x=>x&&x.id===id))) return true; return Object.values(S.docs||{}).some(a=>(a||[]).some(d=>d&&d.id===id)); }
+function nextId(S,prefix){ let id; do{ S.meta.idn=(+S.meta.idn||0)+1; id=prefix+S.meta.idn; } while(idTaken(S,id)); return id; }
 
 /* ---------- Chi phí thu mua ---------- */
 function costReceiptIds(d){ return (d.receiptIds&&d.receiptIds.length)?d.receiptIds:(d.receiptId?[d.receiptId]:[]); }
@@ -666,7 +668,7 @@ function navHtml(){
 function titleOf(){ const [a,b]=ROUTE; for(const g of NAV) for(const [r,l] of g.i) if(r===ROUTE.slice(0,2).join('/')||r===a) return l; return a==='doc'?KIND_ROUTE[b]:'MANAGEMENT INVENTORY'; }
 function accountMenuHtml(u){
   const ini=String(u.name||'?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
-  const links=[['/account','Tài khoản của tôi'],can('settings')?['/admin/accounts','Nhân sự & tài khoản']:null,['/versions','Lịch sử dữ liệu']].filter(Boolean);
+  const links=[['/account','Tài khoản của tôi'],can('settings')?['/admin/accounts','Nhân sự & tài khoản']:null,can('settings')?['/admin/api','API & MCP']:null,['/versions','Lịch sử dữ liệu']].filter(Boolean);
   return '<details class="acct"><summary aria-label="Tài khoản"><span class="acct-av">'+esc(ini)+'</span><span class="acct-tx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></summary>'
     +'<div class="acct-menu" role="menu">'+(ACCOUNT&&ACCOUNT.email?'<div class="acct-mail">'+esc(ACCOUNT.email)+(TENANT?'<br><small>'+esc(TENANT.name)+' · '+esc(TENANT.code)+'</small>':'')+'</div>':'')
     +links.map(([h,l])=>'<a role="menuitem" href="'+h+'">'+esc(trText(l))+'</a>').join('')

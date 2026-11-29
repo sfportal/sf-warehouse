@@ -24,9 +24,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Engine FIFO phía máy chủ khớp app.js
+        run: node scripts/gen-engine.mjs --check
       - run: npm run build
       - name: Check output
-        run: test -f dist/index.html && test -f dist/login/index.html && test -f dist/app/app.js && test -f dist/super/system/index.html
+        run: test -f dist/index.html && test -f dist/login/index.html && test -f dist/app/app.js && test -f dist/super/system/index.html && test -f dist/admin/api/index.html
       - name: Syntax check (Functions + app scripts)
         run: |
           for f in $(find functions -name '*.js') public/app/*.js public/assets/*.js; do node --check "$f" || exit 1; done
@@ -80,3 +82,6 @@ jobs:
           curl -fsS -o /dev/null -w "login %{http_code}\n" "$SITE/login"
           code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/rpc/mi_get_state"); echo "rpc chưa đăng nhập → $code"; [ "$code" = "401" ]
           code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/super/system"); echo "super/system chưa đăng nhập → $code"; [ "$code" = "401" ]
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/v1/stock"); echo "api/v1 không có key → $code"; [ "$code" = "401" ]
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$SITE/mcp"); echo "mcp không có key → $code"; [ "$code" = "401" ]
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/v1/openapi.json"); echo "openapi.json → $code"; [ "$code" = "200" ]

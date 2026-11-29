@@ -1,13 +1,14 @@
 ---
-// Khung chung cho các trang quản trị: Tài khoản, Nhân sự & tài khoản, Phiên bản.
+// Khung chung cho các trang quản trị: Tài khoản, Nhân sự & tài khoản, API & MCP, Phiên bản.
 import Base from './Base.astro';
 import Logo from '../components/Logo.astro';
-interface Props { title: string; active: 'account' | 'admin' | 'versions' }
+interface Props { title: string; active: 'account' | 'admin' | 'versions' | 'api' }
 const { title, active } = Astro.props;
 const nav = [
   { href: '/', label: 'Ứng dụng kho', key: 'app' },
   { href: '/account', label: 'Tài khoản của tôi', key: 'account' },
   { href: '/admin/accounts', label: 'Nhân sự & tài khoản', key: 'admin', admin: true },
+  { href: '/admin/api', label: 'API & MCP', key: 'api', admin: true },
   { href: '/versions', label: 'Lịch sử dữ liệu', key: 'versions' },
   { href: '/guide', label: 'Hướng dẫn', key: 'guide' },
 ];

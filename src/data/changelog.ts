@@ -3,6 +3,20 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.10.0',
+    date: '2026-11-29',
+    title: 'Mở API cho hệ thống khác và MCP server cho AI, có phân quyền theo API key',
+    changes: [
+      'Trang mới "API & MCP" (quản trị viên, menu tài khoản): tạo API key theo doanh nghiệp, đặt tên, chọn phạm vi quyền (đọc dữ liệu kho, công nợ, tạo phiếu nháp, sửa danh mục), giới hạn theo kho, thời hạn, giới hạn số yêu cầu mỗi phút; sửa, thu hồi, xóa key; xem nhật ký từng lượt gọi (thời gian, key, đường dẫn hoặc tool, mã kết quả, IP).',
+      'Key chỉ hiện một lần khi tạo, máy chủ chỉ lưu mã băm SHA-256. Key thu hồi hoặc hết hạn ngừng hoạt động ngay; doanh nghiệp bị tạm ngưng thì mọi key cũng bị chặn. Tạo, sửa, thu hồi key được ghi vào nhật ký tài khoản.',
+      'REST API /api/v1 (header Authorization: Bearer <key>): tổng quan, sản phẩm, kho, khách hàng, nhà cung cấp, tồn kho (theo sản phẩm, kho, LOT, vị trí, hoặc tại một ngày), LOT/FIFO layer (lọc sắp hết hạn, tồn lâu), chứng từ, chi tiết phiếu xuất kèm phân bổ FIFO, giá vốn, lãi gộp, sổ kho, tìm nhanh, công nợ phải thu / phải trả, phiếu thu chi. Đặc tả OpenAPI tại /api/v1/openapi.json để nhập vào Postman, n8n, Make.',
+      'Ghi qua API: tạo phiếu nhập, phiếu xuất ở trạng thái Nháp hoặc Chờ duyệt (không bao giờ tự ghi sổ), kiểm tra hợp lệ như trên ứng dụng, cảnh báo xuất vượt tồn, chống tạo trùng bằng externalRef / Idempotency-Key; thêm hoặc cập nhật sản phẩm, khách hàng, nhà cung cấp theo mã. Mọi thay đổi ghi vào Nhật ký thay đổi với người thao tác "API · tên key".',
+      'MCP server tại /mcp (Streamable HTTP) cho Claude, ChatGPT, Cursor, VS Code: 17 tool (tổng quan kho, tìm nhanh, sản phẩm, kho, đối tác, tồn kho, LOT, chứng từ, sổ kho, công nợ, phiếu thu chi, tạo phiếu nhập/xuất nháp, thêm/sửa danh mục). AI chỉ thấy tool đúng với quyền của key. Trang API & MCP có sẵn lệnh thêm vào Claude Code và tệp cấu hình MCP.',
+      'Tồn kho, LOT, giá vốn trả qua API và MCP tính bằng đúng engine FIFO của ứng dụng web (sinh tự động từ app.js khi build, CI kiểm tra luôn khớp).',
+      'Sửa lỗi: tạo chứng từ hoặc danh mục mới trên dữ liệu mẫu có thể bị trùng id với bản ghi cũ; nay id mới luôn được kiểm tra không trùng.',
+    ],
+  },
+  {
     version: '2.9.0',
     date: '2026-11-29',
     title: 'Ký số hồ sơ: editor đặt chữ ký, con dấu và lưu trữ hồ sơ đã ký (bản demo)',

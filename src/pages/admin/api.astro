@@ -1,0 +1,213 @@
+---
+import Portal from '../../layouts/Portal.astro';
+---
+<Portal title="API & MCP" active="api">
+  <div class="page-h">
+    <div><h1>API & MCP</h1><p>Cấp API key cho hệ thống khác (phần mềm kế toán, ERP, website, Zalo OA…) và cho AI (Claude, ChatGPT, Cursor…) truy cập dữ liệu kho của doanh nghiệp, có phân quyền và giới hạn theo kho.</p></div>
+    <div class="toolbar"><a class="btn" href="/api/v1/openapi.json" target="_blank" rel="noopener">OpenAPI</a><button class="btn p" id="addBtn" type="button">+ Tạo API key</button></div>
+  </div>
+  <div class="alert bad" id="deny" hidden>Trang này cần quyền Quản trị (Cấu hình).</div>
+  <div class="stats" id="stats"></div>
+
+  <section class="card">
+    <div class="card-h"><h2>API key</h2></div>
+    <div class="tw"><table class="t">
+      <thead><tr><th>Tên</th><th>Key</th><th>Quyền</th><th>Kho</th><th>Lần dùng cuối</th><th class="n">Số lần gọi</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h2>Kết nối</h2></div>
+    <div class="howto">
+      <div>
+        <h3>REST API cho hệ thống khác</h3>
+        <p class="muted">Địa chỉ gốc <code id="restBase"></code>. Gửi key bằng header <code>Authorization: Bearer &lt;API key&gt;</code>. Đặc tả đầy đủ ở <a href="/api/v1/openapi.json" target="_blank" rel="noopener">openapi.json</a> (nhập được vào Postman, n8n, Make, Power Automate).</p>
+        <pre id="curlEx"></pre>
+        <ul class="muted">
+          <li><code>GET /overview</code>, <code>/stock</code>, <code>/lots</code>, <code>/products</code>, <code>/customers</code>, <code>/suppliers</code>, <code>/warehouses</code>, <code>/documents</code>, <code>/ledger</code>, <code>/search?q=</code></li>
+          <li><code>GET /debts</code>, <code>/payments</code> (cần quyền Công nợ)</li>
+          <li><code>POST /documents/receipts</code>, <code>/documents/outbounds</code> tạo phiếu Nháp hoặc Chờ duyệt; gửi <code>externalRef</code> để không tạo trùng.</li>
+          <li><code>PUT /products/&lt;mã&gt;</code>, <code>/customers/&lt;mã&gt;</code>, <code>/suppliers/&lt;mã&gt;</code> thêm hoặc cập nhật danh mục.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>MCP server cho AI</h3>
+        <p class="muted">Địa chỉ <code id="mcpUrl"></code> (Streamable HTTP). AI thấy các tool theo đúng quyền của key: tổng quan kho, tìm nhanh, tồn kho, LOT/FIFO, chứng từ, sổ kho, công nợ, tạo phiếu nháp.</p>
+        <p><b>Claude Code</b></p><pre id="mcpCc"></pre>
+        <p><b>Claude Desktop, Cursor, VS Code, Windsurf</b> (tệp cấu hình MCP)</p><pre id="mcpJson"></pre>
+        <p class="muted">Công cụ không đặt được header: dùng địa chỉ <code id="mcpPath"></code>. Key nằm trong địa chỉ nên chỉ dùng khi bắt buộc và thu hồi ngay nếu lộ.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h2>Nhật ký gọi API & MCP</h2>
+      <div class="toolbar"><select class="input" id="logKey" aria-label="Lọc theo key"><option value="">Tất cả key</option></select><button class="btn sm" id="logReload" type="button">Tải lại</button></div>
+    </div>
+    <div class="tw"><table class="t">
+      <thead><tr><th>Thời gian</th><th>Key</th><th>Kênh</th><th>Yêu cầu / tool</th><th class="n">Mã</th><th class="n">ms</th><th>IP</th></tr></thead>
+      <tbody id="log"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <dialog id="dlg">
+    <form id="df" method="dialog" novalidate>
+      <h3 id="dTitle">Tạo API key</h3>
+      <div class="alert bad" id="dErr" role="alert"></div>
+      <div id="dBody"></div>
+      <div class="acts"><button class="btn" value="cancel" type="button" id="dCancel">Hủy</button><button class="btn p" id="dOk" type="submit">Lưu</button></div>
+    </form>
+  </dialog>
+</Portal>
+
+<style is:global>
+  .howto{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:0 16px 16px}
+  .howto h3{font-size:15px;margin:0 0 6px}
+  .howto p{margin:6px 0}
+  .howto ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
+  pre{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:6px 0 10px}
+  code{font-size:12px;background:var(--surface-2);padding:1px 5px;border-radius:6px;word-break:break-all}
+  .scopes label,.whs label{display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:start;padding:5px 0;cursor:pointer;font-weight:400}
+  td code{white-space:nowrap;word-break:normal}
+  .keybox{display:flex;gap:8px;align-items:center}
+  .keybox .input{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;flex:1}
+  @media (max-width:860px){.howto{grid-template-columns:1fr}}
+</style>
+
+<script>
+  import { api, ApiError, esc, fmtTime, toast } from '../../lib/client';
+
+  type Key = { id: number; name: string; prefix: string; scopes: string[]; warehouses: string[] | null; status: string; expires_at: string | null; expired: boolean;
+    rate_limit: number; note: string | null; created_by: string; created_at: string; last_used_at: string | null; last_ip: string | null; use_count: number; revoked_at: string | null };
+  type Data = { keys: Key[]; scopes: Record<string, string>; warehouses: { id: string; code: string; name: string }[]; origin: string; last24h: { calls: number; errors: number } };
+  let D: Data = { keys: [], scopes: {}, warehouses: [], origin: location.origin, last24h: { calls: 0, errors: 0 } };
+  const SHORT: Record<string, string> = { read: 'Đọc dữ liệu kho', 'finance:read': 'Công nợ', 'docs:write': 'Tạo phiếu nháp', 'master:write': 'Sửa danh mục' };
+  const $ = (id: string) => document.getElementById(id)!;
+  const dlg = $('dlg') as HTMLDialogElement;
+  const KEY_PH = '<API key>';
+
+  function snippets(key: string) {
+    const o = D.origin;
+    return {
+      curl: `curl ${o}/api/v1/stock \\\n  -H "Authorization: Bearer ${key}"`,
+      cc: `claude mcp add --transport http sf-warehouse ${o}/mcp \\\n  --header "Authorization: Bearer ${key}"`,
+      json: JSON.stringify({ mcpServers: { 'sf-warehouse': { type: 'http', url: o + '/mcp', headers: { Authorization: 'Bearer ' + key } } } }, null, 2),
+      path: `${o}/mcp/${key}`,
+    };
+  }
+  function renderHowto() {
+    const s = snippets(KEY_PH);
+    $('restBase').textContent = D.origin + '/api/v1';
+    $('mcpUrl').textContent = D.origin + '/mcp';
+    $('curlEx').textContent = s.curl; $('mcpCc').textContent = s.cc; $('mcpJson').textContent = s.json; $('mcpPath').textContent = s.path;
+  }
+
+  const state = (k: Key) => k.status !== 'Active' ? '<span class="pill bad">Đã thu hồi</span>' : k.expired ? '<span class="pill bad">Hết hạn</span>'
+    : k.expires_at ? `<span class="pill warn">Hết hạn ${esc(fmtTime(k.expires_at))}</span>` : '<span class="pill ok">Hoạt động</span>';
+  const whText = (k: Key) => !k.warehouses ? '<span class="muted">Tất cả kho</span>' : k.warehouses.map((id) => esc((D.warehouses.find((w) => w.id === id) || { code: id }).code)).join(', ');
+
+  async function load() {
+    try { D = await api<Data>('/api/apikeys'); }
+    catch (e) {
+      if (e instanceof ApiError && e.status === 403) { $('deny').hidden = false; $('rows').innerHTML = ''; $('log').innerHTML = ''; ($('addBtn') as HTMLButtonElement).disabled = true; return; }
+      toast(e instanceof Error ? e.message : 'Lỗi', true); return;
+    }
+    const active = D.keys.filter((k) => k.status === 'Active' && !k.expired);
+    $('stats').innerHTML = [[active.length, 'Key đang hoạt động'], [D.keys.length - active.length, 'Key đã thu hồi / hết hạn'], [D.last24h.calls, 'Lượt gọi 24 giờ qua'], [D.last24h.errors, 'Lượt lỗi 24 giờ qua']]
+      .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+    $('rows').innerHTML = D.keys.length ? D.keys.map((k) => `<tr>
+        <td><b>${esc(k.name)}</b> ${state(k)}${k.note ? `<br><small class="muted">${esc(k.note)}</small>` : ''}<br><small class="muted">Tạo ${esc(fmtTime(k.created_at))} · ${esc(k.created_by || '')}</small></td>
+        <td><code>${esc(k.prefix)}_…</code><br><small class="muted">${k.rate_limit} yêu cầu/phút</small></td>
+        <td>${k.scopes.map((s) => `<span class="pill" style="margin:0 4px 4px 0">${esc(SHORT[s] || s)}</span>`).join('')}</td>
+        <td>${whText(k)}</td>
+        <td class="muted">${esc(fmtTime(k.last_used_at))}${k.last_ip ? `<br><small>${esc(k.last_ip)}</small>` : ''}</td>
+        <td class="n">${k.use_count.toLocaleString('vi-VN')}</td>
+        <td class="n">${k.status === 'Active' ? `<button class="btn sm" data-act="edit" data-id="${k.id}">Sửa</button> <button class="btn sm d" data-act="revoke" data-id="${k.id}">Thu hồi</button>` : `<button class="btn sm d" data-act="del" data-id="${k.id}">Xóa</button>`}
+          <button class="btn sm" data-act="log" data-id="${k.id}">Nhật ký</button></td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty">Chưa có API key nào. Bấm "+ Tạo API key" để cấp quyền cho hệ thống khác hoặc AI.</td></tr>';
+    const sel = $('logKey') as HTMLSelectElement, cur = sel.value;
+    sel.innerHTML = '<option value="">Tất cả key</option>' + D.keys.map((k) => `<option value="${k.id}"${String(k.id) === cur ? ' selected' : ''}>${esc(k.name)} (${esc(k.prefix)})</option>`).join('');
+    renderHowto();
+    loadLog();
+  }
+
+  async function loadLog() {
+    const key = ($('logKey') as HTMLSelectElement).value;
+    try {
+      const r = await api<{ items: any[] }>('/api/apikeys/log?limit=40' + (key ? '&key=' + key : ''));
+      $('log').innerHTML = r.items.length ? r.items.map((x) => `<tr><td class="muted">${esc(fmtTime(x.at))}</td><td>${esc(x.key_name || '(đã xóa)')}</td><td>${x.channel === 'mcp' ? 'MCP' : 'REST'}</td>
+        <td><code>${esc(x.path)}</code>${x.error ? `<br><small class="muted">${esc(x.error)}</small>` : ''}</td>
+        <td class="n">${x.status >= 400 ? `<span class="pill bad">${x.status}</span>` : `<span class="pill ok">${x.status}</span>`}</td><td class="n">${x.ms ?? ''}</td><td class="muted">${esc(x.ip || '')}</td></tr>`).join('')
+        : '<tr><td colspan="7" class="empty">Chưa có lượt gọi nào.</td></tr>';
+    } catch (e) { $('log').innerHTML = `<tr><td colspan="7" class="empty">${esc(e instanceof Error ? e.message : 'Lỗi')}</td></tr>`; }
+  }
+
+  let onSubmit: (() => Promise<void>) | null = null;
+  function open(title: string, html: string, okLabel: string | null, fn: (() => Promise<void>) | null) {
+    $('dTitle').textContent = title; $('dBody').innerHTML = html; $('dErr').textContent = '';
+    ($('dOk') as HTMLButtonElement).hidden = !okLabel; $('dOk').textContent = okLabel || '';
+    $('dCancel').textContent = okLabel ? 'Hủy' : 'Đóng';
+    onSubmit = fn; dlg.showModal();
+  }
+  $('dCancel').addEventListener('click', () => dlg.close());
+  $('df').addEventListener('submit', async (e) => {
+    e.preventDefault(); if (!onSubmit) return;
+    const ok = $('dOk') as HTMLButtonElement; ok.disabled = true;
+    try { await onSubmit(); } catch (ex) { $('dErr').textContent = ex instanceof Error ? ex.message : 'Lỗi'; } finally { ok.disabled = false; }
+  });
+  const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+  const checked = (name: string) => [...document.querySelectorAll<HTMLInputElement>(`input[name="${name}"]:checked`)].map((i) => i.value);
+
+  function form(k?: Key) {
+    const sc = k ? k.scopes : ['read'];
+    const wh = k && k.warehouses ? k.warehouses : [];
+    return `
+      <div class="field"><label for="fName">Tên gợi nhớ</label><input class="input" id="fName" maxlength="80" placeholder="VD: Phần mềm kế toán MISA, Claude của chị Lan" value="${esc(k ? k.name : '')}" /></div>
+      <div class="field"><label>Phạm vi quyền</label><div class="scopes">${Object.entries(D.scopes).map(([s, d]) => `<label><input type="checkbox" name="sc" value="${s}"${sc.includes(s) ? ' checked' : ''}${s === 'read' ? ' checked disabled' : ''}><span><b style="font-weight:600">${esc(SHORT[s] || s)}</b> <code>${s}</code><br><small class="muted">${esc(d)}</small></span></label>`).join('')}</div>
+        <small>Chứng từ tạo qua API không bao giờ tự ghi sổ: người có quyền duyệt và ghi sổ trong ứng dụng như bình thường.</small></div>
+      <div class="field"><label>Giới hạn kho</label><div class="whs">${D.warehouses.map((w) => `<label><input type="checkbox" name="wh" value="${esc(w.id)}"${wh.includes(w.id) ? ' checked' : ''}><span>${esc(w.code)} · ${esc(w.name)}</span></label>`).join('') || '<span class="muted">Chưa có kho.</span>'}</div>
+        <small>Không chọn kho nào = được truy cập tất cả kho.</small></div>
+      <div class="row2">
+        ${k ? '' : `<div class="field"><label for="fExp">Thời hạn</label><select class="input" id="fExp"><option value="">Không hết hạn</option><option value="30">30 ngày</option><option value="90">90 ngày</option><option value="180">180 ngày</option><option value="365">1 năm</option></select></div>`}
+        <div class="field"><label for="fRate">Giới hạn yêu cầu / phút</label><input class="input" id="fRate" type="number" min="10" max="600" value="${k ? k.rate_limit : 120}" /></div>
+      </div>
+      <div class="field"><label for="fNote">Ghi chú</label><input class="input" id="fNote" maxlength="300" value="${esc(k && k.note ? k.note : '')}" /></div>`;
+  }
+  const body = () => ({ name: val('fName'), scopes: ['read', ...checked('sc')], warehouses: checked('wh'), rateLimit: +val('fRate'), note: val('fNote') });
+
+  function showKey(key: string, name: string) {
+    const s = snippets(key);
+    open('API key mới · ' + name, `
+      <div class="alert warn" style="margin-top:0">Sao chép và cất giữ key ngay. Key chỉ hiện <b>một lần</b>; máy chủ chỉ lưu mã băm nên không xem lại được. Mất key thì thu hồi và tạo key mới.</div>
+      <div class="keybox"><input class="input" id="newKey" readonly value="${esc(key)}" /><button type="button" class="btn p" data-copy="newKey">Sao chép</button></div>
+      <p style="margin:16px 0 4px"><b>Thử REST API</b></p><pre id="sCurl">${esc(s.curl)}</pre>
+      <p style="margin:12px 0 4px"><b>Thêm vào Claude Code</b></p><pre id="sCc">${esc(s.cc)}</pre>
+      <p style="margin:12px 0 4px"><b>Cấu hình MCP (Claude Desktop, Cursor, VS Code)</b></p><pre id="sJson">${esc(s.json)}</pre>
+      <p style="margin:0"><button type="button" class="btn sm" data-copy="sCurl">Chép lệnh curl</button> <button type="button" class="btn sm" data-copy="sCc">Chép lệnh Claude Code</button> <button type="button" class="btn sm" data-copy="sJson">Chép cấu hình MCP</button></p>`, null, null);
+    $('dBody').querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      const el = document.getElementById(b.dataset.copy!) as HTMLInputElement | HTMLElement;
+      const text = 'value' in el ? (el as HTMLInputElement).value : el.textContent || '';
+      try { await navigator.clipboard.writeText(text); toast('Đã sao chép'); } catch { if ('select' in el) (el as HTMLInputElement).select(); }
+    }));
+  }
+
+  $('addBtn').addEventListener('click', () => open('Tạo API key', form(), 'Tạo key', async () => {
+    const r = await api<{ key: string; item: Key }>('/api/apikeys', { body: { ...body(), expiresDays: val('fExp') } });
+    dlg.close(); await load(); showKey(r.key, r.item.name);
+  }));
+  $('rows').addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null; if (!b) return;
+    const k = D.keys.find((x) => x.id === +b.dataset.id!); if (!k) return;
+    const act = b.dataset.act;
+    try {
+      if (act === 'edit') open('Sửa API key · ' + k.name, form(k), 'Lưu', async () => { await api('/api/apikeys/' + k.id, { method: 'PATCH', body: body() }); dlg.close(); toast('Đã lưu'); await load(); });
+      else if (act === 'revoke') { if (!confirm(`Thu hồi key "${k.name}" (${k.prefix})? Hệ thống hoặc AI đang dùng key này sẽ mất quyền truy cập ngay.`)) return; await api('/api/apikeys/' + k.id + '/revoke', { method: 'POST', body: {} }); toast('Đã thu hồi key'); await load(); }
+      else if (act === 'del') { if (!confirm(`Xóa hẳn key "${k.name}"? Nhật ký gọi API vẫn được giữ.`)) return; await api('/api/apikeys/' + k.id, { method: 'DELETE' }); toast('Đã xóa key'); await load(); }
+      else if (act === 'log') { ($('logKey') as HTMLSelectElement).value = String(k.id); await loadLog(); $('log').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    } catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
+  });
+  $('logKey').addEventListener('change', loadLog);
+  $('logReload').addEventListener('click', loadLog);
+  load();
+</script>

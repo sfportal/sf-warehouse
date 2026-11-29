@@ -16,6 +16,8 @@ const PUBLIC = [
   /^\/kiem-tra-ky-so\/?$/,
   /^\/api\/kyso\/verify(\/[A-Za-z0-9-]+)?$/,
 ];
+// API mở và MCP: xác thực bằng API key trong chính hàm xử lý (không dùng cookie đăng nhập).
+const KEY_AUTH = /^\/(api\/v1|mcp)(\/|$)/;
 const SUPER = /^\/(super(\/|$)|api\/super\/)/;
 
 // Bọc mọi yêu cầu: ghi lại lỗi máy chủ (ngoại lệ và mã 5xx) vào nhật ký lỗi hệ thống, ghi nhận bản triển khai đang chạy.
@@ -46,6 +48,11 @@ async function route(context) {
   const { request, env, next, data } = context;
   const url = new URL(request.url);
   const path = url.pathname;
+
+  if (KEY_AUTH.test(path)) {
+    if (!env.DB) return fail(500, 'Chưa gắn database D1 (binding "DB").');
+    return next();
+  }
 
   // Chống gửi yêu cầu ghi từ trang web khác (CSRF): API ghi phải đến từ cùng tên miền.
   if (path.startsWith('/api/') && request.method !== 'GET' && request.method !== 'HEAD') {

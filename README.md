@@ -141,3 +141,34 @@ npx astro build && npx wrangler pages dev --binding SETUP_KEY=ma-thu
 ```
 
 **Phát hành phiên bản mới:** tăng `version` trong `package.json`, thêm mục vào `src/data/changelog.ts`, chạy migration mới (nếu có) trước khi gộp vào `main`.
+
+---
+
+## API mở & MCP cho AI · v2.10
+
+Quản trị viên tạo **API key** ở trang `/admin/api` (menu tài khoản → API & MCP). Mỗi key thuộc một doanh nghiệp, có phạm vi quyền và có thể giới hạn theo kho:
+
+| Quyền | Cho phép |
+|---|---|
+| `read` | Đọc danh mục, tồn kho, LOT/FIFO, chứng từ, sổ kho (luôn có) |
+| `finance:read` | Công nợ phải thu, phải trả, phiếu thu chi |
+| `docs:write` | Tạo phiếu nhập, phiếu xuất ở trạng thái Nháp / Chờ duyệt (không tự ghi sổ) |
+| `master:write` | Thêm, sửa sản phẩm, khách hàng, nhà cung cấp theo mã |
+
+**REST API** `https://sf-warehouse.pages.dev/api/v1`, header `Authorization: Bearer <key>`. Đặc tả: `/api/v1/openapi.json`.
+
+```bash
+curl https://sf-warehouse.pages.dev/api/v1/stock?groupBy=lot -H "Authorization: Bearer sfw_…"
+curl -X POST https://sf-warehouse.pages.dev/api/v1/documents/receipts -H "Authorization: Bearer sfw_…" -H "Content-Type: application/json" \
+  -d '{"warehouse":"KHO-XCN","supplier":"NV001","externalRef":"ERP-123","lines":[{"product":"SR-DONA-A","lot":"LOT-01","qty":100,"price":90000}]}'
+```
+
+**MCP server** `https://sf-warehouse.pages.dev/mcp` (Streamable HTTP, không giữ phiên):
+
+```bash
+claude mcp add --transport http sf-warehouse https://sf-warehouse.pages.dev/mcp --header "Authorization: Bearer sfw_…"
+```
+
+Mã nguồn: `functions/api/v1/[[path]].js` (REST), `functions/mcp/[[path]].js` (MCP), `functions/_lib/whapi.js` (lớp dữ liệu dùng chung),
+`functions/_lib/mcp-tools.js` (danh sách tool), `functions/_lib/apikeys.js` (key, quyền, giới hạn tốc độ, nhật ký), `functions/api/apikeys/` (quản lý key),
+`migrations/0010_api_keys.sql`. `functions/_lib/engine.js` được sinh từ phần ENGINE FIFO của `public/app/app.js` bằng `node scripts/gen-engine.mjs` (chạy tự động khi build; CI kiểm tra khớp).
