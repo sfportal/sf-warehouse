@@ -7,3 +7,8 @@ binding = "DB"
 database_name = "sf-warehouse"
 database_id = "3e4cab6e-e86f-4f57-a30b-f8bb8b8a6c90"
 migrations_dir = "migrations"
+
+# Gọi SePay thu chi (Worker cùng tài khoản) qua service binding.
+[[services]]
+binding = "SEPAY"
+service = "sepay-thuchi"

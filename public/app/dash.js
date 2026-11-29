@@ -132,6 +132,7 @@ function analyze(from,to){
     if(arD||apD) add(apD>arD?'warn':'info','cash','7 ngày tới: phải trả '+short(apD)+' đ, phải thu '+short(arD)+' đ',apD>arD?'Cần chuẩn bị thêm '+fm(apD-arD)+' đ cho các khoản đến hạn trả.':'Tiền thu dự kiến đủ bù các khoản đến hạn trả.','debt/payable');
     const cr=ar.concat(ap).filter(z=>z.l.credit>0.5);
     if(cr.length) add('info','cash',cr.length+' đối tượng có tiền trả thừa',lst(cr.map(z=>z.x.name+' '+short(z.l.credit)))+'. Cấn trừ vào chứng từ sau hoặc hoàn lại.','debt/payments'); }
+  (window.EXTRA_ALERTS||[]).forEach(fn=>{ try{ fn(from,to,add); }catch(e){ console.error(e); } });
   const rank={bad:0,warn:1,info:2};
   return out.sort((a,b)=>rank[a.lvl]-rank[b.lvl]);
 }

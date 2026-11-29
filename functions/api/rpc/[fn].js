@@ -107,6 +107,14 @@ export async function onRequestPost(context) {
         const o = u && old.find((x) => x.id === u.id);
         return o && o.passHash && u.passHash === undefined ? Object.assign({}, u, { passHash: o.passHash }) : u;
       });
+      // Một giao dịch ngân hàng chỉ được đối chiếu với một phiếu thu/chi còn hiệu lực.
+      const seen = new Set();
+      for (const p of Array.isArray(next.payments) ? next.payments : []) {
+        if (!p || p.status === 'CANCELLED' || !p.bankTxnId) continue;
+        const k = String(p.bankTxnId);
+        if (seen.has(k)) return json({ ok: false, code: 'DUP_BANK', message: 'Giao dịch ngân hàng #' + k + ' đã được đối chiếu với một phiếu khác.' }, 409);
+        seen.add(k);
+      }
       const audit = mergeAudit(cur.state, next, s);
       const rev = await writeState(db, s.tid, next, cur.rev, s.account.email);
       if (rev == null) {

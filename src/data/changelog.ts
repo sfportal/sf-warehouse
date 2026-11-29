@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.7.0',
+    date: '2026-11-29',
+    title: 'Ngân hàng SePay, giao nhận hàng, ngành hàng và hồ sơ xuất khẩu sầu riêng',
+    changes: [
+      'Giao dịch ngân hàng (Công nợ → Giao dịch ngân hàng): kết nối SePay thu chi bằng API key, xem tiền vào / tiền ra, gợi ý khách hàng hoặc nhà cung cấp theo nội dung chuyển khoản, số chứng từ, số tài khoản, số tiền; đối chiếu một bấm tạo phiếu thu / phiếu chi và trừ công nợ; bỏ qua giao dịch không liên quan; một giao dịch chỉ đối chiếu một lần.',
+      'Giao nhận hàng trên phiếu nhập, phiếu xuất, hoàn hàng: trạng thái, hình thức, nhà xe, biển số / container, tài xế, giờ dự kiến và thực tế, cước; không bắt buộc, sửa được cả khi đã ghi sổ; trang Theo dõi giao nhận đổi trạng thái ngay trên bảng; cảnh báo chuyến có vấn đề hoặc trễ.',
+      'Ngành hàng (Cấu hình): chọn nhiều ngành. Chọn "Xuất khẩu sầu riêng sang Trung Quốc" bật hồ sơ pháp lý theo từng đơn xuất khẩu với 16 mục (MSVT, CSĐG, kiểm nghiệm BVTV, Cadimi, vàng O, truy xuất, nhãn, kiểm dịch, C/O form E, hợp đồng, invoice, tờ khai, hóa đơn 0%, thanh toán ngân hàng…); tự kiểm tra MSVT theo LOT xuất FIFO, CSĐG và thanh toán chuyển khoản; trang Hồ sơ xuất khẩu và cảnh báo trên Bảng tổng quan.',
+      'Nhà cung cấp có thêm Mã số vùng trồng (MSVT) và Mã cơ sở đóng gói.',
+    ],
+  },
+  {
     version: '2.6.0',
     date: '2026-11-29',
     title: 'Cảnh báo và phân tích, tệp đính kèm chứng từ',

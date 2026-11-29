@@ -225,3 +225,24 @@
 :root .att-meta a:hover{color:var(--blue)} :root .att-meta small{color:var(--muted);font-size:12px}
 :root .att-x{border:0;background:none;color:var(--muted);cursor:pointer;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none}
 :root .att-x:hover{background:var(--bad-bg);color:var(--bad)} :root .att-x svg{width:14px;height:14px}
+/* Ngành hàng */
+:root .ind-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+:root .ind-it{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:var(--surface)}
+:root .ind-it.on{border-color:var(--blue);background:var(--info-bg)}
+:root .ind-it input{margin-top:3px} :root .ind-it b{display:block;font-size:14px} :root .ind-it small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.45}
+/* Giao hàng */
+:root .dlv-panel,:root .cl-panel{margin-top:16px}
+:root .dlv-panel .fg .w3{grid-column:span 3}
+:root select.dlv-q{height:32px;padding:0 8px;font-size:13px;width:auto}
+/* Hồ sơ xuất khẩu */
+:root .cl-pct{display:inline-block;width:120px;height:8px;border-radius:999px;background:var(--line-2);overflow:hidden;vertical-align:middle}
+:root .cl-pct span{display:block;height:100%;background:var(--s-out);border-radius:999px}
+:root .cl-g{font-size:13.5px;margin:16px 0 8px;color:var(--blue)}
+:root .cl-rows{border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
+:root .cl-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;padding:10px 12px;border-top:1px solid var(--line-2);align-items:center}
+:root .cl-row:first-child{border-top:0} :root .cl-row.ok{background:color-mix(in srgb,var(--ok-bg) 45%,transparent)}
+:root .cl-l{display:flex;gap:10px;align-items:flex-start} :root .cl-l .pill{flex:none;margin-top:1px}
+:root .cl-l b{font-size:13.5px;font-weight:600} :root .cl-l em{font-style:normal;font-size:11px;font-weight:700;color:var(--bad);margin-left:4px} :root .cl-l em.a{color:var(--blue)}
+:root .cl-l small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.45} :root .cl-l small.inf{color:var(--ink)}
+:root .cl-f{display:grid;grid-template-columns:130px 1fr 130px 1fr;gap:6px} :root .cl-f select,:root .cl-f input{height:32px;font-size:12.5px;padding:0 8px}
+@media (max-width:1100px){:root .cl-row{grid-template-columns:1fr} :root .cl-f{grid-template-columns:1fr 1fr}}

@@ -57,7 +57,7 @@ function ledgerOf(party,id){
   const total=docs.reduce((s,x)=>s+x.amt,0), paid=ps.reduce((s,p)=>s+(+p.amount||0),0);
   return {docs,ps,total,paid,bal:total-paid,overdue:docs.filter(x=>x.overdue).reduce((s,x)=>s+x.rem,0),credit};
 }
-window.DEBT={ledgerOf,rcAmt,obAmt,isBk};
+window.DEBT={ledgerOf,rcAmt,obAmt,isBk,openPay:(t,p)=>openPay(t,p),partyName:p=>partyName(p)};
 
 /* ---- Giao diện chung ---- */
 const kpi=(l,v,sub,cls)=>'<div class="panel" style="padding:14px 16px"><div class="hint">'+l+'</div><div style="font-size:22px;font-weight:700;margin-top:4px'+(cls==='bad'?';color:var(--bad)':'')+'">'+v+'</div>'+(sub?'<div class="hint">'+sub+'</div>':'')+'</div>';
@@ -134,18 +134,19 @@ function payForm(type,partyId){
   const isPay=type==='PAY', party=isPay?'supplier':'customer';
   const parties=(isPay?S.suppliers:S.customers).filter(x=>x.status==='Active'||x.id===partyId);
   const L=partyId?ledgerOf(party,partyId):null, open=L?L.docs.filter(x=>x.rem>0.5):[];
-  return '<div class="fg">'
+  const PF=window.PAY_PREFILL||null;
+  return (PF&&PF.banner?'<div class="alert info" style="margin-top:0">'+PF.banner+'</div>':'')+'<div class="fg">'
    +'<div class="f w2"><label class="req">'+(isPay?'Trả cho nhà cung cấp':'Thu của khách hàng')+'</label><select id="pyParty" data-act-change="1">'+opt(parties.map(x=>({v:x.id,l:x.code+' – '+x.name+(x.kind?' ('+x.kind+')':'')})),partyId,'— chọn —')+'</select></div>'
-   +'<div class="f"><label class="req">Ngày</label><input id="pyDate" type="date" value="'+todayISO()+'"></div>'
-   +'<div class="f"><label class="req">Số tiền (đ)</label><input id="pyAmt" type="number" min="0" step="1" value="'+(L&&L.bal>0?r0(L.bal):'')+'"></div>'
+   +'<div class="f"><label class="req">Ngày</label><input id="pyDate" type="date" value="'+(PF&&PF.date||todayISO())+'"></div>'
+   +'<div class="f"><label class="req">Số tiền (đ)</label><input id="pyAmt" type="number" min="0" step="1" value="'+(PF&&PF.amount?r0(PF.amount):L&&L.bal>0?r0(L.bal):'')+'"></div>'
    +'<div class="f"><label>Hình thức</label><select id="pyMethod">'+opt(PAY_METHODS,'Chuyển khoản')+'</select></div>'
-   +'<div class="f w2"><label>Tài khoản / người nhận tiền</label><input id="pyAcc" value="'+esc(isPay&&partyId?(sup(partyId)||{}).bank||'':'')+'"></div>'
-   +'<div class="f wf"><label>Nội dung</label><input id="pyNote" value="'+(isPay?'Thanh toán tiền hàng':'Thu tiền hàng')+'"></div>'
-   +(partyId?'<div class="f wf"><label>Thanh toán cho chứng từ</label>'+(open.length?open.map(z=>'<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" class="pyDoc" value="'+esc(z.d.id)+'" data-rem="'+r0(z.rem)+'"> '+esc(z.d.no)+' · '+fd(z.d.date)+' · còn '+fm(z.rem)+' đ</label>').join('')+'<span class="hint">Không chọn: tự trừ vào chứng từ cũ nhất trước.</span>':'<span class="hint">Không còn chứng từ nợ. Số tiền sẽ ghi nhận là ứng trước.</span>')+'</div>':'<div class="f wf"><span class="hint">Chọn đối tượng để xem các chứng từ còn nợ.</span></div>')
+   +'<div class="f w2"><label>Tài khoản / người nhận tiền</label><input id="pyAcc" value="'+esc(PF&&PF.account||(isPay&&partyId?(sup(partyId)||{}).bank||'':''))+'"></div>'
+   +'<div class="f wf"><label>Nội dung</label><input id="pyNote" value="'+esc(PF&&PF.note||(isPay?'Thanh toán tiền hàng':'Thu tiền hàng'))+'"></div>'
+   +(partyId?'<div class="f wf"><label>Thanh toán cho chứng từ</label>'+(open.length?open.map(z=>'<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" class="pyDoc" value="'+esc(z.d.id)+'" data-rem="'+r0(z.rem)+'"'+(PF&&PF.docIds&&PF.docIds.includes(z.d.id)?' checked':'')+'> '+esc(z.d.no)+' · '+fd(z.d.date)+' · còn '+fm(z.rem)+' đ</label>').join('')+'<span class="hint">Không chọn: tự trừ vào chứng từ cũ nhất trước.</span>':'<span class="hint">Không còn chứng từ nợ. Số tiền sẽ ghi nhận là ứng trước.</span>')+'</div>':'<div class="f wf"><span class="hint">Chọn đối tượng để xem các chứng từ còn nợ.</span></div>')
    +'</div>';
 }
 function openPay(type,partyId){
-  openModal({title:type==='PAY'?'Lập phiếu chi':'Lập phiếu thu',html:payForm(type,partyId),actions:[{label:'Hủy',fn:closeModal},{label:'Lưu phiếu',cls:'p',fn:()=>savePay(type)}]});
+  openModal({title:type==='PAY'?'Lập phiếu chi':'Lập phiếu thu',html:payForm(type,partyId),actions:[{label:'Hủy',fn:()=>{ window.PAY_PREFILL=null; closeModal(); }},{label:'Lưu phiếu',cls:'p',fn:()=>savePay(type)}]});
   const sel=document.getElementById('pyParty'); if(sel) sel.addEventListener('change',()=>openPay(type,sel.value));
   document.querySelectorAll('.pyDoc').forEach(c=>c.addEventListener('change',()=>{ const s=[...document.querySelectorAll('.pyDoc:checked')].reduce((a,x)=>a+ +x.dataset.rem,0); if(s>0) document.getElementById('pyAmt').value=s; }));
 }
@@ -156,6 +157,8 @@ function savePay(type){
   if(!date){ toast('Chọn ngày.',true); return; }
   const p={id:'PAY'+Date.now().toString(36)+uid(),no:nextPayNo(type),type,party:type==='PAY'?'supplier':'customer',partyId,date,amount:r0(amount),method:g('pyMethod').value,account:g('pyAcc').value.trim(),note:g('pyNote').value.trim(),
     docIds:[...document.querySelectorAll('.pyDoc:checked')].map(x=>x.value),status:'POSTED',createdBy:me().name,createdAt:new Date().toISOString()};
+  const PF=window.PAY_PREFILL; if(PF&&PF.extra) Object.assign(p,PF.extra); window.PAY_PREFILL=null;
+  if(p.bankTxnId&&pays().some(x=>x.status!=='CANCELLED'&&String(x.bankTxnId)===String(p.bankTxnId))){ toast('Giao dịch ngân hàng này đã được đối chiếu với phiếu khác.',true); return; }
   pays().push(p); aud(type==='PAY'?'Lập phiếu chi':'Lập phiếu thu',p.no,'',fm(p.amount)+' đ · '+partyName(p),'');
   UI.modal=null; toast('Đã lưu '+p.no); commit();
 }
