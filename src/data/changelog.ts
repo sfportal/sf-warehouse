@@ -3,6 +3,21 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.9.0',
+    date: '2026-11-29',
+    title: 'Ký số hồ sơ: editor đặt chữ ký, con dấu và lưu trữ hồ sơ đã ký (bản demo)',
+    changes: [
+      'Nhóm menu mới "Ký số": Hồ sơ ký số, Chữ ký số, Mẫu chữ ký & con dấu. Dữ liệu tách riêng theo từng doanh nghiệp.',
+      'Hồ sơ ký số: tải PDF lên (tối đa 25 MB), lọc theo trạng thái, tìm theo tên, loại, người ký, mã kiểm tra; xem trước, tải bản gốc và bản đã ký; nhật ký từng hồ sơ (tải lên, ký, tải xuống, IP, thời gian).',
+      'Editor ký: kéo thả ô chữ ký và con dấu trên từng trang, đổi kích thước, tự ghi người ký, ngày ký, mã kiểm tra dưới chữ ký; lưu vị trí để ký sau.',
+      'Chữ ký số chuẩn PAdES (ETSI.CAdES.detached, SHA-256, RSA 2048), đọc được bằng Adobe, Foxit. Hình chữ ký và con dấu được in vào trang trước khi ký nên cũng được chữ ký số bảo vệ. Hồ sơ đã ký bị khóa, không xóa được.',
+      'Chữ ký số demo tự tạo (chứng thư thử nghiệm, không có giá trị pháp lý) hoặc nhập tệp .p12/.pfx. Khóa bí mật chỉ nằm trong trình duyệt (không xuất được), máy chủ chỉ lưu chứng thư công khai; có tệp sao lưu .p12 để ký trên máy khác.',
+      'Mẫu chữ ký vẽ tay hoặc tải ảnh, con dấu từ ảnh chụp/scan có xóa nền trắng; quản trị viên chia sẻ con dấu cho cả doanh nghiệp.',
+      'Trang kiểm tra công khai /kiem-tra-ky-so/: kiểm tra toàn vẹn nội dung, giá trị chữ ký, hiệu lực chứng thư, đối chiếu với bản lưu trữ theo mã kiểm tra.',
+      'Lớp ký đã tách riêng để nối API ký từ xa của nhà cung cấp được cấp phép (VNPT SmartCA, Viettel MySign, FPT CA) mà không đổi editor và kho hồ sơ.',
+    ],
+  },
+  {
     version: '2.8.0',
     date: '2026-11-29',
     title: 'Tìm kiếm thông minh, nhật ký lỗi hệ thống, CI/CD, nhật ký phiên bản cho Superadmin',

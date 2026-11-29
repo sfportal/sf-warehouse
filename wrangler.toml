@@ -12,3 +12,8 @@ migrations_dir = "migrations"
 [[services]]
 binding = "SEPAY"
 service = "sepay-thuchi"
+
+# Ký số hồ sơ: lưu PDF gốc, bản đã ký và ảnh chữ ký/con dấu (theo từng doanh nghiệp).
+[[r2_buckets]]
+binding = "KYSO_FILES"
+bucket_name = "sf-kyso-files"

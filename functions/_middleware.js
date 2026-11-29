@@ -13,6 +13,8 @@ const PUBLIC = [
   /^\/super\/login\/?$/,
   /^\/api\/super\/(login|logout)$/,
   /^\/api\/(health|errors)$/,
+  /^\/kiem-tra-ky-so\/?$/,
+  /^\/api\/kyso\/verify(\/[A-Za-z0-9-]+)?$/,
 ];
 const SUPER = /^\/(super(\/|$)|api\/super\/)/;
 

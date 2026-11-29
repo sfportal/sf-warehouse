@@ -4,3 +4,5 @@ node_modules/
 .wrangler/
 .dev.vars
 .astro/
+public/app/kyso/kyso-crypto.js
+public/app/kyso/vendor/

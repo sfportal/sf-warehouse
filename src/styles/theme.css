@@ -271,3 +271,41 @@
 :root .sx-foot code{font-size:11.5px;color:var(--ink)}
 body.sx-open{overflow:hidden}
 @media (max-width:900px){:root .sx-btn{min-width:0;flex:0 0 auto;margin-left:6px;padding:0 10px} :root .sx-btn .sx-ph,:root .sx-btn kbd{display:none} :root .sx-foot span:last-child{display:none}}
+
+/* ===== Ký số hồ sơ ===== */
+:root .kyso .ks-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+:root .kyso .ks-two.eq{grid-template-columns:1fr 1fr}
+:root .kyso .ks-prev{position:sticky;top:12px}
+:root .kyso .ks-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;word-break:break-all}
+:root .kyso .ks-editor{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+:root .kyso .ks-side{position:sticky;top:12px}
+:root .kyso .ks-pages{background:var(--line-2);border-radius:10px;padding:16px 16px 16px 44px;display:flex;flex-direction:column;align-items:center;gap:16px;min-height:300px;overflow:auto}
+:root .kyso .ks-page{position:relative;background:#fff;box-shadow:0 1px 4px rgba(5,16,40,.25)}
+:root .kyso .ks-page canvas{display:block}
+:root .kyso .ks-pno{position:absolute;top:0;left:-30px;font-size:12px;color:var(--muted)}
+:root .kyso .ks-box{position:absolute;border:2px dashed var(--blue);background:rgba(20,86,200,.06);cursor:move;touch-action:none;user-select:none}
+:root .kyso .ks-box.stamp{border-color:var(--bad);background:rgba(198,40,40,.05)}
+:root .kyso .ks-box.sel{border-style:solid;box-shadow:0 0 0 3px rgba(20,86,200,.2)}
+:root .kyso .ks-box img{width:100%;height:100%;object-fit:contain;pointer-events:none;display:block}
+:root .kyso .ks-box .rz{position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;background:var(--blue);border:2px solid #fff;border-radius:3px;cursor:nwse-resize}
+:root .kyso .ks-box.stamp .rz{background:var(--bad)}
+:root .kyso .ks-box .x{position:absolute;top:-11px;right:-11px;width:22px;height:22px;border-radius:50%;background:var(--surface);color:var(--ink);border:1px solid var(--line);font-size:14px;line-height:18px;padding:0;cursor:pointer}
+:root .kyso .ks-sws{display:flex;gap:8px;flex-wrap:wrap}
+:root .kyso .ks-sw{width:84px;height:56px;border:2px solid var(--line);border-radius:8px;background:#fff center/contain no-repeat;cursor:pointer;padding:0;font-size:11px;color:#566B8D}
+:root .kyso .ks-sw.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-100)}
+:root .kyso .ks-sw.big{width:160px;height:96px;cursor:default}
+:root .kyso .ks-aps{display:flex;gap:14px;flex-wrap:wrap}
+:root .kyso .ks-ap{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+:root .kyso .ks-pad{border:1px dashed var(--muted);border-radius:8px;background:#fff;touch-action:none;width:100%;height:180px;display:block}
+:root .kyso .ks-chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px}
+:root .kyso .ks-chk input{width:auto}
+:root .kyso .ks-tl{border-left:2px solid var(--line);margin-left:6px;padding-left:14px}
+:root .kyso .ks-tl>div{position:relative;padding:3px 0 9px}
+:root .kyso .ks-tl>div::before{content:"";position:absolute;left:-20px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--blue)}
+:root .kyso .ks-ci,:root .ks-ci{display:flex;gap:8px;align-items:baseline;padding:3px 0}
+:root .ks-ci .i{width:18px;text-align:center;font-weight:700}
+:root .ks-ci .i.ok{color:var(--ok)} :root .ks-ci .i.bad{color:var(--bad)} :root .ks-ci .i.warn{color:var(--warn)}
+:root .ks-drop{border:2px dashed var(--muted);border-radius:10px;padding:32px;text-align:center;background:var(--surface-2);cursor:pointer}
+:root .ks-drop.on{border-color:var(--blue);background:var(--blue-50)}
+:root .kyso .mt,:root .modal .mt{margin-top:12px}
+@media (max-width:1000px){:root .kyso .ks-two,:root .kyso .ks-two.eq,:root .kyso .ks-editor{grid-template-columns:1fr} :root .kyso .ks-side,:root .kyso .ks-prev{position:static}}

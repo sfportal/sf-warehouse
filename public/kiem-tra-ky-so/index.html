@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiểm tra chữ ký số - Salefronts</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/kyso/verify.css">
+</head>
+<body>
+  <header class="top"><b>Salefronts</b><span>Kiểm tra chữ ký số</span></header>
+  <main>
+    <h1>Kiểm tra chữ ký số trên tệp PDF</h1>
+    <div id="rec"></div>
+    <div class="card">
+      <div class="ks-drop" id="drop">Kéo thả tệp PDF đã ký vào đây hoặc bấm để chọn<div class="hint">Tệp chỉ dùng để kiểm tra, không được lưu lại</div></div>
+      <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+    </div>
+    <div id="out"></div>
+  </main>
+  <script type="module" src="/assets/kyso/verify.js"></script>
+</body>
+</html>
