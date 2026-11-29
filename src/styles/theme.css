@@ -192,3 +192,23 @@
 :root .super-bar svg{width:18px;height:18px;flex:none;color:#C9BEFF}
 :root .super-bar span{flex:1} :root .super-bar a{color:#C9BEFF;font-weight:600;white-space:nowrap}
 :root table.t td.acts-cell{white-space:normal;min-width:250px;max-width:320px;text-align:left} :root .acts-cell .btn{margin-top:4px} :root .enter-sel{width:100%;max-width:260px;height:34px;padding:0 10px;font-size:13px;display:block;border-color:var(--blue);color:var(--blue);font-weight:600}
+/* Cảnh báo & phân tích */
+:root .db-alerts{margin-bottom:16px}
+:root .db-cnt{font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;margin-left:6px}
+:root .db-cnt.bad{background:var(--bad-bg);color:var(--bad)} :root .db-cnt.warn{background:var(--warn-bg);color:var(--warn)} :root .db-cnt.info{background:var(--info-bg);color:var(--blue)}
+:root .db-acols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:16px}
+:root .db-acol h3{display:flex;align-items:center;gap:8px;font-size:13.5px;margin:0 0 10px;color:var(--ink)}
+:root .db-acol h3 svg{width:16px;height:16px;color:var(--blue)}
+:root .db-acol h3 em{font-style:normal;margin-left:auto;font-size:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted)}
+:root .db-al{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line-2);border-left:4px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--surface)}
+:root a.db-al:hover{box-shadow:0 4px 14px -6px rgba(29,27,44,.25)}
+:root .db-al.bad{border-left-color:var(--bad)} :root .db-al.warn{border-left-color:#D9911A} :root .db-al.info{border-left-color:var(--blue)}
+:root .db-al .lv{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px}
+:root .db-al.bad .lv{color:var(--bad)} :root .db-al.warn .lv{color:var(--warn)} :root .db-al.info .lv{color:var(--blue)}
+:root .db-al b{display:block;font-size:13.5px;line-height:1.35}
+:root .db-al p{margin:4px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
+:root .db-al.none{display:flex;align-items:center;gap:8px;color:var(--ok);background:var(--ok-bg);border-color:transparent;font-size:13px;font-weight:600}
+:root .db-al.none svg{width:16px;height:16px}
+:root .db-anote{margin:0;padding:0 16px 14px;font-size:12px;color:var(--muted)}
+@media (max-width:1200px){:root .db-acols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){:root .db-acols{grid-template-columns:1fr}}

@@ -3,6 +3,18 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.6.0',
+    date: '2026-11-29',
+    title: 'Cảnh báo và phân tích kinh doanh, kế toán',
+    changes: [
+      'Bảng tổng quan có khung "Cảnh báo & phân tích" theo 4 nhóm: Kinh doanh, Kế toán & thuế, Dòng tiền & công nợ, Kho hàng; mỗi cảnh báo có mức độ và dẫn tới trang chi tiết.',
+      'Kinh doanh: container lỗ hoặc biên dưới 3%, biên lãi giảm, giá mua tăng nhanh hơn giá bán, phụ thuộc một khách hàng, nguồn hàng tập trung, hao hụt cân vượt 80 kg.',
+      'Kế toán & thuế: phiếu chi tiền mặt từ 20 triệu, tỷ trọng mua không hóa đơn (bảng kê 02), người bán thiếu CCCD/địa chỉ, thiếu số bảng kê hoặc số hóa đơn, chứng từ chưa ghi sổ quá 2 ngày, phiếu xuất chưa có giá hoặc số container.',
+      'Dòng tiền: nợ quá hạn hai chiều, cân đối phải trả và phải thu đến hạn trong 7 ngày, tiền trả thừa. Kho: LOT tồn quá hạn và sắp đến hạn, hàng dưới tồn tối thiểu.',
+      'Tab "Cảnh báo & giao dịch" hiển thị cùng bộ cảnh báo.',
+    ],
+  },
+  {
     version: '2.5.0',
     date: '2026-11-29',
     title: 'Bảng tổng quan kinh doanh, Superadmin vào nhanh, nhật ký đầy đủ',
