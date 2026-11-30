@@ -191,7 +191,7 @@
 :root .super-bar{display:flex;align-items:center;gap:10px;background:#1D1B2C;color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:13.5px}
 :root .super-bar svg{width:18px;height:18px;flex:none;color:#C9BEFF}
 :root .super-bar span{flex:1} :root .super-bar a{color:#C9BEFF;font-weight:600;white-space:nowrap}
-:root table.t td.acts-cell{white-space:normal;min-width:250px;max-width:320px;text-align:left} :root .acts-cell .btn{margin-top:4px} :root .enter-sel{width:100%;max-width:260px;height:34px;padding:0 10px;font-size:13px;display:block;border-color:var(--blue);color:var(--blue);font-weight:600}
+:root table.t td.acts-cell{white-space:normal;width:232px;min-width:232px;max-width:232px;text-align:left;padding-left:8px;padding-right:12px} :root .acts-cell .btn{margin-top:4px} :root .enter-sel{width:100%;max-width:100%;box-sizing:border-box;height:34px;padding:0 28px 0 10px;font-size:13px;display:block;border-color:var(--blue);color:var(--blue);font-weight:600} :root table.t td.wrap-any{white-space:normal;overflow-wrap:break-word;min-width:110px} :root table.t td .pill{white-space:nowrap}
 /* Cảnh báo & phân tích */
 :root .db-alerts{margin-bottom:16px}
 :root .db-cnt{font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;margin-left:6px}

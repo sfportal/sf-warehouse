@@ -3,6 +3,14 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.12.3',
+    date: '2026-11-30',
+    title: 'Sửa ô "Vào nhanh" bị cắt ở danh sách doanh nghiệp (Superadmin)',
+    changes: [
+      'Danh sách doanh nghiệp: bảng rộng hơn khung khi email chủ doanh nghiệp dài nên cột thao tác bị cắt, ô "Vào nhanh" mất mũi tên chọn. Cột thao tác nay cố định độ rộng, email xuống dòng tại dấu @ (nhiều chủ thì mỗi người một dòng), nhãn "Hoạt động" không bị ngắt dòng.',
+    ],
+  },
+  {
     version: '2.12.2',
     date: '2026-11-30',
     title: 'Sửa biểu tượng cảnh báo hồ sơ bị phóng to',
