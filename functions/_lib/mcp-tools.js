@@ -69,7 +69,7 @@ export const TOOLS = [
   },
   {
     name: 'get_document', scope: 'read', title: 'Chi tiết chứng từ',
-    description: 'Một chứng từ theo id hoặc số phiếu (vd NK001, XK012): dòng chi tiết, đối tác, lịch sử trạng thái. Phiếu xuất đã ghi sổ kèm phân bổ FIFO theo LOT, giá vốn và lãi gộp.',
+    description: 'Một chứng từ theo id hoặc số phiếu (vd NK001, XK012): dòng chi tiết, đối tác, lịch sử trạng thái. Phiếu xuất đã ghi sổ kèm phân bổ FIFO theo LOT, giá vốn và lãi gộp. Phiếu nhập / xuất kèm danh sách tệp đính kèm (metadata và đường dẫn), nhóm tệp bắt buộc và nhóm còn thiếu; phiếu xuất khẩu kèm thông tin xuất khẩu (MSVT, mã đóng gói, số tờ khai, vận đơn, KDTV…) và mục còn thiếu.',
     inputSchema: S({ ref: str('Id hoặc số chứng từ'), kind: str('Loại chứng từ (không bắt buộc, giúp tìm nhanh hơn)', { enum: KINDS }) }, ['ref']),
     run: (c, a) => A.getDocument(c, a),
   },
@@ -78,6 +78,19 @@ export const TOOLS = [
     description: 'Sổ chi tiết nhập xuất tồn (mỗi dòng là một lần nhập, xuất, hoàn, hủy, chuyển LOT) kèm tổng nhập, xuất, giá trị trong khoảng. Mặc định mới nhất trước.',
     inputSchema: S({ product: str('Id hoặc mã sản phẩm'), warehouse: str('Id hoặc mã kho'), lot: str('Một phần mã LOT'), from: date('Từ ngày'), to: date('Đến ngày'), order: str('desc (mặc định) hoặc asc', { enum: ['asc', 'desc'] }), ...paging }),
     run: (c, a) => A.getLedger(c, a),
+  },
+  {
+    name: 'list_missing_documents', scope: 'read', title: 'Phiếu thiếu hồ sơ',
+    description: 'Phiếu nhập / phiếu xuất (mặc định đã ghi sổ) còn thiếu tệp đính kèm bắt buộc hoặc thông tin xuất khẩu, kèm thống kê nhóm thiếu nhiều nhất. Phiếu nhập cần hợp đồng mua bán, biên bản giao nhận, hóa đơn / bảng kê, và chứng từ thanh toán tiền mặt khi trả tiền mặt. Phiếu xuất bán cần hợp đồng, vận đơn, biên bản giao nhận, hóa đơn GTGT; xuất khẩu thêm hóa đơn thương mại, tờ khai hải quan, giấy KDTV và MSVT, mã đóng gói, số hợp đồng, tờ khai, vận đơn, KDTV, hóa đơn.',
+    inputSchema: S({ kind: str('receipts hoặc outbounds (bỏ trống: cả hai)', { enum: ['receipts', 'outbounds'] }), status: str('Trạng thái, mặc định POSTED; nhiều giá trị cách nhau dấu phẩy'), from: date('Từ ngày'), to: date('Đến ngày'),
+      exportOnly: boolean('Chỉ phiếu xuất khẩu'), includeComplete: boolean('Kèm cả phiếu đã đủ hồ sơ'), ...paging }),
+    run: (c, a) => A.compliance(c, a),
+  },
+  {
+    name: 'get_bk02', scope: 'finance:read', title: 'Bảng kê 02 (mẫu 02/TNDN)',
+    description: 'Bảng kê thu mua hàng hóa, dịch vụ không có hóa đơn (mẫu 02/TNDN) của một tháng: từng dòng hàng mua của nhà vườn, lái cá nhân (ngày, tên, địa chỉ, số căn cước, SĐT người bán, hàng hóa, số lượng, đơn giá, thành tiền, số phiếu) và tổng. Bản PDF để ký làm trong ứng dụng.',
+    inputSchema: S({ month: str('Tháng YYYY-MM, mặc định tháng hiện tại', { pattern: '^\\d{4}-\\d{2}$' }) }),
+    run: (c, a) => A.bk02(c, a),
   },
   {
     name: 'get_debts', scope: 'finance:read', title: 'Công nợ',
@@ -114,6 +127,15 @@ export const TOOLS = [
     run: (c, a) => A.createDocument(c, 'outbounds', a),
   },
   {
+    name: 'update_export_info', scope: 'docs:write', title: 'Ghi thông tin xuất khẩu',
+    description: 'Ghi hoặc sửa thông tin xuất khẩu của một phiếu xuất khẩu (chỉ gửi các trường cần đổi): MSVT, mã cơ sở đóng gói, nước nhập khẩu, số hợp đồng, Incoterms, cửa khẩu, số tờ khai hải quan, số vận đơn / booking, số giấy KDTV, số C/O, số hóa đơn thương mại, số hóa đơn GTGT, số phiếu kiểm nghiệm. Không đổi tồn kho nên áp dụng được cả khi phiếu đã ghi sổ; có ghi nhật ký. Xác nhận với người dùng trước khi gọi.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    inputSchema: S({ outbound: str('Id hoặc số phiếu xuất, vd XK012'), msvt: str('Mã số vùng trồng, nhiều mã cách nhau dấu phẩy'), packCode: str('Mã cơ sở đóng gói (CSĐG)'), destCountry: str('Nước nhập khẩu'), contractNo: str('Số hợp đồng ngoại thương'),
+      incoterms: str('Điều kiện giao hàng', { enum: ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'] }), borderGate: str('Cửa khẩu / cảng xuất'), customsNo: str('Số tờ khai hải quan'), bolNo: str('Số vận đơn / booking'), phytoNo: str('Số giấy kiểm dịch thực vật'),
+      coNo: str('Số C/O'), invoiceNo: str('Số hóa đơn thương mại'), vatNo: str('Số hóa đơn GTGT'), labNo: str('Số phiếu kiểm nghiệm') }, ['outbound']),
+    run: (c, a) => { const { outbound, ...b } = a; return A.updateExportInfo(c, outbound, b); },
+  },
+  {
     name: 'upsert_product', scope: 'master:write', title: 'Thêm / sửa sản phẩm',
     description: 'Thêm sản phẩm mới hoặc cập nhật sản phẩm có sẵn theo mã (chỉ sửa các trường được gửi). Xác nhận với người dùng trước khi gọi.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -124,8 +146,8 @@ export const TOOLS = [
     name: 'upsert_partner', scope: 'master:write', title: 'Thêm / sửa khách hàng, nhà cung cấp',
     description: 'Thêm mới hoặc cập nhật theo mã một khách hàng (type=customer) hoặc nhà cung cấp (type=supplier). Chỉ sửa các trường được gửi. Xác nhận với người dùng trước khi gọi.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    inputSchema: S({ type: str('customer hoặc supplier', { enum: ['customer', 'supplier'] }), code: str('Mã'), name: str('Tên'), kind: str('Loại'), tax: str('MST'), phone: str('SĐT'), email: str('Email'), contact: str('Người liên hệ'), address: str('Địa chỉ'), country: str('Quốc gia (khách hàng)'), idNo: str('CCCD (nhà cung cấp cá nhân)'), bank: str('Tài khoản ngân hàng'), note: str('Ghi chú'), status: str('Active/Inactive', { enum: ['Active', 'Inactive'] }) }, ['type', 'code']),
-    run: (c, a) => { const { type, ...b } = a; if (!['customer', 'supplier'].includes(type)) throw new A.ApiErr(400, 'type phải là customer hoặc supplier.'); if (type === 'supplier') delete b.country; else delete b.idNo; return A.upsertMaster(c, type === 'supplier' ? 'suppliers' : 'customers', b); },
+    inputSchema: S({ type: str('customer hoặc supplier', { enum: ['customer', 'supplier'] }), code: str('Mã'), name: str('Tên'), kind: str('Loại'), tax: str('MST'), phone: str('SĐT'), email: str('Email'), contact: str('Người liên hệ'), address: str('Địa chỉ'), country: str('Quốc gia (khách hàng)'), idNo: str('CCCD (nhà cung cấp cá nhân)'), msvt: str('Mã số vùng trồng (nhà cung cấp)'), csdg: str('Mã cơ sở đóng gói (nhà cung cấp)'), bank: str('Tài khoản ngân hàng'), note: str('Ghi chú'), status: str('Active/Inactive', { enum: ['Active', 'Inactive'] }) }, ['type', 'code']),
+    run: (c, a) => { const { type, ...b } = a; if (!['customer', 'supplier'].includes(type)) throw new A.ApiErr(400, 'type phải là customer hoặc supplier.'); if (type === 'supplier') delete b.country; else { delete b.idNo; delete b.msvt; delete b.csdg; } return A.upsertMaster(c, type === 'supplier' ? 'suppliers' : 'customers', b); },
   },
 ];
 for (const t of TOOLS) if (!t.annotations) t.annotations = RO;

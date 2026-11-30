@@ -1,0 +1,57 @@
+// Quy tắc hồ sơ bắt buộc và thông tin xuất khẩu, dùng cho REST API và MCP.
+// Giữ đồng bộ với public/app/attach.js (reqCats, needCash) và public/app/ops.js (isExport, EXF).
+
+export const CAT_LABEL = {
+  contract: 'Hợp đồng mua bán', cash: 'Chứng từ thanh toán tiền mặt', delivery: 'Biên bản giao nhận', invoice: 'Hóa đơn / bảng kê',
+  photo: 'Ảnh hàng hóa, phiếu cân', bol: 'Vận đơn', vat: 'Hóa đơn giá trị gia tăng', commercial: 'Hóa đơn thương mại',
+  customs: 'Tờ khai hải quan', phyto: 'Giấy kiểm dịch thực vật', co: 'Giấy chứng nhận xuất xứ (C/O)', lab: 'Phiếu kiểm nghiệm', other: 'Khác',
+};
+
+// [khóa, nhãn, bắt buộc]
+export const EXPORT_FIELDS = [
+  ['msvt', 'Mã số vùng trồng (MSVT)', 1], ['packCode', 'Mã cơ sở đóng gói (CSĐG)', 1], ['destCountry', 'Nước nhập khẩu', 0],
+  ['contractNo', 'Số hợp đồng ngoại thương', 1], ['incoterms', 'Điều kiện giao hàng (Incoterms)', 0], ['borderGate', 'Cửa khẩu / cảng xuất', 0],
+  ['customsNo', 'Số tờ khai hải quan', 1], ['bolNo', 'Số vận đơn / booking', 1], ['phytoNo', 'Số giấy kiểm dịch thực vật', 1],
+  ['coNo', 'Số C/O', 0], ['invoiceNo', 'Số hóa đơn thương mại', 1], ['vatNo', 'Số hóa đơn GTGT (thuế 0%)', 1], ['labNo', 'Số phiếu kiểm nghiệm', 0],
+];
+export const INCOTERMS = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'];
+
+const NO_INVOICE_KINDS = ['Nhà vườn', 'Lái cá nhân'];
+const LEGAL_RE = /^(c[oô]ng\s*ty|cty|htx|h[ợo]p\s*t[áa]c\s*x[ãa]|dntn|doanh\s*nghi[ệe]p|chi\s*nh[áa]nh|t[ổo]ng\s*c[ôo]ng\s*ty)(?=\s|$)/i;
+export function supIsPerson(s) {
+  if (!s) return false; if (s.kind) return NO_INVOICE_KINDS.includes(s.kind);
+  if (LEGAL_RE.test(String(s.name || '').trim())) return false; if (/^\d{10}(-\d{3})?$/.test(String(s.tax || '').trim())) return false; return !!s.idNo;
+}
+const sup = (S, id) => (S.suppliers || []).find((x) => x.id === id);
+const cus = (S, id) => (S.customers || []).find((x) => x.id === id);
+export const isBk = (S, d) => (d.purchaseDoc ? d.purchaseDoc === 'bk02' : supIsPerson(sup(S, d.supplierId)));
+export const isExport = (S, o) => !!o && o.outType === 'Sales' && ((cus(S, o.customerId) || {}).kind === 'Xuất khẩu' || !!o.containerNo);
+
+function needCash(S, d) {
+  const ps = (S.payments || []).filter((p) => p.type === 'PAY' && p.status !== 'CANCELLED' && (p.docIds || []).includes(d.id));
+  if (ps.length) return ps.some((p) => p.method === 'Tiền mặt');
+  return isBk(S, d);
+}
+/** Nhóm tệp bắt buộc của một chứng từ. */
+export function reqCats(S, kind, d) {
+  if (!d || d.status === 'CANCELLED') return [];
+  if (kind === 'receipts') { const r = ['contract', 'delivery', 'invoice']; if (needCash(S, d)) r.splice(1, 0, 'cash'); return r; }
+  if (kind === 'outbounds') { if (d.outType !== 'Sales') return []; const r = ['contract', 'bol', 'delivery', 'vat']; if (isExport(S, d)) r.push('commercial', 'customs', 'phyto'); return r; }
+  return [];
+}
+
+/** Nhà cung cấp của các LOT nguồn (theo phân bổ FIFO) của phiếu xuất; cần S đã rebuild (allocs). */
+export function sourceSuppliers(S, o, allocs) {
+  const ids = new Set();
+  (allocs || []).filter((a) => a.outboundId === o.id).forEach((a) => { const r = S.docs.receipts.find((x) => x.id === a.srcId); if (r && r.supplierId) ids.add(r.supplierId); });
+  return [...ids].map((id) => sup(S, id)).filter(Boolean);
+}
+/** Thông tin xuất khẩu đã ghi, bổ sung gợi ý MSVT / CSĐG như ứng dụng web. */
+export function exportInfo(S, o, allocs) {
+  const v = { ...(o.exportInfo || {}) }; delete v.by; delete v.at;
+  const ss = sourceSuppliers(S, o, allocs), auto = [];
+  if (!String(v.msvt || '').trim()) { const m = [...new Set(ss.flatMap((s) => String(s.msvt || '').split(',').map((x) => x.trim()).filter(Boolean)))].join(', '); if (m) { v.msvt = m; auto.push('msvt'); } }
+  if (!String(v.packCode || '').trim()) { const p = String((S.settings || {}).csdgCode || '').trim() || [...new Set(ss.map((s) => String(s.csdg || '').trim()).filter(Boolean))].join(', '); if (p) { v.packCode = p; auto.push('packCode'); } }
+  return { values: v, autoFilled: auto, missing: EXPORT_FIELDS.filter((f) => f[2] && !String(v[f[0]] || '').trim()).map((f) => f[0]),
+    updatedBy: (o.exportInfo || {}).by, updatedAt: (o.exportInfo || {}).at };
+}

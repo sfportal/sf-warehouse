@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.12.1',
+    date: '2026-11-30',
+    title: 'API & MCP cho hồ sơ, Bảng kê 02, thông tin xuất khẩu; sửa lỗi tải tệp mẫu nhập kho',
+    changes: [
+      'REST API: GET /api/v1/compliance liệt kê phiếu nhập / xuất còn thiếu tệp đính kèm bắt buộc hoặc thông tin xuất khẩu (kèm thống kê nhóm thiếu); GET /api/v1/bk02?month= trả Bảng kê 02 mẫu 02/TNDN (quyền Công nợ); PUT /api/v1/documents/outbounds/<số phiếu>/export-info ghi thông tin xuất khẩu (quyền tạo phiếu, có ghi nhật ký). Chi tiết chứng từ kèm danh sách tệp đính kèm (metadata, đường dẫn), nhóm bắt buộc còn thiếu và thông tin xuất khẩu. Nhà cung cấp có thêm trường msvt, csdg.',
+      'MCP: thêm tool list_missing_documents, get_bk02, update_export_info; get_document và upsert_partner cập nhật theo các trường mới.',
+      'Sửa lỗi bấm "Tải tệp mẫu" ở Tải lên nhập kho không ra tệp (thiếu mô tả cột Vị trí trong sheet hướng dẫn). Lỗi được ghi nhận tự động ở mục Lỗi hệ thống.',
+      'Trang Hướng dẫn cập nhật: tệp đính kèm bắt buộc, Bảng kê 02 mẫu 02/TNDN và ký số, thông tin xuất khẩu, tìm kiếm Ctrl+K, API & MCP, theo dõi hệ thống của Superadmin.',
+    ],
+  },
+  {
     version: '2.12.0',
     date: '2026-11-30',
     title: 'Cảnh báo thiếu hồ sơ, bảng kê mẫu 02/TNDN, thông tin xuất khẩu',

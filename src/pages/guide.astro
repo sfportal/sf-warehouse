@@ -16,6 +16,7 @@ const parts: Part[] = [
       { t: 'Đăng nhập khu vực Superadmin', d: ['Mở trang /super/login (hoặc bấm “Superadmin” ở cuối trang đăng nhập).', 'Nhập email và mật khẩu Superadmin.'], img: '01-super-login', cap: 'Trang đăng nhập Superadmin, tách riêng với đăng nhập doanh nghiệp.' },
       { t: 'Xem danh sách doanh nghiệp', d: ['Bảng liệt kê mã, tên, số tài khoản, trạng thái của từng doanh nghiệp.', 'Từ đây có thể sửa thông tin, đặt lại mật khẩu chủ doanh nghiệp, tạm khóa hoặc mở lại.'], img: '02-super-list', cap: 'Danh sách doanh nghiệp đang quản lý.' },
       { t: 'Tạo doanh nghiệp mới', d: ['Bấm “+ Tạo doanh nghiệp”, nhập Mã doanh nghiệp (VD: CTY-ABC), Tên, Email chủ doanh nghiệp. Mật khẩu tạm được tạo sẵn.', 'Gửi cho chủ doanh nghiệp 3 thông tin qua kênh an toàn: mã doanh nghiệp, email, mật khẩu tạm. Chủ doanh nghiệp phải đổi mật khẩu ở lần đăng nhập đầu.'], img: '03-super-create', cap: 'Biểu mẫu tạo doanh nghiệp.', tip: 'Mã doanh nghiệp viết hoa, không dấu, có thể dùng gạch ngang. Mã không đổi được sau khi tạo.' },
+      { t: 'Theo dõi hệ thống', d: ['Mục Hệ thống: tab “Lỗi hệ thống” gom lỗi người dùng gặp (trình duyệt và máy chủ) theo nhóm, có số lần, doanh nghiệp, phiên bản; đánh dấu đã xử lý khi sửa xong.', 'Tab “CI/CD & triển khai” hiện kết quả kiểm tra tự động của từng lần cập nhật và phiên bản đang chạy; tab “Nhật ký phiên bản” ghi rõ mỗi phiên bản thêm gì. Chỉ Superadmin xem được.'] },
     ],
   },
   {
@@ -32,8 +33,9 @@ const parts: Part[] = [
     intro: 'Hàng mua về luôn đi qua phiếu nhập kho. Hồ sơ đầu vào phụ thuộc người bán: nhà vườn (cá nhân không có hóa đơn) dùng Bảng kê 02, lái doanh nghiệp xuất hóa đơn GTGT.',
     steps: [
       { t: 'Lập phiếu nhập', d: ['Tạo mới → Phiếu nhập. Chọn nhà cung cấp, kho, ngày nhập.', 'Thêm từng dòng hàng: sản phẩm (loại/size), số lượng kg, đơn giá. LOT tự sinh nếu để trống.'], img: '07-receipt-new', cap: 'Phiếu nhập mới: chọn nhà cung cấp trước.' },
-      { t: 'Mua tại nhà vườn: Bảng kê 02', d: ['Chọn nhà cung cấp loại “Nhà vườn”, hồ sơ mua chọn “Bảng kê 02 (người bán không có hóa đơn)”.', 'Ghi đủ họ tên, số CCCD và địa chỉ người bán. Các phiếu này sẽ gom vào Bảng kê 02 trong mục Công nợ để in và nộp kế toán.'], img: '08-receipt-farm', cap: 'Phiếu nhập từ nhà vườn với hồ sơ Bảng kê 02.' },
+      { t: 'Mua tại nhà vườn: Bảng kê 02', d: ['Chọn nhà cung cấp cá nhân (nhà vườn, lái cá nhân): “Chứng từ mua” tự chọn Bảng kê 02. Nhà cung cấp là doanh nghiệp, HTX, hộ kinh doanh có MST thì tự chọn Hóa đơn.', 'Ghi đủ họ tên, số căn cước, địa chỉ, số điện thoại người bán. Trên phiếu có nút “Tải PDF bảng kê” (mẫu 02/TNDN) và “Gửi sang Ký số” cho riêng phiếu đó; cả tháng gom ở Công nợ → Bảng kê 02.'], img: '08-receipt-farm', cap: 'Phiếu nhập từ nhà vườn với hồ sơ Bảng kê 02.' },
       { t: 'Mua từ lái: doanh nghiệp hoặc cá nhân', d: ['Lái doanh nghiệp: chọn hồ sơ “Hóa đơn của người bán”, nhập số hóa đơn.', 'Lái cá nhân không có hóa đơn: dùng Bảng kê 02 như nhà vườn.'], img: '09-receipt-invoice', cap: 'Phiếu nhập từ lái doanh nghiệp có hóa đơn.' },
+      { t: 'Đính kèm hồ sơ bắt buộc', d: ['Khung “Tệp đính kèm” chia theo nhóm, chọn tệp được ngay khi lập phiếu (tệp tự tải lên khi lưu). Ảnh hoặc PDF, mỗi tệp tối đa 1 MB (ảnh lớn tự nén), mỗi nhóm tối đa 3 tệp.', 'Phiếu nhập bắt buộc: hợp đồng mua bán, biên bản giao nhận, hóa đơn / bảng kê; thêm chứng từ thanh toán tiền mặt khi trả tiền mặt. Nhóm bắt buộc còn trống được tô màu và liệt kê ở đầu khung.'], tip: 'Danh sách phiếu nhập, phiếu xuất có bộ lọc “Thiếu hồ sơ bắt buộc”; Bảng tổng quan cũng cảnh báo số phiếu đã ghi sổ còn thiếu.' },
       { t: 'Chi phí thu mua', d: ['Tạo mới → Chi phí thu mua: cước xe, bốc xếp, cân, đóng gói…', 'Chọn các phiếu nhập liên quan; chi phí được phân bổ vào đơn giá vốn của từng LOT khi ghi sổ.'], img: '10-cost', cap: 'Chi phí thu mua phân bổ vào giá nhập.' },
     ],
   },
@@ -42,6 +44,7 @@ const parts: Part[] = [
     intro: 'Phiếu xuất ghi nhận hàng bán. Bạn chỉ chọn sản phẩm và số lượng; hệ thống tự lấy LOT theo FIFO (nhập trước xuất trước) và tính giá vốn.',
     steps: [
       { t: 'Lập phiếu xuất cho container', d: ['Tạo mới → Phiếu xuất. Chọn khách hàng, kho, ngày; nhập số container, số seal, hạn thanh toán, đơn giá bán.', 'Bấm “Xem trước phân bổ FIFO” để biết sẽ lấy LOT nào và giá vốn dự kiến.'], img: '11-outbound', cap: 'Phiếu xuất một container sầu riêng tươi.' },
+      { t: 'Hồ sơ phiếu xuất và thông tin xuất khẩu', d: ['Phiếu xuất bán bắt buộc đính kèm: hợp đồng mua bán, vận đơn, biên bản giao nhận, hóa đơn GTGT. Phiếu xuất khẩu thêm hóa đơn thương mại, tờ khai hải quan, giấy kiểm dịch thực vật (và C/O, phiếu kiểm nghiệm nếu có).', 'Phiếu xuất khẩu (khách loại Xuất khẩu hoặc có số container) có khung “Thông tin xuất khẩu”: mã số vùng trồng (tự lấy từ nhà cung cấp của LOT nguồn), mã cơ sở đóng gói (tự lấy từ Cấu hình), số hợp đồng, Incoterms, cửa khẩu, số tờ khai, vận đơn / booking, số KDTV, C/O, hóa đơn thương mại, hóa đơn GTGT, phiếu kiểm nghiệm. Mục bắt buộc còn trống được tô màu; lưu được cả khi phiếu đã ghi sổ.', 'Xuất kho → Hồ sơ xuất khẩu tổng hợp các đơn còn thiếu để bổ sung.'], tip: 'Khai mã số vùng trồng ở từng nhà cung cấp (Danh mục → Nhà cung cấp) để hệ thống tự điền cho phiếu xuất.' },
       { t: 'Hao hụt cân (chênh lệch trọng lượng)', d: ['Khi cân tại kho khác với cân lúc đóng container (thường 20–80 kg/container), lập phiếu Hủy hàng, ghi lý do chênh lệch cân và số container.', 'Chọn đúng LOT bị hao; tồn kho và giá vốn được tính lại.'], img: '12-weigh-diff', cap: 'Ghi nhận chênh lệch cân bằng phiếu hủy hàng.' },
       { t: 'Chi phí bán hàng theo container', d: ['Cước vận chuyển, phí cửa khẩu, kiểm dịch… lập bằng Chi phí, loại “Chi phí bán hàng”, gắn với phiếu xuất.', 'Khoản này không vào giá vốn nhưng được tính vào Lãi lỗ theo container.'], img: '13-selling-cost', cap: 'Chi phí bán hàng gắn với phiếu xuất.' },
     ],
@@ -60,7 +63,7 @@ const parts: Part[] = [
       { t: 'Xem công nợ phải trả', d: ['Công nợ → Phải trả nhà cung cấp: tổng phát sinh, đã trả, còn nợ, quá hạn của từng nhà vườn, lái.', 'Bấm vào một dòng để xem chi tiết từng chứng từ.'], img: '14-payable', cap: 'Công nợ phải trả theo từng nhà cung cấp.' },
       { t: 'Lập phiếu chi trả tiền', d: ['Bấm “Lập phiếu chi”, chọn nhà cung cấp, số tiền, hình thức (tiền mặt/chuyển khoản).', 'Có thể tick các chứng từ muốn trả; nếu không chọn, tiền tự trừ vào chứng từ cũ nhất trước.'], img: '15-pay-modal', cap: 'Phiếu chi: chọn chứng từ cần thanh toán.' },
       { t: 'Thu tiền khách hàng', d: ['Công nợ → Phải thu khách hàng: theo dõi tiền hàng từng container chưa thu.', 'Lập phiếu thu khi khách chuyển tiền, cách làm giống phiếu chi.'], img: '16-receivable', cap: 'Công nợ phải thu khách hàng.' },
-      { t: 'Bảng kê 02', d: ['Gom toàn bộ phiếu mua của cá nhân không có hóa đơn trong kỳ.', 'Bấm “Tải Excel” để lấy tệp nộp kế toán, cơ quan thuế.'], img: '17-bk02', cap: 'Bảng kê 02 tổng hợp hàng mua của cá nhân.' },
+      { t: 'Bảng kê 02', d: ['Gom toàn bộ phiếu mua của cá nhân không có hóa đơn trong tháng.', '“Tải PDF” hoặc “Tải Excel” theo mẫu 02/TNDN (bảng 10 cột: ngày mua, tên, địa chỉ, số căn cước, SĐT người bán, tên hàng, số lượng, đơn giá, tổng giá thanh toán, ghi chú). Thông tin doanh nghiệp, người lập, người đại diện nhớ lại cho lần sau.', '“Gửi sang Ký số” lưu PDF vào Ký số và mở trình ký để đặt chữ ký, con dấu.'], img: '17-bk02', cap: 'Bảng kê 02 tổng hợp hàng mua của cá nhân.' },
       { t: 'Lãi lỗ theo container', d: ['Mỗi container: doanh thu, giá vốn FIFO, chi phí bán hàng, hao hụt và lãi gộp.', 'Dùng để so sánh hiệu quả từng chuyến hàng.'], img: '18-container', cap: 'Lãi lỗ từng container xuất khẩu.' },
     ],
   },
@@ -71,6 +74,15 @@ const parts: Part[] = [
       { t: 'Vai trò và quyền', d: ['Quản trị → Vai trò: xem, sửa hoặc tạo vai trò mới bằng cách tick quyền.', 'Mỗi người dùng gắn với một vai trò.'], img: '20-roles', cap: 'Bảng vai trò và quyền.' },
       { t: 'Tạo tài khoản đăng nhập', d: ['Mở “Nhân sự & tài khoản”, bấm Thêm. Nhập email, mật khẩu tạm, chọn nhân sự và vai trò.', 'Gửi cho nhân viên: mã doanh nghiệp, email, mật khẩu tạm.'], img: '21-accounts', cap: 'Quản lý tài khoản nhân sự.' },
       { t: 'Phiên bản dữ liệu', d: ['Trang Phiên bản lưu lại các bản chụp dữ liệu. Hệ thống tự tạo bản lưu trước các thao tác lớn.', 'Có thể khôi phục về một bản lưu cũ khi nhập sai hàng loạt.'], img: '22-versions', cap: 'Lưu và khôi phục phiên bản dữ liệu.' },
+    ],
+  },
+  {
+    id: 'tools', n: '8', h: 'Tìm nhanh, ký số, API và MCP', who: 'Mọi tài khoản; API & MCP: Quản trị viên',
+    intro: 'Các công cụ hỗ trợ xử lý nghiệp vụ nhanh và kết nối hệ thống khác.',
+    steps: [
+      { t: 'Tìm kiếm thông minh', d: ['Bấm ô tìm kiếm trên đầu trang hoặc Ctrl+K: tìm chức năng, phiếu, khách hàng, nhà cung cấp, sản phẩm, LOT, container. Gõ không dấu vẫn khớp.', 'Gõ tiền tố để lọc: pn: phiếu nhập, px: phiếu xuất, kh: khách hàng, ncc: nhà cung cấp, sp: sản phẩm, lot: LOT, ct: container, cn: chức năng.'] },
+      { t: 'Ký số hồ sơ', d: ['Menu Ký số: tạo chữ ký số demo của doanh nghiệp, tải lên hoặc gửi từ Bảng kê 02 một tệp PDF, đặt chữ ký và con dấu rồi ký; hồ sơ đã ký lưu trực tuyến.'] },
+      { t: 'API và MCP cho hệ thống khác, trợ lý AI', d: ['Quản trị → API & MCP: tạo API key với phạm vi quyền (đọc, công nợ, tạo phiếu nháp, danh mục) và giới hạn kho. Key chỉ hiện một lần.', 'REST API ở /api/v1 (đặc tả /api/v1/openapi.json): tồn kho, LOT, chứng từ kèm tệp đính kèm, phiếu thiếu hồ sơ (/compliance), Bảng kê 02 (/bk02), công nợ, tạo phiếu nháp, ghi thông tin xuất khẩu.', 'MCP server ở /mcp cho Claude và các trợ lý AI khác, cùng các công cụ trên. Mọi lần gọi được ghi nhật ký; phiếu tạo qua API luôn ở trạng thái Nháp hoặc Chờ duyệt.'], tip: 'Thu hồi key ngay nếu nghi lộ. Không gửi key qua kênh không an toàn.' },
     ],
   },
 ];
@@ -187,6 +199,7 @@ const flow = [
         <details><summary>Tôi không thấy một chức năng trong menu?</summary><p>Menu chỉ hiển thị những gì vai trò của bạn được phép. Nhờ Quản trị viên kiểm tra vai trò trong Quản trị → Vai trò.</p></details>
         <details><summary>Phiếu đã ghi sổ bị sai thì sửa thế nào?</summary><p>Mở phiếu, bấm Đảo chứng từ, sau đó lập phiếu mới đúng. Nếu chỉ sai số lượng hoặc giá, có thể dùng phiếu điều chỉnh tồn.</p></details>
         <details><summary>Vì sao giá vốn mỗi container khác nhau?</summary><p>Hệ thống tính giá vốn theo FIFO: container xuất trước lấy các LOT nhập sớm nhất, kèm chi phí thu mua đã phân bổ vào từng LOT.</p></details>
+        <details><summary>Vì sao phiếu bị đánh dấu “thiếu hồ sơ”?</summary><p>Phiếu nhập cần hợp đồng mua bán, biên bản giao nhận, hóa đơn / bảng kê (và chứng từ thanh toán tiền mặt khi trả tiền mặt). Phiếu xuất bán cần hợp đồng, vận đơn, biên bản giao nhận, hóa đơn GTGT; xuất khẩu thêm hóa đơn thương mại, tờ khai hải quan, giấy kiểm dịch thực vật. Mở phiếu, đính kèm vào đúng nhóm là hết cảnh báo.</p></details>
         <details><summary>Khi nào cần Bảng kê 02?</summary><p>Khi mua hàng của cá nhân không có hóa đơn (nhà vườn, lái cá nhân). Mua từ lái doanh nghiệp thì dùng hóa đơn của người bán.</p></details>
       </section>
     </main>

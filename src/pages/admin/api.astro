@@ -26,14 +26,16 @@ import Portal from '../../layouts/Portal.astro';
         <pre id="curlEx"></pre>
         <ul class="muted">
           <li><code>GET /overview</code>, <code>/stock</code>, <code>/lots</code>, <code>/products</code>, <code>/customers</code>, <code>/suppliers</code>, <code>/warehouses</code>, <code>/documents</code>, <code>/ledger</code>, <code>/search?q=</code></li>
-          <li><code>GET /debts</code>, <code>/payments</code> (cần quyền Công nợ)</li>
+          <li><code>GET /compliance</code> phiếu nhập / xuất còn thiếu tệp đính kèm bắt buộc hoặc thông tin xuất khẩu; <code>GET /documents/&lt;số phiếu&gt;</code> kèm danh sách tệp và mục còn thiếu.</li>
+          <li><code>GET /debts</code>, <code>/payments</code>, <code>/bk02?month=YYYY-MM</code> (cần quyền Công nợ)</li>
           <li><code>POST /documents/receipts</code>, <code>/documents/outbounds</code> tạo phiếu Nháp hoặc Chờ duyệt; gửi <code>externalRef</code> để không tạo trùng.</li>
           <li><code>PUT /products/&lt;mã&gt;</code>, <code>/customers/&lt;mã&gt;</code>, <code>/suppliers/&lt;mã&gt;</code> thêm hoặc cập nhật danh mục.</li>
+          <li><code>PUT /documents/outbounds/&lt;số phiếu&gt;/export-info</code> ghi MSVT, mã đóng gói, số tờ khai, vận đơn, KDTV, hóa đơn của phiếu xuất khẩu.</li>
         </ul>
       </div>
       <div>
         <h3>MCP server cho AI</h3>
-        <p class="muted">Địa chỉ <code id="mcpUrl"></code> (Streamable HTTP). AI thấy các tool theo đúng quyền của key: tổng quan kho, tìm nhanh, tồn kho, LOT/FIFO, chứng từ, sổ kho, công nợ, tạo phiếu nháp.</p>
+        <p class="muted">Địa chỉ <code id="mcpUrl"></code> (Streamable HTTP). AI thấy các tool theo đúng quyền của key: tổng quan kho, tìm nhanh, tồn kho, LOT/FIFO, chứng từ (kèm tệp đính kèm), phiếu thiếu hồ sơ, sổ kho, công nợ, Bảng kê 02, tạo phiếu nháp, ghi thông tin xuất khẩu.</p>
         <p><b>Claude Code</b></p><pre id="mcpCc"></pre>
         <p><b>Claude Desktop, Cursor, VS Code, Windsurf</b> (tệp cấu hình MCP)</p><pre id="mcpJson"></pre>
         <p class="muted">Công cụ không đặt được header: dùng địa chỉ <code id="mcpPath"></code>. Key nằm trong địa chỉ nên chỉ dùng khi bắt buộc và thu hồi ngay nếu lộ.</p>

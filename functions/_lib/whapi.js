@@ -4,6 +4,7 @@
 import { readState, mutateState, SKIP } from './store.js';
 import { pushAudit } from './auth.js';
 import * as E from './engine.js';
+import * as R from './docreq.js';
 
 export class ApiErr extends Error {
   constructor(status, message, extra) { super(message); this.status = status; this.extra = extra || {}; }
@@ -67,7 +68,7 @@ const prodOut = (p) => p && ({ id: p.id, code: p.code, name: p.name, unit: p.uni
   category: p.category || '', spec: p.spec || '', kind: p.kind || '', vat: p.vat || '', status: p.status, minStock: +p.minStock || 0, trackLot: !!p.trackLot, weightKg: +p.weightKg || undefined });
 const whOut = (w) => w && ({ id: w.id, code: w.code, name: w.name, status: w.status, manager: w.manager || '', location: w.location || '' });
 const partyOut = (x) => x && Object.fromEntries(Object.entries({ id: x.id, code: x.code, name: x.name, kind: x.kind, tax: x.tax, phone: x.phone, email: x.email,
-  contact: x.contact, address: x.address, country: x.country, bank: x.bank, idNo: x.idNo, status: x.status, note: x.note }).filter(([, v]) => v !== undefined && v !== ''));
+  contact: x.contact, address: x.address, country: x.country, bank: x.bank, idNo: x.idNo, msvt: x.msvt, csdg: x.csdg, status: x.status, note: x.note }).filter(([, v]) => v !== undefined && v !== ''));
 
 function names(S) {
   const P = new Map(S.products.map((p) => [p.id, p])), W = new Map(S.warehouses.map((w) => [w.id, w]));
@@ -286,9 +287,71 @@ export async function getDocument(ctx, a = {}) {
     out.cogs = r0(al.reduce((s, x) => s + (x.qty - x.returnedQty) * x.unitCost, 0));
     if (out.value != null) out.grossProfit = r0(out.value - out.cogs);
   }
+  const req = R.reqCats(S, k, d);
+  if (req.length || k === 'receipts' || k === 'outbounds') {
+    const files = await attachmentsOf(ctx, k, d.id);
+    out.attachments = files;
+    const have = new Set(files.map((f) => f.category));
+    out.requiredAttachments = req.map((c) => ({ category: c, label: R.CAT_LABEL[c], present: have.has(c) }));
+    out.missingAttachments = req.filter((c) => !have.has(c));
+  }
+  if (k === 'receipts') out.usesBk02 = R.isBk(S, d);
+  if (k === 'outbounds' && R.isExport(S, d)) out.exportInfo = R.exportInfo(S, d, E.allAllocs(S));
   if (k === 'returns' && d.outboundId) out.outbound = (S.docs.outbounds.find((o) => o.id === d.outboundId) || {}).no;
   if (k === 'costs') out.receipts = E.costReceiptIds(d).map((id) => (S.docs.receipts.find((r) => r.id === id) || {}).no).filter(Boolean);
   return out;
+}
+
+async function attachmentsOf(ctx, kind, id) {
+  const r = await ctx.env.DB.prepare("SELECT id, name, mime, size, COALESCE(category, 'other') AS category, created_by, created_at FROM attachments WHERE tenant_id = ? AND doc_kind = ? AND doc_id = ? ORDER BY id").bind(ctx.auth.tid, kind, id).all();
+  return (r.results || []).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, category: f.category, categoryLabel: R.CAT_LABEL[f.category] || f.category, createdBy: f.created_by, createdAt: f.created_at, url: '/api/files/' + f.id }));
+}
+
+/** Phiếu nhập / phiếu xuất còn thiếu tệp đính kèm bắt buộc hoặc thông tin xuất khẩu. */
+export async function compliance(ctx, a = {}) {
+  const S = await ctx.derived(), N = names(S);
+  const kinds = a.kind ? [normKind(a.kind)] : ['receipts', 'outbounds'];
+  if (kinds.some((k) => k !== 'receipts' && k !== 'outbounds')) throw bad('compliance chỉ áp dụng cho receipts hoặc outbounds.');
+  const st = String(a.status || 'POSTED').toUpperCase().split(',');
+  const exportOnly = bool(a.exportOnly, false), allDocs = bool(a.includeComplete, false);
+  const q = await ctx.env.DB.prepare("SELECT doc_kind AS k, doc_id AS d, COALESCE(category, 'other') AS c FROM attachments WHERE tenant_id = ? GROUP BY doc_kind, doc_id, COALESCE(category, 'other')").bind(ctx.auth.tid).all();
+  const have = new Map(); (q.results || []).forEach((r) => { const key = r.k + '|' + r.d; if (!have.has(key)) have.set(key, new Set()); have.get(key).add(r.c); });
+  const allocs = E.allAllocs(S), rows = [], count = {};
+  for (const k of kinds) for (const d of S.docs[k]) {
+    if (!st.includes(d.status) || !docVisible(ctx, S, k, d)) continue;
+    if (a.from && d.date < a.from) continue; if (a.to && d.date > a.to) continue;
+    const exp = k === 'outbounds' && R.isExport(S, d); if (exportOnly && !exp) continue;
+    const req = R.reqCats(S, k, d), h = have.get(k + '|' + d.id) || new Set();
+    const missF = req.filter((c) => !h.has(c)), ex = exp ? R.exportInfo(S, d, allocs) : null, missE = ex ? ex.missing : [];
+    if (!allDocs && !missF.length && !missE.length) continue;
+    missF.forEach((c) => { count[c] = (count[c] || 0) + 1; });
+    missE.forEach((f) => { count['export:' + f] = (count['export:' + f] || 0) + 1; });
+    rows.push([d.date, { ...docSummary(S, k, d, N), export: exp || undefined, missingAttachments: missF.map((c) => ({ category: c, label: R.CAT_LABEL[c] })),
+      missingExportInfo: ex ? missE.map((f) => ({ field: f, label: (R.EXPORT_FIELDS.find((x) => x[0] === f) || [])[1] })) : undefined,
+      exportInfo: ex ? ex.values : undefined }]);
+  }
+  rows.sort((x, y) => (x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0));
+  const out = page(rows, a); out.items = out.items.map((r) => r[1]);
+  out.summary = Object.entries(count).sort((x, y) => y[1] - x[1]).map(([key, n]) => ({ key, label: key.startsWith('export:') ? 'Thông tin XK: ' + ((R.EXPORT_FIELDS.find((x) => x[0] === key.slice(7)) || [])[1] || key) : R.CAT_LABEL[key], documents: n }));
+  out.rules = { receipts: 'Hợp đồng mua bán, biên bản giao nhận, hóa đơn / bảng kê; chứng từ thanh toán tiền mặt khi trả tiền mặt (hoặc người bán cá nhân dùng bảng kê 02 chưa có phiếu chi chuyển khoản).',
+    outbounds: 'Phiếu xuất bán: hợp đồng mua bán, vận đơn, biên bản giao nhận, hóa đơn GTGT; xuất khẩu thêm hóa đơn thương mại, tờ khai hải quan, giấy kiểm dịch thực vật và các thông tin xuất khẩu bắt buộc.' };
+  return out;
+}
+
+/** Bảng kê 02 (mẫu 02/TNDN) của một tháng: các phiếu nhập đã ghi sổ mua của người bán không có hóa đơn. */
+export async function bk02(ctx, a = {}) {
+  const S = await ctx.state(), N = names(S);
+  const m = String(a.month || today().slice(0, 7)); if (!/^\d{4}-\d{2}$/.test(m)) throw bad('month phải có dạng YYYY-MM.');
+  const rows = [];
+  S.docs.receipts.filter((d) => d.status === 'POSTED' && String(d.date).slice(0, 7) === m && R.isBk(S, d) && docVisible(ctx, S, 'receipts', d))
+    .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : (x.seq || 0) - (y.seq || 0)))
+    .forEach((d) => { const s = N.SU.get(d.supplierId) || {};
+      (d.lines || []).filter((l) => l.productId && +l.qty > 0).forEach((l) => { const p = N.P.get(l.productId) || {};
+        rows.push({ date: d.date, sellerName: s.name || '', sellerAddress: s.address || '', sellerIdNo: s.idNo || '', sellerPhone: s.phone || '', item: p.name || '', product: p.code || l.productId, unit: p.unit || '', qty: r6(l.qty), price: r2(l.price), amount: r0((+l.qty || 0) * (+l.price || 0)), receipt: d.no, bkNo: d.bkNo || undefined }); }); });
+  return { form: 'Mẫu số 02/TNDN', title: 'Bảng kê thu mua hàng hóa, dịch vụ không có hóa đơn', month: m, company: S.settings && S.settings.company || undefined,
+    columns: ['date', 'sellerName', 'sellerAddress', 'sellerIdNo', 'sellerPhone', 'item', 'qty', 'price', 'amount', 'receipt'],
+    rows, totalQty: r6(rows.reduce((t, r) => t + r.qty, 0)), totalAmount: r0(rows.reduce((t, r) => t + r.amount, 0)), receipts: [...new Set(rows.map((r) => r.receipt))].length,
+    note: 'In và ký bảng kê trong ứng dụng: Công nợ → Bảng kê 02 (Tải PDF / Tải Excel / Gửi sang Ký số).' };
 }
 
 export async function getLedger(ctx, a = {}) {
@@ -452,10 +515,37 @@ export async function createDocument(ctx, kindIn, b = {}) {
   return { created: !res.out.duplicate, duplicate: !!res.out.duplicate, document: doc, warnings };
 }
 
+/** Ghi thông tin xuất khẩu (MSVT, mã đóng gói, số chứng từ) cho phiếu xuất khẩu. Không ảnh hưởng tồn kho nên sửa được cả khi phiếu đã ghi sổ; có ghi nhật ký. */
+export async function updateExportInfo(ctx, ref, b = {}) {
+  if (!ref) throw bad('Thiếu id hoặc số phiếu xuất.');
+  const keys = R.EXPORT_FIELDS.map((f) => f[0]), patch = {};
+  for (const k of keys) if (b[k] !== undefined) patch[k] = str(b[k], 300);
+  if (!Object.keys(patch).length) throw bad('Không có trường nào để cập nhật. Trường hợp lệ: ' + keys.join(', ') + '.');
+  if (patch.incoterms && !R.INCOTERMS.includes(patch.incoterms.toUpperCase())) throw bad('incoterms phải là một trong: ' + R.INCOTERMS.join(', ') + '.');
+  if (patch.incoterms) patch.incoterms = patch.incoterms.toUpperCase();
+  const who = by(ctx.auth);
+  const res = await mutateState(ctx.env.DB, ctx.auth.tid, (S) => {
+    const v = String(ref).trim().toLowerCase();
+    const o = (S.docs.outbounds || []).find((x) => x.id === ref || String(x.no).toLowerCase() === v);
+    if (!o) throw notFound('Không tìm thấy phiếu xuất "' + ref + '".');
+    if (!docVisible(ctx, S, 'outbounds', o)) throw new ApiErr(403, 'API key không được sửa chứng từ của kho này.');
+    if (o.status === 'CANCELLED') throw bad('Phiếu xuất đã hủy / đảo.');
+    if (!R.isExport(S, o)) throw bad('Phiếu ' + o.no + ' không phải phiếu xuất khẩu (khách hàng loại Xuất khẩu hoặc có số container).');
+    const old = o.exportInfo || {}, changed = Object.keys(patch).filter((k) => String(old[k] || '') !== patch[k]);
+    if (!changed.length) return SKIP;
+    o.exportInfo = { ...old, ...patch, by: who.name, at: new Date().toISOString() };
+    pushAudit(S, who, 'Cập nhật thông tin xuất khẩu qua API', o.no, '', changed.map((k) => ((R.EXPORT_FIELDS.find((f) => f[0] === k) || [])[1] || k) + ': ' + (patch[k] || '(trống)')).join('; ').slice(0, 500));
+    return { id: o.id };
+  }, who.name);
+  ctx._cur = null; ctx._derived = false; const S = await ctx.derived();
+  const v = String(ref).trim().toLowerCase(), o = S.docs.outbounds.find((x) => x.id === ref || String(x.no).toLowerCase() === v);
+  return { updated: !res.skipped, no: o.no, exportInfo: R.exportInfo(S, o, E.allAllocs(S)) };
+}
+
 const MASTER = {
   products: { label: 'Sản phẩm', prefix: 'P', fields: { name: 300, unit: 30, altUnit: 30, category: 120, spec: 300, kind: 120, vat: 10, alias: 300, status: 10 }, nums: ['altFactor', 'minStock', 'weightKg'], bools: ['trackLot'], required: ['name', 'unit'] },
   customers: { label: 'Khách hàng', prefix: 'C', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, country: 80, status: 10, note: 1000, bank: 300 }, nums: [], bools: [], required: ['name'] },
-  suppliers: { label: 'Nhà cung cấp', prefix: 'S', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, idNo: 30, bank: 300, status: 10, note: 1000 }, nums: [], bools: [], required: ['name'] },
+  suppliers: { label: 'Nhà cung cấp', prefix: 'S', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, idNo: 30, bank: 300, msvt: 300, csdg: 120, status: 10, note: 1000 }, nums: [], bools: [], required: ['name'] },
 };
 export const MASTER_ENTITIES = Object.keys(MASTER);
 
