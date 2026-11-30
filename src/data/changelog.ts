@@ -3,6 +3,14 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.12.2',
+    date: '2026-11-30',
+    title: 'Sửa biểu tượng cảnh báo hồ sơ bị phóng to',
+    changes: [
+      'Khung "Còn thiếu hồ sơ bắt buộc" trong Tệp đính kèm: biểu tượng cờ bị phóng to chiếm cả khung, nay về đúng cỡ 18px. Thêm quy tắc chung để mọi biểu tượng không có kích thước riêng đều giữ cỡ 18px, tránh lỗi tương tự ở các khung khác.',
+    ],
+  },
+  {
     version: '2.12.1',
     date: '2026-11-30',
     title: 'API & MCP cho hồ sơ, Bảng kê 02, thông tin xuất khẩu; sửa lỗi tải tệp mẫu nhập kho',
