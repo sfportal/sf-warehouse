@@ -169,7 +169,7 @@ function vBk02(){
   const rows=bkRows(m);
   const tq=rows.reduce((s,r)=>s+r.qty,0), tv=rows.reduce((s,r)=>s+r.amt,0);
   return head('Bảng kê 02 – hàng mua không có hóa đơn','Tổng hợp hàng mua của nhà vườn và lái cá nhân (người bán không có hóa đơn) theo tháng, làm căn cứ ghi nhận chi phí. Đối chiếu biểu mẫu với kế toán trước khi nộp.',
-      '<button class="btn" data-act="bkExport">'+ico('dl')+'Tải Excel</button>')
+      '<button class="btn" data-act="bkExport">'+ico('dl')+'Tải Excel</button><button class="btn" data-act="bkPdf" data-a="dl">'+ico('dl')+'Tải PDF</button><button class="btn p" data-act="bkPdf" data-a="sign">'+ico('check')+'Gửi sang Ký số</button>')
    +'<div class="panel"><div class="ph"><h2>Tháng</h2><select data-ui="debt.bkm">'+opt(months.length?months:[m],m)+'</select><span class="sp"></span><span class="hint">'+rows.length+' dòng · '+fq(tq)+' kg · '+money(tv)+'</span></div>'
    +'<div class="tw"><table class="t"><thead><tr><th>STT</th><th>Ngày mua</th><th>Người bán</th><th>Địa chỉ</th><th>CCCD</th><th>Tên hàng</th><th class="n">Số lượng (kg)</th><th class="n">Đơn giá</th><th class="n">Thành tiền</th><th>Phiếu nhập</th></tr></thead><tbody>'
    +(rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+fd(r.date)+'</td><td><b>'+esc(r.name)+'</b><div class="hint">'+esc(r.kind)+'</div></td><td>'+esc(r.address)+'</td><td>'+esc(r.idNo)+'</td><td>'+esc(r.item)+'</td><td class="n">'+fq(r.qty)+'</td><td class="n">'+fm(r.price)+'</td><td class="n">'+fm(r.amt)+'</td><td>'+docLk('receipts',r.docId,r.docNo)+(r.bkNo?'<div class="hint">BK '+esc(r.bkNo)+'</div>':'')+'</td></tr>').join('')||'<tr><td colspan="10">'+empty('Không có hàng mua không hóa đơn trong tháng','')+'</td></tr>')
@@ -180,6 +180,53 @@ function bkRows(m){
   S.docs.receipts.filter(d=>d.status==='POSTED'&&d.date.slice(0,7)===m&&isBk(d)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.seq-b.seq).forEach(d=>{ const s=sup(d.supplierId)||{};
     d.lines.forEach(l=>{ const p=prod(l.productId)||{}; out.push({date:d.date,name:s.name||'',kind:s.kind||'',address:s.address||'',idNo:s.idNo||'',item:p.name||'',qty:+l.qty||0,price:+l.price||0,amt:r0((+l.qty||0)*(+l.price||0)),docId:d.id,docNo:d.no,bkNo:d.bkNo||''}); }); });
   return out;
+}
+
+/* Bảng kê 02 → PDF theo mẫu (tải về hoặc gửi sang Ký số). Thông tin đơn vị nhớ lại cho lần sau. */
+const BK_INFO_KEY=()=>'sf.bk02info.'+((typeof TENANT!=='undefined'&&TENANT&&TENANT.code)||'');
+function bkInfo(){ let v={}; try{ v=JSON.parse(localStorage.getItem(BK_INFO_KEY())||'{}'); }catch(e){} const s=S.settings.bk02Info||{};
+  return Object.assign({name:S.settings.company||(typeof TENANT!=='undefined'&&TENANT?TENANT.name:''),tax:'',address:'',buyPlace:'',buyer:'',preparer:me().name||'',director:'',place:'',formCode:'Mẫu số: 01/TNDN',formNote:'(Ban hành kèm theo Thông tư số 78/2014/TT-BTC ngày 18/6/2014 của Bộ Tài chính)'},s,v); }
+function bkMonth(){ return UI.debt.bkm||[...new Set(S.docs.receipts.filter(d=>d.status==='POSTED').map(d=>d.date.slice(0,7)))].sort().pop()||todayISO().slice(0,7); }
+function bkPdfDialog(mode){
+  const v=bkInfo(), m=bkMonth(); const last=new Date(+m.slice(0,4),+m.slice(5,7),0); const lastISO=last.getFullYear()+'-'+String(last.getMonth()+1).padStart(2,'0')+'-'+String(last.getDate()).padStart(2,'0');
+  const f=(id,l,val,cls,ph)=>'<div class="f '+(cls||'')+'"><label for="bk_'+id+'">'+l+'</label><input id="bk_'+id+'" value="'+esc(val||'')+'" placeholder="'+esc(ph||'')+'"></div>';
+  const rows=bkRows(m);
+  openModal({title:(mode==='sign'?'Gửi Bảng kê 02 sang Ký số':'Tải PDF Bảng kê 02')+' · tháng '+m.slice(5)+'/'+m.slice(0,4),wide:true,
+    html:'<p class="hint" style="margin-top:0">'+rows.length+' dòng · '+money(rows.reduce((s,r)=>s+r.amt,0))+'. Thông tin dưới đây in ở đầu và cuối bảng kê, được nhớ cho lần sau.</p><div class="fg">'
+      +f('name','Tên doanh nghiệp',v.name,'w2')+f('tax','Mã số thuế',v.tax)+f('address','Địa chỉ',v.address,'w3')
+      +f('buyPlace','Địa chỉ nơi tổ chức thu mua',v.buyPlace,'w2','VD: Điểm thu mua Krông Pắc, Đắk Lắk')+f('buyer','Người phụ trách thu mua',v.buyer)
+      +f('preparer','Người lập bảng kê',v.preparer)+f('director','Giám đốc doanh nghiệp',v.director)+f('place','Nơi lập (tỉnh/thành)',v.place,'','VD: Đắk Lắk')
+      +'<div class="f"><label for="bk_date">Ngày lập</label><input id="bk_date" type="date" value="'+(v.lastDate&&v.lastDate.slice(0,7)===m?v.lastDate:lastISO)+'"></div>'
+      +f('bkNo','Số bảng kê',v.bkNo&&v.bkMonth===m?v.bkNo:'','','VD: BK02-'+m.slice(5)+'/'+m.slice(0,4))
+      +f('formCode','Mẫu số (in góc trên)',v.formCode,'w2')+f('formNote','Căn cứ ban hành mẫu',v.formNote,'w3')
+      +'</div>'+(mode==='sign'?'<div class="alert info" style="margin-top:10px">Bảng kê được tạo PDF rồi lưu vào <b>Ký số → Hồ sơ ký số</b> (loại "Bảng kê 02"), sau đó mở trình ký để đặt chữ ký và ký số.</div>':''),
+    actions:[{label:'Hủy',fn:closeModal},{label:mode==='sign'?'Tạo PDF và mở trình ký':'Tải PDF',cls:'p',fn:()=>bkPdfGo(mode)}]});
+}
+let BK_LIB=null;
+async function bkPdfGo(mode){
+  const g=id=>{ const e=document.getElementById('bk_'+id); return e?e.value.trim():''; };
+  const m=bkMonth(); const info={name:g('name'),tax:g('tax'),address:g('address'),buyPlace:g('buyPlace'),buyer:g('buyer'),preparer:g('preparer'),director:g('director'),place:g('place'),formCode:g('formCode'),formNote:g('formNote')};
+  const date=g('date'), bkNo=g('bkNo');
+  try{ localStorage.setItem(BK_INFO_KEY(),JSON.stringify(Object.assign({},info,{lastDate:date,bkNo,bkMonth:m}))); }catch(e){}
+  const btns=[...document.querySelectorAll('.modal .mf button, .modal button')]; btns.forEach(b=>b.disabled=true);
+  toast('Đang tạo PDF…');
+  try{
+    BK_LIB=BK_LIB||await import('/app/bk02-pdf.js?v='+(document.querySelector('meta[name="app-version"]')||{content:''}).content);
+    const rows=bkRows(m);
+    const bytes=await BK_LIB.makeBk02Pdf({company:{name:info.name,tax:info.tax,address:info.address},buyPlace:info.buyPlace,buyer:info.buyer,preparer:info.preparer,director:info.director,place:info.place,formCode:info.formCode,formNote:info.formNote,month:m,date,bkNo,rows});
+    const fname='Bang-ke-02_'+m+(bkNo?'_'+bkNo.replace(/[^\w.-]+/g,'-'):'')+'.pdf';
+    const blob=new Blob([bytes],{type:'application/pdf'});
+    if(mode==='sign'){
+      const fd=new FormData(); fd.append('file',new File([blob],fname,{type:'application/pdf'})); fd.append('title','Bảng kê 02 tháng '+m.slice(5)+'/'+m.slice(0,4)+(bkNo?' ('+bkNo+')':'')); fd.append('category','Bảng kê 02'); fd.append('note',rows.length+' dòng, tổng '+fm(rows.reduce((s,r)=>s+r.amt,0))+' đ');
+      const r=await fetch('/api/kyso/docs',{method:'POST',body:fd,credentials:'same-origin'}); const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.message||j.error||('Lỗi '+r.status));
+      aud('Gửi Bảng kê 02 sang Ký số','BK02 '+m,'',fname,'');
+      UI.modal=null; save(); location.hash='#/kyso/edit/'+j.id; toast('Đã lưu vào Hồ sơ ký số. Đặt chữ ký rồi bấm Ký.');
+    } else {
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fname; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+      aud('Tải PDF Bảng kê 02','BK02 '+m,'',fname,''); UI.modal=null; commit(); toast('Đã tải '+fname);
+    }
+  }catch(e){ console.error(e); if(window.SF_LOG) SF_LOG(e,'bk02pdf'); toast('Không tạo được PDF: '+e.message,true); btns.forEach(b=>b.disabled=false); }
 }
 
 /* Lãi lỗ theo container: doanh thu (phiếu xuất có số container) − giá vốn FIFO − chi phí bán hàng gắn với phiếu xuất. */
@@ -242,6 +289,8 @@ Object.assign(ACT,{
   payNew:d=>{ if(!canDebt()){ toast('Bạn không có quyền lập phiếu thu/chi.',true); return; } openPay(d.a,d.b||''); },
   payCancel:d=>{ const p=pays().find(x=>x.id===d.a); if(!p) return;
     openModal({title:'Hủy '+p.no,html:'<p>Hủy phiếu '+esc(p.no)+' ('+fm(p.amount)+' đ, '+esc(partyName(p))+')? Công nợ sẽ được tính lại. Phiếu vẫn được giữ trong danh sách với trạng thái Đã hủy.</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Hủy phiếu',cls:'d',fn:()=>{ p.status='CANCELLED'; p.cancelledBy=me().name; p.cancelledAt=new Date().toISOString(); aud('Hủy phiếu thu/chi',p.no,fm(p.amount),'Đã hủy',''); UI.modal=null; toast('Đã hủy '+p.no); commit(); }}]}); },
+  bkPdf:d=>bkPdfDialog(d.a),
+  bkPdfGo:d=>bkPdfGo(d.a),
   bkExport:()=>{ const m=UI.debt.bkm||[...new Set(S.docs.receipts.map(d=>d.date.slice(0,7)))].sort().pop(); const rows=bkRows(m);
     if(typeof XLSX==='undefined'){ toast('Chưa tải được thư viện Excel.',true); return; }
     const aoa=[['BẢNG KÊ 02 – HÀNG HÓA MUA VÀO KHÔNG CÓ HÓA ĐƠN'],['Đơn vị: '+(S.settings.company||'')],['Tháng '+m.slice(5)+'/'+m.slice(0,4)],[],['STT','Ngày mua','Người bán','Loại','Địa chỉ','CCCD','Tên hàng','Số lượng (kg)','Đơn giá (đ)','Thành tiền (đ)','Phiếu nhập','Số bảng kê']];

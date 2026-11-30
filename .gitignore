@@ -6,3 +6,4 @@ node_modules/
 .astro/
 public/app/kyso/kyso-crypto.js
 public/app/kyso/vendor/
+public/app/bk02-pdf.js

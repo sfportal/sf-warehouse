@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.11.0',
+    date: '2026-11-30',
+    title: 'Xuất PDF Bảng kê 02 và gửi ký số, tệp đính kèm theo nhóm',
+    changes: [
+      'Bảng kê 02: nút "Tải PDF" tạo bảng kê thu mua hàng hóa không có hóa đơn theo mẫu (khổ A4 ngang, quốc hiệu, thông tin doanh nghiệp, MST, nơi thu mua, người phụ trách, bảng 10 cột có dòng tổng, số tiền bằng chữ, chữ ký người lập và giám đốc, số trang); nhúng font tiếng Việt; thông tin đơn vị nhớ cho lần sau; mẫu số và căn cứ ban hành in góc trên chỉnh được.',
+      'Bảng kê 02: nút "Gửi sang Ký số" tạo PDF rồi lưu vào Ký số → Hồ sơ ký số (loại "Bảng kê 02") và mở thẳng trình ký để đặt chữ ký, con dấu và ký số.',
+      'Tệp đính kèm chọn được ngay khi tạo chứng từ mới, không cần bấm Lưu nháp trước: tệp chờ trong trình duyệt và tự tải lên khi lưu nháp, gửi duyệt hoặc ghi sổ.',
+      'Tệp đính kèm chia theo nhóm, mỗi nhóm tối đa 3 tệp, mỗi tệp tối đa 1 MB. Phiếu nhập: hợp đồng mua bán, chứng từ thanh toán tiền mặt, biên bản giao nhận, hóa đơn / bảng kê, ảnh hàng hóa và phiếu cân, khác. Phiếu xuất: hợp đồng mua bán, vận đơn, biên bản giao nhận, hóa đơn GTGT, hóa đơn thương mại, tờ khai hải quan, khác. Kéo thả tệp vào đúng nhóm. Tệp đính kèm trước đây nằm ở nhóm "Khác".',
+    ],
+  },
+  {
     version: '2.10.0',
     date: '2026-11-29',
     title: 'Mở API cho hệ thống khác và MCP server cho AI, có phân quyền theo API key',

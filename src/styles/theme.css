@@ -309,3 +309,14 @@ body.sx-open{overflow:hidden}
 :root .ks-drop.on{border-color:var(--blue);background:var(--blue-50)}
 :root .kyso .mt,:root .modal .mt{margin-top:12px}
 @media (max-width:1000px){:root .kyso .ks-two,:root .kyso .ks-two.eq,:root .kyso .ks-editor{grid-template-columns:1fr} :root .kyso .ks-side,:root .kyso .ks-prev{position:static}}
+/* v2.11.0 tệp đính kèm theo nhóm */
+:root .att-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+:root .att-cat{border:1px dashed var(--line);border-radius:12px;padding:12px;background:var(--surface-2);display:flex;flex-direction:column;gap:10px;min-width:0}
+:root .att-cat.has{border-style:solid;background:var(--surface)} :root .att-cat.drag{border-color:var(--blue);background:var(--blue-50)}
+:root .att-ch{display:flex;gap:8px;align-items:flex-start;justify-content:space-between} :root .att-ch b{display:block;font-size:14px}
+:root .att-ch small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.4}
+:root .att-n{flex:none;font-size:12px;font-weight:700;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+:root .att-cat.has .att-n{color:var(--ok,#15803D);border-color:currentColor}
+:root .att-cat .att-list{grid-template-columns:1fr;gap:8px}
+:root .att-empty{font-size:12.5px;color:var(--muted);padding:6px 0}
+:root .att-cf{display:flex} :root .att-nm{display:block;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
