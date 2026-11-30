@@ -77,11 +77,11 @@ export async function makeBk02Pdf(d) {
   // Cột: STT | Ngày | Tên người bán | Địa chỉ | CCCD | Tên mặt hàng | Số lượng | Đơn giá | Tổng giá thanh toán | Ghi chú
   const cols = [
     { k: 'stt', w: 28, a: 'center', h: 'STT' },
-    { k: 'date', w: 58, a: 'center', h: 'Ngày tháng năm mua hàng' },
+    { k: 'date', w: 64, a: 'center', h: 'Ngày tháng năm mua hàng' },
     { k: 'name', w: 112, h: 'Tên người bán' },
     { k: 'address', w: 128, h: 'Địa chỉ' },
     { k: 'idNo', w: 84, a: 'center', h: 'Số CCCD' },
-    { k: 'item', w: 120, h: 'Tên mặt hàng' },
+    { k: 'item', w: 114, h: 'Tên mặt hàng' },
     { k: 'qty', w: 58, a: 'right', h: 'Số lượng (kg)' },
     { k: 'price', w: 54, a: 'right', h: 'Đơn giá (đ)' },
     { k: 'amt', w: 76, a: 'right', h: 'Tổng giá thanh toán (đ)' },
@@ -117,7 +117,7 @@ export async function makeBk02Pdf(d) {
       text('Độc lập - Tự do - Hạnh phúc', 0, y - 44, { f: B, size: 10, align: 'center', w: W });
       hline(W / 2 - 70, W / 2 + 70, y - 48, 0.5);
       text('BẢNG KÊ THU MUA HÀNG HÓA, DỊCH VỤ MUA VÀO KHÔNG CÓ HÓA ĐƠN', 0, y - 70, { f: B, size: 13, align: 'center', w: W });
-      text('(Tháng ' + d.month.slice(5) + ' năm ' + d.month.slice(0, 4) + (d.bkNo ? ' · Số: ' + d.bkNo : '') + ')', 0, y - 84, { size: 9.5, align: 'center', w: W });
+      text('(' + (d.headDate ? 'Ngày ' + d.headDate.slice(8, 10) + ' tháng ' + d.headDate.slice(5, 7) + ' năm ' + d.headDate.slice(0, 4) : 'Tháng ' + d.month.slice(5) + ' năm ' + d.month.slice(0, 4)) + (d.bkNo ? ' · Số: ' + d.bkNo : '') + ')', 0, y - 84, { size: 9.5, align: 'center', w: W });
       const info = [
         ['Tên doanh nghiệp', d.company.name], ['Mã số thuế', d.company.tax],
         ['Địa chỉ', d.company.address], ['Địa chỉ nơi tổ chức thu mua', d.buyPlace], ['Người phụ trách thu mua', d.buyer],

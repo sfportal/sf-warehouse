@@ -3,6 +3,14 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.11.2',
+    date: '2026-11-30',
+    title: 'PDF bảng kê ngay trên phiếu nhập',
+    changes: [
+      'Phiếu nhập dùng Bảng kê 02 có thêm nút "Tải PDF bảng kê" và "Gửi sang Ký số": tạo bảng kê theo mẫu cho riêng phiếu đó (ngày lập theo ngày nhập, số bảng kê lấy từ phiếu), dùng được cả khi phiếu còn nháp. Phiếu dùng hóa đơn không hiện các nút này.',
+    ],
+  },
+  {
     version: '2.11.1',
     date: '2026-11-30',
     title: 'Tự chọn chứng từ mua theo loại nhà cung cấp',
