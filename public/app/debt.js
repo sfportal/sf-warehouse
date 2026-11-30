@@ -7,8 +7,12 @@
  * - Báo cáo: công nợ phải trả, phải thu, bảng kê 02, lãi lỗ theo container
  */
 (function(){
-const SUP_KINDS=['Nhà vườn','Lái cá nhân','Lái doanh nghiệp','Dịch vụ'];
+const SUP_KINDS=['Nhà vườn','Lái cá nhân','Hộ kinh doanh','Lái doanh nghiệp','Doanh nghiệp','Hợp tác xã','Dịch vụ'];
 const NO_INVOICE_KINDS=['Nhà vườn','Lái cá nhân'];
+// Nhà cung cấp là cá nhân (không có hóa đơn) → Bảng kê 02; doanh nghiệp, HTX, hộ kinh doanh có pháp nhân/MST → hóa đơn.
+// Chưa chọn loại thì đoán theo tên và MST.
+const LEGAL_RE=/^(c[oô]ng\s*ty|cty|htx|h[ợo]p\s*t[áa]c\s*x[ãa]|dntn|doanh\s*nghi[ệe]p|chi\s*nh[áa]nh|t[ổo]ng\s*c[ôo]ng\s*ty)(?=\s|$)/i;
+const supIsPerson=s=>{ if(!s) return false; if(s.kind) return NO_INVOICE_KINDS.includes(s.kind); if(LEGAL_RE.test(String(s.name||'').trim())) return false; if(/^\d{10}(-\d{3})?$/.test(String(s.tax||'').trim())) return false; return !!s.idNo; };
 const CUS_KINDS=['Xuất khẩu','Nội địa'];
 const PAY_METHODS=['Chuyển khoản','Tiền mặt'];
 
@@ -37,7 +41,7 @@ const addDays=(iso,n)=>{ const d=new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getU
 const pays=()=>(S.payments=Array.isArray(S.payments)?S.payments:[]);
 const rcAmt=d=>r0(d.lines.reduce((s,l)=>s+(+l.qty||0)*(+l.price||0),0));
 const obAmt=d=>r0(d.lines.reduce((s,l)=>s+(+l.qty||0)*(+l.price||0),0));
-const isBk=d=>{ if(d.purchaseDoc) return d.purchaseDoc==='bk02'; const s=sup(d.supplierId); return !!s&&NO_INVOICE_KINDS.includes(s.kind); };
+const isBk=d=>{ if(d.purchaseDoc) return d.purchaseDoc==='bk02'; return supIsPerson(sup(d.supplierId)); };
 const dueOf=(d,def)=>d.dueDate||addDays(d.date,def);
 /** Công nợ của một đối tượng: chứng từ phát sinh, thanh toán, phân bổ thanh toán vào chứng từ (chỉ định trước, còn lại theo thứ tự ngày). */
 function ledgerOf(party,id){
@@ -252,9 +256,11 @@ const headEnd='</div></div></div>';
 const injectHead=(html,extra)=>{ const i=html.indexOf(headEnd); return i>0?html.slice(0,i+6)+extra+html.slice(i+6):html; };
 const _fReceipt=fReceipt;
 fReceipt=function(){
-  const d=ED.doc, s=sup(d.supplierId)||{}; const def=NO_INVOICE_KINDS.includes(s.kind)?'bk02':'invoice';
-  if(!d.purchaseDoc&&d.status==='DRAFT'&&d.supplierId) d.purchaseDoc=def;
-  const extra=fSel('Chứng từ mua','h.purchaseDoc',opt([{v:'bk02',l:'Bảng kê 02 (người bán không có hóa đơn)'},{v:'invoice',l:'Hóa đơn của người bán'}],d.purchaseDoc||def),{w:'w2'})
+  const d=ED.doc, s=sup(d.supplierId)||{}; const def=supIsPerson(s)?'bk02':'invoice';
+  // Tự chọn theo nhà cung cấp; đổi nhà cung cấp thì chọn lại, trừ khi người dùng đã tự đổi chứng từ mua.
+  if(d.status==='DRAFT'&&d.supplierId&&(!d.purchaseDoc||(d.pdFor!==d.supplierId&&d.purchaseDoc===d.pdAuto))){ d.purchaseDoc=def; d.pdAuto=def; d.pdFor=d.supplierId; }
+  const why=d.supplierId?(def==='bk02'?'Tự chọn: người bán cá nhân'+(s.kind?' ('+s.kind+')':'')+' không có hóa đơn':'Tự chọn: '+(s.kind||'người bán có pháp nhân / MST')+' xuất hóa đơn'):'';
+  const extra=fSel('Chứng từ mua','h.purchaseDoc',opt([{v:'bk02',l:'Bảng kê 02 (người bán không có hóa đơn)'},{v:'invoice',l:'Hóa đơn, chứng từ của người bán'}],d.purchaseDoc||def),{w:'w2'}).replace(/<\/div>$/,(why&&d.purchaseDoc===def?'<small class="hint">'+esc(why)+'</small>':(why?'<small class="hint">Đã chọn khác gợi ý ('+(def==='bk02'?'Bảng kê 02':'hóa đơn')+')</small>':''))+'</div>')
     +fIn('Số bảng kê','h.bkNo',d.bkNo||'','text',{ph:'VD: BK02-11/2026'})+fIn('Hạn thanh toán','h.dueDate',d.dueDate||'','date');
   let html=injectHead(_fReceipt(),extra);
   if(d.status==='POSTED'&&d.supplierId){ const z=ledgerOf('supplier',d.supplierId).docs.find(x=>x.d.id===d.id); if(z) html+='<div class="panel mt"><div class="ph"><h2>Thanh toán</h2><span class="sp"></span>'+payPill(z)+'</div><div class="pb">Giá trị '+money(z.amt)+' · Đã trả '+money(z.paid)+' · Còn lại <b>'+money(z.rem)+'</b> · Hạn '+fd(z.due)+' · '+lk('goDebt','sup/'+d.supplierId,'','Xem công nợ '+(s.name||''))+'</div></div>'; }

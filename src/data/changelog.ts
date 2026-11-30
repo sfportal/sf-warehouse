@@ -3,6 +3,15 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.11.1',
+    date: '2026-11-30',
+    title: 'Tự chọn chứng từ mua theo loại nhà cung cấp',
+    changes: [
+      'Phiếu nhập: chọn nhà cung cấp cá nhân (nhà vườn, lái cá nhân) thì "Chứng từ mua" tự chọn Bảng kê 02; doanh nghiệp, hợp tác xã, hộ kinh doanh, lái doanh nghiệp có pháp nhân / MST thì tự chọn Hóa đơn, chứng từ của người bán. Đổi nhà cung cấp thì tự chọn lại; người dùng đã tự đổi thì giữ nguyên và hiện ghi chú gợi ý.',
+      'Nhà cung cấp có thêm loại Hộ kinh doanh, Doanh nghiệp, Hợp tác xã. Nhà cung cấp chưa chọn loại được đoán theo tên (Công ty, HTX, DNTN…) và MST.',
+    ],
+  },
+  {
     version: '2.11.0',
     date: '2026-11-30',
     title: 'Xuất PDF Bảng kê 02 và gửi ký số, tệp đính kèm theo nhóm',
