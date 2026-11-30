@@ -133,14 +133,59 @@ function autoCheck(o,key){
     return x.rem<=0.5?{st:cashP?'doing':'ok',info:'Đã thu đủ '+fm(x.amt)+' đ'+(cashP?' · có phiếu thu tiền mặt, kiểm tra lại':' qua chuyển khoản')}:{st:x.paid>0?'doing':'todo',info:'Đã thu '+fm(x.paid)+' / '+fm(x.amt)+' đ'}; }
   return null;
 }
+// Mục hồ sơ sầu riêng tự đánh dấu "Đã có" khi đã ghi số chứng từ ở khung Thông tin xuất khẩu.
+const CL_FROM_EXP={phyto:'phytoNo',coE:'coNo',contract:'contractNo',invoice:'invoiceNo',customs:'customsNo',transport:'bolNo',einv:'vatNo',pesticide:'labNo'};
 function clState(o){
-  const c=o.compliance||{};
-  return ITEMS.map(it=>{ const m=c[it.key]||{}, a=it.auto?autoCheck(o,it.key):null; const st=m.st==='na'?'na':a?a.st:(m.st||'todo');
-    return Object.assign({},it,{st,ref:m.ref||'',date:m.date||'',note:m.note||'',info:a?a.info:'',by:m.by||'',at:m.at||''}); });
+  const c=o.compliance||{}, ex=o.exportInfo||{};
+  return ITEMS.map(it=>{ const m=c[it.key]||{}, a=it.auto?autoCheck(o,it.key):null; const xf=CL_FROM_EXP[it.key], xv=xf?String(ex[xf]||'').trim():'';
+    let st=m.st==='na'?'na':a?a.st:(m.st||'todo'); if(xv&&(st==='todo'||st==='doing')) st='ok';
+    return Object.assign({},it,{st,ref:m.ref||xv||'',date:m.date||'',note:m.note||'',info:a?a.info:(xv&&!m.ref?'Theo Thông tin xuất khẩu: '+xv:''),by:m.by||'',at:m.at||''}); });
 }
 function clScore(o){ const s=clState(o).filter(x=>x.st!=='na'), req=s.filter(x=>x.req); const ok=s.filter(x=>x.st==='ok').length;
   return {pct:s.length?Math.round(ok/s.length*100):0,ok,total:s.length,missReq:req.filter(x=>x.st!=='ok'),items:s}; }
-window.OPS_EXPORT={isExport,clScore,hasDurian};
+
+/* ===================== THÔNG TIN XUẤT KHẨU (mọi phiếu xuất khẩu) ===================== */
+// Lưu ở o.exportInfo; MSVT và mã đóng gói tự gợi ý từ nhà cung cấp của LOT nguồn (FIFO) và Cấu hình.
+const EXF=[
+  ['msvt','Mã số vùng trồng (MSVT)',1,'Nhiều mã cách nhau dấu phẩy','w2'],
+  ['packCode','Mã cơ sở đóng gói (CSĐG)',1,'VD: VN-DLCS-0123',''],
+  ['destCountry','Nước nhập khẩu',0,'VD: Trung Quốc',''],
+  ['contractNo','Số hợp đồng ngoại thương',1,'',''],
+  ['incoterms','Điều kiện giao hàng (Incoterms)',0,'',''],
+  ['borderGate','Cửa khẩu / cảng xuất',0,'VD: Hữu Nghị, Cát Lái',''],
+  ['customsNo','Số tờ khai hải quan',1,'',''],
+  ['bolNo','Số vận đơn / booking',1,'B/L, booking hoặc phiếu giao nhận container',''],
+  ['phytoNo','Số giấy kiểm dịch thực vật',1,'',''],
+  ['coNo','Số C/O',0,'C/O mẫu E…',''],
+  ['invoiceNo','Số hóa đơn thương mại',1,'Commercial invoice',''],
+  ['vatNo','Số hóa đơn GTGT (thuế 0%)',1,'',''],
+  ['labNo','Số phiếu kiểm nghiệm',0,'Dư lượng BVTV, kim loại nặng, vàng O',''],
+];
+const INCOTERMS=['EXW','FCA','FOB','CFR','CIF','CPT','CIP','DAP','DPU','DDP'];
+function exSuggest(o){
+  const ss=sourceSuppliers(o);
+  const msvt=[...new Set(ss.flatMap(s=>String(s.msvt||'').split(',').map(x=>x.trim()).filter(Boolean)))].join(', ');
+  const pack=String(S.settings.csdgCode||'').trim()||[...new Set(ss.map(s=>String(s.csdg||'').trim()).filter(Boolean))].join(', ');
+  const c=cus(o.customerId)||{};
+  return {msvt,packCode:pack,destCountry:c.country||''};
+}
+function exInfo(o){ const sg=exSuggest(o), v=Object.assign({},o.exportInfo||{}); Object.keys(sg).forEach(k=>{ if(!String(v[k]||'').trim()&&sg[k]) { v[k]=sg[k]; v['_auto_'+k]=1; } }); return v; }
+function exMissing(o){ if(!o||o.status==='CANCELLED') return []; const v=exInfo(o); return EXF.filter(f=>f[2]&&!String(v[f[0]]||'').trim()); }
+function exPanel(o){
+  const ro=!(can('create_outbound')||can('post')||can('approve'))?' disabled':'', v=exInfo(o), miss=exMissing(o);
+  const F=window.DOC_FILES, fm2=F?F.missing('outbounds',o):null, fMiss=(fm2||[]).filter(c=>['commercial','customs','phyto','bol','contract','vat'].includes(c));
+  const fld=([k,l,req,ph,w])=>'<div class="f'+(w?' '+w:'')+'"><label>'+esc(l)+(req?' <em class="ex-rq">*</em>':'')+'</label>'
+    +(k==='incoterms'?'<select data-exf="incoterms"'+ro+'>'+opt(INCOTERMS,v.incoterms||'','— chọn —')+'</select>'
+      :'<input data-exf="'+k+'" value="'+esc(v[k]||'')+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+ro+(req&&!String(v[k]||'').trim()?' class="ex-miss"':'')+'>')
+    +(v['_auto_'+k]?'<span class="hint">Tự lấy từ '+(k==='msvt'?'nhà cung cấp của LOT nguồn':k==='packCode'?'Cấu hình / nhà cung cấp':'khách hàng')+', sửa được.</span>':'')+'</div>';
+  return '<div class="panel ex-panel"><div class="ph"><h2>Thông tin xuất khẩu</h2>'+(miss.length?'<span class="pill warn">Thiếu '+miss.length+' mục</span>':'<span class="pill ok">Đủ thông tin</span>')
+    +'<span class="hint" style="margin-left:8px">Cập nhật được cả khi phiếu đã ghi sổ.</span><span class="sp"></span>'+(ro?'':'<button class="btn sm p" data-act="exSave" data-a="'+esc(o.id)+'">'+ico('check')+'Lưu thông tin</button>')+'</div><div class="pb">'
+    +(miss.length||fMiss.length?'<div class="alert warn" style="margin:0 0 12px">'+(miss.length?'Chưa ghi: <b>'+miss.map(f=>esc(f[1])).join(', ')+'</b>. ':'')+(fMiss.length?'Chưa đính kèm: <b>'+fMiss.map(c=>esc(F.label(c))).join(', ')+'</b> (khung Tệp đính kèm bên dưới).':'')+'</div>':'')
+    +'<div class="fg">'+EXF.map(fld).join('')
+    +'<div class="f"><label>Số container</label><input value="'+esc(o.containerNo||'')+'" disabled></div><div class="f"><label>Số seal</label><input value="'+esc(o.sealNo||'')+'" disabled></div></div>'
+    +(o.exportInfo&&o.exportInfo.by?'<p class="hint" style="margin:8px 0 0">Cập nhật bởi '+esc(o.exportInfo.by)+' lúc '+new Date(o.exportInfo.at).toLocaleString(LOC())+'</p>':'')+'</div></div>';
+}
+window.OPS_EXPORT={isExport,clScore,hasDurian,exMissing,exFields:EXF};
 function clPanel(o){
   const ro=!(can('create_outbound')||can('post')||can('approve')), sc=clScore(o), rows=clState(o);
   return '<div class="panel cl-panel"><div class="ph"><h2>Hồ sơ pháp lý xuất khẩu sầu riêng (Trung Quốc)</h2><span class="sp"></span><span class="cl-pct"><span style="width:'+sc.pct+'%"></span></span><b style="margin-left:8px">'+sc.ok+'/'+sc.total+'</b>'
@@ -154,17 +199,22 @@ function clPanel(o){
 }
 function vExport(){
   const f=UI.exp=UI.exp||{}; if(!f.from){ f.to=todayISO(); f.from=addD(f.to,-60); }
+  const dur=hasDurian(), F=window.DOC_FILES; if(F&&!F.ready()) F.loadSum();
   const outs=S.docs.outbounds.filter(o=>o.status!=='CANCELLED'&&isExport(o)&&o.date>=f.from&&o.date<=f.to).sort((a,b)=>a.date<b.date?1:-1);
-  const rows=outs.map(o=>({o,sc:clScore(o)})).filter(x=>!f.miss||x.sc.missReq.length);
-  const full=rows.filter(x=>!x.sc.missReq.length).length;
-  return head('Hồ sơ pháp lý xuất khẩu','Theo dõi giấy tờ từng container sầu riêng xuất Trung Quốc. Bấm số phiếu để cập nhật chi tiết.','<a class="btn" href="#/admin/settings">'+ico('gear')+'Ngành hàng & CSĐG</a>')
+  const all=outs.map(o=>{ const sc=dur?clScore(o):null, ex=exMissing(o), fm=F?(F.missing('outbounds',o)||[]):[];
+    const miss=ex.map(x=>x[1]).concat(fm.map(c=>'Tệp: '+F.label(c))).concat(sc?sc.missReq.map(x=>x.label.split(' (')[0].split(':')[0]):[]);
+    return {o,sc,miss:[...new Set(miss)]}; });
+  const rows=all.filter(x=>!f.miss||x.miss.length), full=all.filter(x=>!x.miss.length).length;
+  return head('Hồ sơ xuất khẩu','Theo dõi mã vùng trồng, mã đóng gói, số chứng từ và giấy tờ đính kèm của từng đơn xuất khẩu. Bấm số phiếu để bổ sung.','<a class="btn" href="#/admin/settings">'+ico('gear')+'Ngành hàng & CSĐG</a>')
    +'<div class="db-kpis"><div class="db-kpi"><div class="t"><i>'+ico('truck')+'</i><span>Đơn xuất khẩu</span></div><div class="vr"><b>'+outs.length+'</b></div><div class="s">trong kỳ</div></div>'
-   +'<div class="db-kpi"><div class="t"><i>'+ico('check')+'</i><span>Đủ hồ sơ bắt buộc</span></div><div class="vr"><b>'+full+'</b></div><div class="s">'+(rows.length?Math.round(full/rows.length*100):0)+'%</div></div>'
-   +'<div class="db-kpi'+(rows.length-full?' warn':'')+'"><div class="t"><i>'+ico('flag')+'</i><span>Còn thiếu</span></div><div class="vr"><b>'+(rows.length-full)+'</b></div><div class="s">đơn thiếu mục bắt buộc</div></div>'
+   +'<div class="db-kpi"><div class="t"><i>'+ico('check')+'</i><span>Đủ hồ sơ</span></div><div class="vr"><b>'+full+'</b></div><div class="s">'+(all.length?Math.round(full/all.length*100):0)+'%</div></div>'
+   +'<div class="db-kpi'+(all.length-full?' warn':'')+'"><div class="t"><i>'+ico('flag')+'</i><span>Còn thiếu</span></div><div class="vr"><b>'+(all.length-full)+'</b></div><div class="s">đơn cần bổ sung</div></div>'
    +'<div class="db-kpi"><div class="t"><i>'+ico('shield')+'</i><span>CSĐG doanh nghiệp</span></div><div class="vr"><b style="font-size:17px">'+esc(S.settings.csdgCode||'Chưa khai')+'</b></div><div class="s">Cấu hình → Ngành hàng</div></div></div>'
    +'<div class="panel"><div class="filters">'+uiIn('exp.from','Từ ngày',f.from,'date')+uiIn('exp.to','Đến ngày',f.to,'date')+uiSel('exp.miss','Hiển thị',opt([{v:'',l:'Tất cả'},{v:'1',l:'Chỉ đơn còn thiếu'}],f.miss||''))+'</div>'
-   +'<div class="tw"><table class="t"><thead><tr><th>Ngày</th><th>Phiếu xuất</th><th>Container</th><th>Khách hàng</th><th>Tiến độ</th><th>Còn thiếu (bắt buộc)</th></tr></thead><tbody>'
-   +(rows.map(({o,sc})=>'<tr><td>'+fd(o.date)+'</td><td>'+docLk('outbounds',o.id,o.no)+'</td><td>'+esc(o.containerNo||'—')+'</td><td>'+esc((cus(o.customerId)||{}).name||'')+'</td><td style="min-width:150px"><span class="cl-pct"><span style="width:'+sc.pct+'%"></span></span> <b>'+sc.ok+'/'+sc.total+'</b></td><td>'+(sc.missReq.length?sc.missReq.slice(0,4).map(x=>'<span class="pill warn" style="margin:0 4px 4px 0">'+esc(x.label.split(' (')[0].split(':')[0])+'</span>').join('')+(sc.missReq.length>4?'<span class="hint">+'+(sc.missReq.length-4)+'</span>':''):'<span class="pill ok">Đủ</span>')+'</td></tr>').join('')||'<tr><td colspan="6">'+empty('Không có đơn xuất khẩu trong kỳ')+'</td></tr>')
+   +'<div class="tw"><table class="t"><thead><tr><th>Ngày</th><th>Phiếu xuất</th><th>Container</th><th>Khách hàng</th><th>MSVT</th>'+(dur?'<th>Tiến độ hồ sơ sầu riêng</th>':'')+'<th>Còn thiếu</th></tr></thead><tbody>'
+   +(rows.map(({o,sc,miss})=>'<tr><td>'+fd(o.date)+'</td><td>'+docLk('outbounds',o.id,o.no)+'</td><td>'+esc(o.containerNo||'—')+'</td><td>'+esc((cus(o.customerId)||{}).name||'')+'</td><td>'+esc(exInfo(o).msvt||'—')+'</td>'
+     +(dur?'<td style="min-width:150px"><span class="cl-pct"><span style="width:'+sc.pct+'%"></span></span> <b>'+sc.ok+'/'+sc.total+'</b></td>':'')
+     +'<td>'+(miss.length?miss.slice(0,4).map(x=>'<span class="pill warn" style="margin:0 4px 4px 0">'+esc(x)+'</span>').join('')+(miss.length>4?'<span class="hint">+'+(miss.length-4)+'</span>':''):'<span class="pill ok">Đủ</span>')+'</td></tr>').join('')||'<tr><td colspan="'+(dur?7:6)+'">'+empty('Không có đơn xuất khẩu trong kỳ')+'</td></tr>')
    +'</tbody></table></div></div>';
 }
 
@@ -175,6 +225,7 @@ vDoc=function(kind,key){
   if(!ED||ED.isNew||!ED.doc||!ED.doc.id) return h;
   let extra='';
   if(DLV_KINDS.includes(kind)) extra+=dlvPanel(kind,ED.doc);
+  if(kind==='outbounds'&&isExport(ED.doc)) extra+=exPanel(ED.doc);
   if(kind==='outbounds'&&hasDurian()&&isExport(ED.doc)) extra+=clPanel(ED.doc);
   if(!extra) return h;
   const i=h.indexOf('<div class="panel att-panel"'); return i>0?h.slice(0,i)+extra+h.slice(i):h+extra;
@@ -184,11 +235,17 @@ view=function(r){ if(r[0]==='ops'&&r[1]==='delivery') return vDelivery(); if(r[0
 const _titleOf=titleOf;
 titleOf=function(){ if(ROUTE[0]==='ops') return ROUTE[1]==='export'?'Hồ sơ xuất khẩu':'Theo dõi giao nhận'; return _titleOf(); };
 const gx=NAV.find(x=>x.h==='Xuất kho'); if(gx){ gx.i.push(['ops/delivery','Theo dõi giao nhận','truck']); gx.i.push(['ops/export','Hồ sơ xuất khẩu','shield']); }
-// Ẩn mục Hồ sơ xuất khẩu khi doanh nghiệp chưa chọn ngành sầu riêng.
+// Ẩn mục Hồ sơ xuất khẩu khi doanh nghiệp không có đơn xuất khẩu và chưa chọn ngành sầu riêng.
 const _navHtml=typeof navHtml==='function'?navHtml:null;
-if(_navHtml){ navHtml=function(){ const it=gx&&gx.i.find(x=>x[0]==='ops/export'); if(!it) return _navHtml(); if(hasDurian()) return _navHtml(); const i=gx.i.indexOf(it); gx.i.splice(i,1); try{ return _navHtml(); } finally{ gx.i.splice(i,0,it); } }; }
+if(_navHtml){ navHtml=function(){ const it=gx&&gx.i.find(x=>x[0]==='ops/export'); if(!it) return _navHtml(); if(hasDurian()||S.docs.outbounds.some(o=>o.status!=='CANCELLED'&&isExport(o))) return _navHtml(); const i=gx.i.indexOf(it); gx.i.splice(i,1); try{ return _navHtml(); } finally{ gx.i.splice(i,0,it); } }; }
 
 Object.assign(ACT,{
+  exSave:d=>{ const o=docById('outbounds',d.a); if(!o) return; const old=o.exportInfo||{}, nv={}; const changed=[];
+    document.querySelectorAll('.ex-panel [data-exf]').forEach(x=>{ nv[x.dataset.exf]=x.value.trim(); });
+    EXF.forEach(([k,l])=>{ if(String(old[k]||'')!==String(nv[k]||'')) changed.push(l+': '+(nv[k]||'(trống)')); });
+    if(!changed.length){ toast('Không có thay đổi.'); return; }
+    const v=Object.assign({},old,nv,{by:me().name,at:new Date().toISOString()}); o.exportInfo=v; if(ED&&ED.doc&&ED.doc.id===o.id&&ED.doc!==o) ED.doc.exportInfo=v;
+    aud('Cập nhật thông tin xuất khẩu',o.no,'',changed.slice(0,6).join('; ')+(changed.length>6?'…':''),''); toast('Đã lưu thông tin xuất khẩu'); commit(); },
   dlvSave:d=>{ const p={}; document.querySelectorAll('.dlv-panel [data-dlv]').forEach(x=>{ p[x.dataset.dlv]=x.type==='number'?(x.value===''?'':r0(x.value)):x.value.trim(); }); dlvSave(d.a,d.b,p); },
   clSave:d=>{ const o=docById('outbounds',d.a); if(!o) return; const c=Object.assign({},o.compliance||{}); const changed=[];
     document.querySelectorAll('.cl-panel [data-cl]').forEach(row=>{ const k=row.dataset.cl, it=ITEMS.find(x=>x.key===k), v={}; row.querySelectorAll('[data-clf]').forEach(x=>{ v[x.dataset.clf]=x.value.trim(); });
@@ -206,6 +263,8 @@ window.EXTRA_ALERTS=(window.EXTRA_ALERTS||[]).concat([function(from,to,add){
   if(issue.length) add('bad','biz',issue.length+' chuyến giao nhận có vấn đề',issue.slice(0,4).map(d=>d.no+(d.delivery.note?' ('+d.delivery.note+')':'')).join(', '),'ops/delivery');
   const late=DLV_KINDS.flatMap(k=>(S.docs[k]||[]).filter(d=>d.delivery&&d.delivery.planAt&&d.delivery.status!=='done'&&d.delivery.status!=='issue'&&d.delivery.planAt<today&&d.status!=='CANCELLED'));
   if(late.length) add('warn','biz',late.length+' chuyến quá giờ giao / nhận dự kiến',late.slice(0,4).map(d=>d.no).join(', ')+'. Cập nhật trạng thái hoặc liên hệ tài xế.','ops/delivery');
+  { const xs=S.docs.outbounds.filter(o=>o.status==='POSTED'&&isExport(o)&&o.date>=from&&o.date<=to).map(o=>({o,m:exMissing(o)})).filter(x=>x.m.length);
+    if(xs.length) add('warn','acc',xs.length+' phiếu xuất khẩu thiếu thông tin xuất khẩu','Thiếu nhiều nhất: '+Object.entries(xs.flatMap(x=>x.m.map(f=>f[1])).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>k+' ('+n+')').join('; ')+'. Ví dụ: '+xs.slice(0,3).map(x=>x.o.containerNo||x.o.no).join(', ')+'.','ops/export'); }
   if(hasDurian()){ const ex=S.docs.outbounds.filter(o=>o.status==='POSTED'&&isExport(o)&&o.date>=from&&o.date<=to).map(o=>({o,sc:clScore(o)}));
     const noMs=ex.filter(x=>x.sc.items.find(i=>i.key==='msvt'&&i.st!=='ok')); const miss=ex.filter(x=>x.sc.missReq.length);
     if(noMs.length) add('bad','acc',noMs.length+' container có LOT chưa rõ mã số vùng trồng',noMs.slice(0,4).map(x=>x.o.containerNo||x.o.no).join(', ')+'. Hàng không có MSVT được GACC phê duyệt có thể bị trả về.','ops/export');

@@ -1,4 +1,4 @@
-// Tạo PDF "Bảng kê thu mua hàng hóa mua vào không có hóa đơn" (Bảng kê 02 trong ứng dụng) ngay trong trình duyệt.
+// Tạo PDF "Bảng kê thu mua hàng hóa, dịch vụ không có hóa đơn" theo Mẫu số 02/TNDN (Thông tư 20/2026/TT-BTC) ngay trong trình duyệt.
 // Build: npm run build:pdf → public/app/bk02-pdf.js (nạp khi bấm nút, không làm chậm trang).
 // Font Be Vietnam Pro (OFL) nhúng vào PDF để hiển thị đủ tiếng Việt.
 import { PDFDocument, rgb } from 'pdf-lib';
@@ -43,8 +43,8 @@ export async function makeBk02Pdf(d) {
   pdf.registerFontkit(fontkit);
   const [rB, bB] = await Promise.all(['/assets/fonts/BeVietnamPro-Regular.ttf', '/assets/fonts/BeVietnamPro-Bold.ttf'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error('Không tải được font ' + u); return r.arrayBuffer(); })));
   const R = await pdf.embedFont(rB, { subset: true }), B = await pdf.embedFont(bB, { subset: true });
-  pdf.setTitle('Bảng kê thu mua hàng hóa không có hóa đơn – tháng ' + d.month.slice(5) + '/' + d.month.slice(0, 4));
-  pdf.setAuthor(d.company.name || ''); pdf.setCreator('Salefronts SF Warehouse'); pdf.setSubject('Bảng kê 02');
+  pdf.setTitle('Bảng kê thu mua hàng hóa, dịch vụ không có hóa đơn (02/TNDN) – ' + (d.headDate ? dmy(d.headDate) : 'tháng ' + d.month.slice(5) + '/' + d.month.slice(0, 4)));
+  pdf.setAuthor(d.company.name || ''); pdf.setCreator('Salefronts SF Warehouse'); pdf.setSubject('Mẫu số 02/TNDN');
 
   let page, y;
   const text = (s, x, yy, { f = R, size = 9, color = INK, align = 'left', w = 0 } = {}) => {
@@ -60,7 +60,6 @@ export async function makeBk02Pdf(d) {
       const t = cur ? cur + ' ' + wd : wd;
       if (f.widthOfTextAtSize(t, size) <= w) { cur = t; continue; }
       if (cur) lines.push(cur);
-      // từ quá dài: cắt theo ký tự
       let piece = wd;
       while (f.widthOfTextAtSize(piece, size) > w && piece.length > 1) {
         let k = piece.length; while (k > 1 && f.widthOfTextAtSize(piece.slice(0, k), size) > w) k--;
@@ -74,123 +73,113 @@ export async function makeBk02Pdf(d) {
   const hline = (x1, x2, yy, t = 0.6) => page.drawLine({ start: { x: x1, y: yy }, end: { x: x2, y: yy }, thickness: t, color: LINE });
   const vline = (x, y1, y2, t = 0.6) => page.drawLine({ start: { x, y: y1 }, end: { x, y: y2 }, thickness: t, color: LINE });
 
-  // Cột: STT | Ngày | Tên người bán | Địa chỉ | CCCD | Tên mặt hàng | Số lượng | Đơn giá | Tổng giá thanh toán | Ghi chú
+  // Cột theo mẫu 02/TNDN: (1) Ngày | Người bán: (2) Tên (3) Địa chỉ (4) Số căn cước (5) SĐT | Hàng hóa, dịch vụ: (6) Tên (7) Số lượng (8) Đơn giá (9) Tổng | (10) Ghi chú
   const cols = [
-    { k: 'stt', w: 28, a: 'center', h: 'STT' },
     { k: 'date', w: 64, a: 'center', h: 'Ngày tháng năm mua hàng' },
-    { k: 'name', w: 112, h: 'Tên người bán' },
-    { k: 'address', w: 128, h: 'Địa chỉ' },
-    { k: 'idNo', w: 84, a: 'center', h: 'Số CCCD' },
-    { k: 'item', w: 114, h: 'Tên mặt hàng' },
-    { k: 'qty', w: 58, a: 'right', h: 'Số lượng (kg)' },
-    { k: 'price', w: 54, a: 'right', h: 'Đơn giá (đ)' },
-    { k: 'amt', w: 76, a: 'right', h: 'Tổng giá thanh toán (đ)' },
-    { k: 'note', w: 60, a: 'center', h: 'Ghi chú' },
+    { k: 'name', w: 108, h: 'Tên người bán' },
+    { k: 'address', w: 116, h: 'Địa chỉ' },
+    { k: 'idNo', w: 78, a: 'center', h: 'Số căn cước' },
+    { k: 'phone', w: 66, a: 'center', h: 'Số điện thoại (nếu có)' },
+    { k: 'item', w: 110, h: 'Tên hàng hóa, dịch vụ' },
+    { k: 'qty', w: 60, a: 'right', h: 'Số lượng, trọng lượng' },
+    { k: 'price', w: 56, a: 'right', h: 'Đơn giá' },
+    { k: 'amt', w: 80, a: 'right', h: 'Tổng giá thanh toán' },
+    { k: 'note', w: 38, a: 'center', h: 'Ghi chú' },
   ];
   const TW = cols.reduce((s, c) => s + c.w, 0), X0 = (W - TW) / 2;
   cols.reduce((x, c) => { c.x = x; return x + c.w; }, X0);
-  const nums = ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)'];
+  const G1 = [1, 4], G2 = [5, 8]; // cột thuộc nhóm "Người bán" và "Hàng hóa, dịch vụ mua vào"
+  const inG = (i) => (i >= G1[0] && i <= G1[1]) || (i >= G2[0] && i <= G2[1]);
+  const span = (a, b) => cols[b].x + cols[b].w - cols[a].x;
 
   const tableHead = () => {
-    const top = y, g1 = top - 16, bot = top - 46, nb = bot - 13;
-    hline(X0, X0 + TW, top); hline(cols[2].x, cols[4].x + cols[4].w, g1); hline(cols[5].x, cols[8].x + cols[8].w, g1); hline(X0, X0 + TW, bot); hline(X0, X0 + TW, nb);
-    for (const c of cols) vline(c.x, nb, ([3, 4, 6, 7, 8].includes(cols.indexOf(c)) ? g1 : top));
+    const top = y, g1 = top - 16, bot = top - 48, nb = bot - 13;
+    hline(X0, X0 + TW, top); hline(cols[G1[0]].x, cols[G1[1]].x + cols[G1[1]].w, g1); hline(cols[G2[0]].x, cols[G2[1]].x + cols[G2[1]].w, g1);
+    hline(X0, X0 + TW, bot); hline(X0, X0 + TW, nb);
+    cols.forEach((c, i) => vline(c.x, nb, inG(i) && i !== G1[0] && i !== G2[0] ? g1 : top));
     vline(X0 + TW, nb, top);
-    text('Người bán', cols[2].x, g1 + 5, { f: B, size: 8.5, align: 'center', w: cols[2].w + cols[3].w + cols[4].w });
-    text('Hàng hóa mua vào', cols[5].x, g1 + 5, { f: B, size: 8.5, align: 'center', w: cols[5].w + cols[6].w + cols[7].w + cols[8].w });
+    text('Người bán', cols[G1[0]].x, g1 + 5, { f: B, size: 8.5, align: 'center', w: span(G1[0], G1[1]) });
+    text('Hàng hóa, dịch vụ mua vào', cols[G2[0]].x, g1 + 5, { f: B, size: 8.5, align: 'center', w: span(G2[0], G2[1]) });
     cols.forEach((c, i) => {
-      const grouped = i >= 2 && i <= 8, areaTop = grouped ? g1 : top, ls = wrap(c.h, B, 8, c.w - 6), lh = 9.5;
+      const areaTop = inG(i) ? g1 : top, ls = wrap(c.h, B, 8, c.w - 6), lh = 9.5;
       const mid = (areaTop + bot) / 2, start = mid + ((ls.length - 1) * lh) / 2 - 3;
       ls.forEach((l, j) => text(l, c.x + 3, start - j * lh, { f: B, size: 8, align: 'center', w: c.w - 6 }));
-      text(nums[i], c.x, nb + 3.5, { size: 7.5, color: GREY, align: 'center', w: c.w });
+      text(String(i + 1), c.x, nb + 3.5, { size: 7.5, color: GREY, align: 'center', w: c.w });
     });
     y = nb;
   };
 
+  const hd = d.headDate || d.date || '';
+  const dateWords = (iso) => iso ? 'Ngày ' + iso.slice(8, 10) + ' tháng ' + iso.slice(5, 7) + ' năm ' + iso.slice(0, 4) : 'Ngày ……. tháng …… năm ……';
   const newPage = (first) => {
     page = pdf.addPage([W, H]);
     y = H - M;
     if (first) {
-      text(d.formCode || '', W - M - 260, y, { f: B, size: 9, align: 'right', w: 260 });
-      if (d.formNote) text(d.formNote, W - M - 260, y - 11, { size: 7.5, color: GREY, align: 'right', w: 260 });
-      text('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', 0, y - 30, { f: B, size: 10.5, align: 'center', w: W });
-      text('Độc lập - Tự do - Hạnh phúc', 0, y - 44, { f: B, size: 10, align: 'center', w: W });
-      hline(W / 2 - 70, W / 2 + 70, y - 48, 0.5);
-      text('BẢNG KÊ THU MUA HÀNG HÓA, DỊCH VỤ MUA VÀO KHÔNG CÓ HÓA ĐƠN', 0, y - 70, { f: B, size: 13, align: 'center', w: W });
-      text('(' + (d.headDate ? 'Ngày ' + d.headDate.slice(8, 10) + ' tháng ' + d.headDate.slice(5, 7) + ' năm ' + d.headDate.slice(0, 4) : 'Tháng ' + d.month.slice(5) + ' năm ' + d.month.slice(0, 4)) + (d.bkNo ? ' · Số: ' + d.bkNo : '') + ')', 0, y - 84, { size: 9.5, align: 'center', w: W });
-      const info = [
-        ['Tên doanh nghiệp', d.company.name], ['Mã số thuế', d.company.tax],
-        ['Địa chỉ', d.company.address], ['Địa chỉ nơi tổ chức thu mua', d.buyPlace], ['Người phụ trách thu mua', d.buyer],
-      ];
-      let yy = y - 106;
-      for (let i = 0; i < info.length; i++) {
-        const [k, v] = info[i];
-        if (i === 0) { text('- ' + k + ': ', X0, yy, { size: 9.5 }); text(v || '……………………………', X0 + R.widthOfTextAtSize('- ' + k + ': ', 9.5), yy, { f: B, size: 9.5 }); continue; }
-        if (i === 1) { text(k + ': ' + (v || '…………………'), X0 + TW - 220, y - 106, { size: 9.5, w: 220, align: 'right' }); yy -= 14; continue; }
-        text('- ' + k + ': ' + (v || '……………………………………………'), X0, yy, { size: 9.5 }); yy -= 14;
+      // Góc trên bên trái: mẫu số và căn cứ ban hành
+      const lw = 300;
+      text(d.formCode || 'Mẫu số: 02/TNDN', X0, y, { f: B, size: 9.5, align: 'center', w: lw });
+      wrap(d.formNote || '', R, 8, lw).forEach((l, j) => text(l, X0, y - 12 - j * 10, { size: 8, color: GREY, align: 'center', w: lw }));
+      text('BẢNG KÊ THU MUA HÀNG HÓA, DỊCH VỤ', 0, y - 48, { f: B, size: 13, align: 'center', w: W });
+      text('KHÔNG CÓ HÓA ĐƠN', 0, y - 64, { f: B, size: 13, align: 'center', w: W });
+      text('(' + (d.headDate ? dateWords(d.headDate) : 'Tháng ' + d.month.slice(5) + ' năm ' + d.month.slice(0, 4)) + ')' + (d.bkNo ? '   Số: ' + d.bkNo : ''), 0, y - 79, { size: 9.5, align: 'center', w: W });
+      const info = [['Tên doanh nghiệp', d.company.name, B], ['Mã số thuế', d.company.tax], ['Địa chỉ', d.company.address], ['Số điện thoại', d.company.phone], ['Địa chỉ nơi tổ chức thu mua', d.buyPlace]];
+      let yy = y - 100;
+      for (const [k, v, f] of info) {
+        const lab = '- ' + k + ': ';
+        text(lab, X0, yy, { size: 9.5 });
+        text(v || '…………………………………………………………', X0 + R.widthOfTextAtSize(lab, 9.5), yy, { f: v && f ? f : R, size: 9.5 });
+        yy -= 13.5;
       }
       y = yy - 4;
     } else {
-      text('Bảng kê thu mua hàng hóa không có hóa đơn – tháng ' + d.month.slice(5) + '/' + d.month.slice(0, 4) + ' (tiếp theo)', X0, y - 4, { f: B, size: 9.5 });
+      text('Bảng kê thu mua hàng hóa, dịch vụ không có hóa đơn (Mẫu số 02/TNDN) – tiếp theo', X0, y - 4, { f: B, size: 9.5 });
       y -= 14;
     }
     tableHead();
   };
-  const footerNumbers = () => {
-    const n = pdf.getPageCount();
-    pdf.getPages().forEach((p, i) => { page = p; text('Trang ' + (i + 1) + '/' + n, 0, 16, { size: 8, color: GREY, align: 'center', w: W }); });
-  };
 
   newPage(true);
   const FS = 8.5, LH = 10.5, PAD = 4;
-  d.rows.forEach((r, i) => {
-    const vals = { stt: String(i + 1), date: dmy(r.date), name: r.name, address: r.address, idNo: r.idNo, item: r.item, qty: fmt(r.qty, 3), price: fmt(r.price), amt: fmt(r.amt), note: r.docNo || '' };
-    const cells = cols.map((c) => wrap(vals[c.k], R, FS, c.w - 2 * PAD));
+  d.rows.forEach((r) => {
+    const vals = { date: dmy(r.date), name: r.name, address: r.address, idNo: r.idNo, phone: r.phone || '', item: r.item, qty: fmt(r.qty, 3) + (r.unit ? ' ' + r.unit : ''), price: fmt(r.price), amt: fmt(r.amt), note: r.docNo || '' };
+    const cells = cols.map((c) => wrap(vals[c.k], R, c.k === 'note' ? 7.5 : FS, c.w - 2 * PAD));
     const hgt = Math.max(...cells.map((l) => l.length)) * LH + 2 * PAD - 2;
     if (y - hgt < M + 24) newPage(false);
-    cols.forEach((c, j) => cells[j].forEach((l, k) => text(l, c.x + PAD, y - PAD - 7 - k * LH, { size: FS, align: c.a || 'left', w: c.w - 2 * PAD })));
+    cols.forEach((c, j) => cells[j].forEach((l, k) => text(l, c.x + PAD, y - PAD - 7 - k * LH, { size: c.k === 'note' ? 7.5 : FS, align: c.a || 'left', w: c.w - 2 * PAD })));
     for (const c of cols) vline(c.x, y - hgt, y);
     vline(X0 + TW, y - hgt, y); hline(X0, X0 + TW, y - hgt, 0.4);
     y -= hgt;
   });
-  if (!d.rows.length) { const hgt = 22; text('Không có hàng mua không hóa đơn trong tháng', X0, y - 14, { size: 9, color: GREY, align: 'center', w: TW }); vline(X0, y - hgt, y); vline(X0 + TW, y - hgt, y); hline(X0, X0 + TW, y - hgt); y -= hgt; }
-  // Dòng tổng
+  if (!d.rows.length) { const hgt = 22; text('Không có hàng mua không hóa đơn', X0, y - 14, { size: 9, color: GREY, align: 'center', w: TW }); vline(X0, y - hgt, y); vline(X0 + TW, y - hgt, y); hline(X0, X0 + TW, y - hgt); y -= hgt; }
   if (y - 20 < M + 24) newPage(false);
   const tq = d.rows.reduce((s, r) => s + (+r.qty || 0), 0), tv = d.rows.reduce((s, r) => s + (+r.amt || 0), 0);
-  text('Tổng cộng', cols[0].x, y - 13, { f: B, size: 9, align: 'center', w: cols[0].w + cols[1].w + cols[2].w + cols[3].w + cols[4].w + cols[5].w });
+  text('Tổng', cols[1].x, y - 13, { f: B, size: 9, align: 'center', w: span(1, 5) });
   text(fmt(tq, 3), cols[6].x + PAD, y - 13, { f: B, size: 8.5, align: 'right', w: cols[6].w - 2 * PAD });
   text(fmt(tv), cols[8].x + PAD, y - 13, { f: B, size: 8.5, align: 'right', w: cols[8].w - 2 * PAD });
-  for (const i of [0, 6, 7, 8, 9]) vline(cols[i].x, y - 20, y);
+  for (const i of [0, 1, 6, 7, 8, 9]) vline(cols[i].x, y - 20, y);
   vline(X0 + TW, y - 20, y); hline(X0, X0 + TW, y - 20, 0.8);
   y -= 20;
 
-  // Tổng giá trị, bằng chữ, chữ ký
-  const need = 150;
-  if (y - need < M) { newPage(false); y += 0; }
+  // Chữ ký
+  if (y - 130 < M) newPage(false);
+  y -= 20;
+  const left = X0 + 60, lw = 240, right = X0 + TW - 340, rw = 340;
+  text(dateWords(d.date), right, y, { size: 9.5, align: 'center', w: rw });
   y -= 18;
-  text('- Tổng giá trị hàng hóa mua vào: ', X0, y, { size: 9.5 }); text(fmt(tv) + ' đồng', X0 + R.widthOfTextAtSize('- Tổng giá trị hàng hóa mua vào: ', 9.5), y, { f: B, size: 9.5 });
-  y -= 14;
-  const words = wrap('- Số tiền bằng chữ: ' + moneyWords(tv) + '.', R, 9.5, TW);
-  words.forEach((l) => { text(l, X0, y, { size: 9.5 }); y -= 13; });
-  y -= 8;
-  const dt = d.date || new Date().toISOString().slice(0, 10);
-  const right = X0 + TW - 300;
-  text((d.place ? d.place + ', ' : '') + 'ngày ' + dt.slice(8, 10) + ' tháng ' + dt.slice(5, 7) + ' năm ' + dt.slice(0, 4), right, y, { size: 9.5, align: 'center', w: 300 });
-  y -= 18;
-  const left = X0 + 40;
-  text('NGƯỜI LẬP BẢNG KÊ', left, y, { f: B, size: 10, align: 'center', w: 260 });
-  text('GIÁM ĐỐC DOANH NGHIỆP', right, y, { f: B, size: 10, align: 'center', w: 300 });
+  text('Người lập bảng kê', left, y, { f: B, size: 10, align: 'center', w: lw });
+  text('Người đại diện hoặc người được ủy quyền của doanh nghiệp', right, y, { f: B, size: 10, align: 'center', w: rw });
   y -= 12;
-  text('(Ký, ghi rõ họ tên)', left, y, { size: 8.5, color: GREY, align: 'center', w: 260 });
-  text('(Ký, ghi rõ họ tên, đóng dấu)', right, y, { size: 8.5, color: GREY, align: 'center', w: 300 });
-  const sigY = y - 70;
-  if (d.preparer) text(d.preparer, left, sigY, { f: B, size: 10, align: 'center', w: 260 });
-  if (d.director) text(d.director, right, sigY, { f: B, size: 10, align: 'center', w: 300 });
-  y = sigY - 18;
-  if (y > M + 10) {
-    const note = 'Ghi chú: Bảng kê lập cho hàng hóa mua trực tiếp của người sản xuất, cá nhân không kinh doanh không có hóa đơn. Người lập bảng kê và Giám đốc doanh nghiệp chịu trách nhiệm về tính chính xác, trung thực của số liệu.';
-    wrap(note, R, 7.5, TW).forEach((l) => { if (y > M) { text(l, X0, y, { size: 7.5, color: GREY }); y -= 9.5; } });
-  }
-  footerNumbers();
+  text('(Ký, ghi rõ họ tên)', left, y, { size: 8.5, color: GREY, align: 'center', w: lw });
+  text('(Ký tên, đóng dấu)', right, y, { size: 8.5, color: GREY, align: 'center', w: rw });
+  const sigY = y - 66;
+  if (d.preparer) text(d.preparer, left, sigY, { f: B, size: 10, align: 'center', w: lw });
+  if (d.director) text(d.director, right, sigY, { f: B, size: 10, align: 'center', w: rw });
+  y = sigY - 22;
+  const note = '- Căn cứ vào số thực tế các hàng hóa, dịch vụ mà doanh nghiệp mua của người bán không có hóa đơn, lập bảng kê khai theo thứ tự thời gian mua, doanh nghiệp ghi đầy đủ các chỉ tiêu trên bảng kê, tổng hợp bảng kê hàng tháng.';
+  if (y < M + 30) { newPage(false); y -= 10; }
+  text('Ghi chú:', X0, y, { f: B, size: 8.5 }); y -= 11;
+  wrap(note, B, 8, TW).forEach((l) => { text(l, X0, y, { f: B, size: 8 }); y -= 10; });
+  const n = pdf.getPageCount();
+  pdf.getPages().forEach((p, i) => { page = p; text('Trang ' + (i + 1) + '/' + n, 0, 16, { size: 8, color: GREY, align: 'center', w: W }); });
   return pdf.save();
 }

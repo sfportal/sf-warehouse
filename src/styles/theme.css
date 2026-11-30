@@ -231,7 +231,9 @@
 :root .ind-it.on{border-color:var(--blue);background:var(--info-bg)}
 :root .ind-it input{margin-top:3px} :root .ind-it b{display:block;font-size:14px} :root .ind-it small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.45}
 /* Giao hàng */
-:root .dlv-panel,:root .cl-panel{margin-top:16px}
+:root .dlv-panel,:root .cl-panel,:root .ex-panel{margin-top:16px}
+:root .ex-rq{color:var(--bad,#B42318);font-style:normal}
+:root .ex-panel input.ex-miss{border-color:var(--warn);background:var(--warn-bg)}
 :root .dlv-panel .fg .w3{grid-column:span 3}
 :root select.dlv-q{height:32px;padding:0 8px;font-size:13px;width:auto}
 /* Hồ sơ xuất khẩu */
@@ -317,6 +319,11 @@ body.sx-open{overflow:hidden}
 :root .att-ch small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.4}
 :root .att-n{flex:none;font-size:12px;font-weight:700;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
 :root .att-cat.has .att-n{color:var(--ok,#15803D);border-color:currentColor}
+:root .att-cat.req.miss{border-color:var(--warn,#B45309);border-style:dashed;background:color-mix(in srgb,var(--warn,#B45309) 6%,var(--surface))}
+:root .att-rq{font-style:normal;font-size:11px;font-weight:600;color:var(--warn,#B45309);margin-left:4px;text-transform:lowercase}
+:root .att-cat.req.has .att-rq{color:var(--ok,#15803D)}
+:root .att-warn{display:flex;gap:8px;align-items:flex-start}
+:root .att-flag{font-size:11px;margin-left:6px;cursor:help}
 :root .att-cat .att-list{grid-template-columns:1fr;gap:8px}
 :root .att-empty{font-size:12.5px;color:var(--muted);padding:6px 0}
 :root .att-cf{display:flex} :root .att-nm{display:block;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

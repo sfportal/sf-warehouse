@@ -13,6 +13,9 @@ const C={
   vat:{l:'Hóa đơn giá trị gia tăng',h:'Hóa đơn GTGT (hóa đơn điện tử) xuất cho khách'},
   commercial:{l:'Hóa đơn thương mại',h:'Commercial invoice, packing list'},
   customs:{l:'Tờ khai hải quan',h:'Tờ khai xuất khẩu, thông báo thông quan'},
+  phyto:{l:'Giấy kiểm dịch thực vật',h:'Phytosanitary certificate do Chi cục KDTV cấp'},
+  co:{l:'Giấy chứng nhận xuất xứ (C/O)',h:'C/O mẫu E, form B…'},
+  lab:{l:'Phiếu kiểm nghiệm',h:'Dư lượng thuốc BVTV, kim loại nặng, vàng O'},
   other:{l:'Khác',h:'Giấy tờ khác liên quan'},
 };
 // Nhóm tệp theo loại chứng từ; nhóm cuối luôn là "Khác".
@@ -23,7 +26,26 @@ const KIND_CATS={
   returns:['delivery','invoice','photo','other'],
   disposals:['delivery','photo','other'],
 };
-const catsOf=k=>(KIND_CATS[k]||['invoice','photo','other']).map(x=>Object.assign({k:x},C[x]));
+// Phiếu xuất khẩu có thêm nhóm giấy tờ xuất khẩu.
+const EXPORT_CATS=['phyto','co','lab'];
+const isExp=d=>{ const X=window.OPS_EXPORT; return !!(X&&d&&X.isExport(d)); };
+function catKeys(k,d){ const L=(KIND_CATS[k]||['invoice','photo','other']).slice(); if(k==='outbounds'&&isExp(d)) L.splice(L.length-1,0,...EXPORT_CATS); return L; }
+const catsOf=(k,d)=>catKeys(k,d).map(x=>Object.assign({k:x},C[x]));
+/* Hồ sơ bắt buộc
+ * Phiếu nhập: hợp đồng mua bán, biên bản giao nhận, hóa đơn / bảng kê; chứng từ thanh toán tiền mặt khi có trả tiền mặt
+ *   (hoặc người bán cá nhân dùng bảng kê 02 mà chưa có phiếu chi chuyển khoản).
+ * Phiếu xuất bán: hợp đồng mua bán, vận đơn, biên bản giao nhận, hóa đơn GTGT; xuất khẩu thêm hóa đơn thương mại, tờ khai hải quan, giấy KDTV. */
+function needCash(d){
+  const ps=(Array.isArray(S.payments)?S.payments:[]).filter(p=>p.type==='PAY'&&p.status!=='CANCELLED'&&(p.docIds||[]).includes(d.id));
+  if(ps.length) return ps.some(p=>p.method==='Tiền mặt');
+  const D=window.DEBT; return !!(D&&D.isBk&&D.isBk(d));
+}
+function reqCats(k,d){
+  if(!d||d.status==='CANCELLED') return [];
+  if(k==='receipts'){ const r=['contract','delivery','invoice']; if(needCash(d)) r.splice(1,0,'cash'); return r; }
+  if(k==='outbounds'){ if(d.outType!=='Sales') return []; const r=['contract','bol','delivery','vat']; if(isExp(d)) r.push('commercial','customs','phyto'); return r; }
+  return [];
+}
 const CATK=Object.keys(C);
 const catOf=f=>CATK.includes(f.category)?f.category:'other';
 const key=(k,id)=>k+'|'+id;
@@ -67,16 +89,34 @@ async function post(k,id,cat,f,tries){
   }
 }
 const countCat=(files,cat)=>(files||[]).filter(f=>catOf(f)===cat).length;
-const catIn=(k,f)=>{ const c=catOf(f); return (KIND_CATS[k]||['invoice','photo','other']).includes(c)?c:'other'; };
+const catIn=(k,f,d)=>{ const c=catOf(f); return catKeys(k,d).includes(c)?c:'other'; };
+
+// Số tệp theo nhóm của mọi chứng từ (để cảnh báo thiếu hồ sơ ở danh sách và Bảng tổng quan).
+let SUM=null, SUMBUSY=false;
+function loadSum(){
+  if(SUMBUSY) return; SUMBUSY=true;
+  fetch('/api/files?summary=1',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{ if(!j) return; const m={};
+    (j.summary||[]).forEach(([k,id,c,n])=>{ const K=key(k,id); (m[K]=m[K]||{})[c]=(m[K][c]||0)+n; }); SUM=m; render(); }).catch(()=>{}).finally(()=>{ SUMBUSY=false; });
+}
+function syncSum(k,id){ if(!SUM) return; const L=ATT[key(k,id)]; if(!L) return; const m={}; L.forEach(f=>{ const c=catOf(f); m[c]=(m[c]||0)+1; }); SUM[key(k,id)]=m; }
+// Nhóm bắt buộc còn thiếu; null khi chưa biết (chưa tải số liệu tệp).
+function missing(k,d,isNew){
+  const req=reqCats(k,d); if(!req.length) return [];
+  let have;
+  if(isNew){ have={}; (PEND[k]||[]).forEach(p=>{ have[p.cat]=1; }); }
+  else { const L=ATT[key(k,d.id)]; if(L){ have={}; L.forEach(f=>{ have[catOf(f)]=1; }); } else if(SUM) have=SUM[key(k,d.id)]||{}; else return null; }
+  return req.filter(c=>!have[c]);
+}
+window.DOC_FILES={reqCats,missing,label:c=>(C[c]||{}).l||c,loadSum,ready:()=>!!SUM};
 
 async function upload(k,id,cat,files){
-  const K=key(k,id); const room=PER_CAT-(ATT[K]||[]).filter(f=>catIn(k,f)===cat).length;
+  const K=key(k,id); const room=PER_CAT-(ATT[K]||[]).filter(f=>catIn(k,f,ED&&ED.doc)===cat).length;
   if(room<=0){ toast('Nhóm này đã đủ '+PER_CAT+' tệp.',true); return; }
   const list=[...files]; if(list.length>room) toast('Chỉ thêm được '+room+' tệp nữa vào nhóm này (tối đa '+PER_CAT+').',true);
   BUSY[K+cat]=true; render();
   try{
     for(const f0 of list.slice(0,room)){ const f=await prep(f0); if(f) await post(k,id,cat,f,0); }
-    await load(k,id,true); toast('Đã đính kèm tệp');
+    await load(k,id,true); syncSum(k,id); toast('Đã đính kèm tệp');
   }catch(e){ toast(e.message||String(e),true); }
   finally{ BUSY[K+cat]=false; render(); }
 }
@@ -97,13 +137,13 @@ async function flushPending(k,id){
   let ok=0;
   for(const p of P){ try{ await post(k,id,p.cat,p.file,6); ok++; if(p.url) URL.revokeObjectURL(p.url); }catch(e){ toast(p.file.name+': '+(e.message||e),true); } }
   BUSY['F'+K]=false;
-  try{ await load(k,id,true); }catch(e){}
+  try{ await load(k,id,true); syncSum(k,id); }catch(e){}
   if(ok) toast('Đã tải lên '+ok+' tệp đính kèm');
   render();
 }
 async function del(k,id,fid){
   try{ const r=await fetch('/api/files/'+fid,{method:'DELETE',credentials:'same-origin'}); const j=await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(j.message||'Không xóa được'); await load(k,id,true); toast('Đã xóa tệp'); }
+    if(!r.ok) throw new Error(j.message||'Không xóa được'); await load(k,id,true); syncSum(k,id); toast('Đã xóa tệp'); }
   catch(e){ toast(e.message||String(e),true); }
   render();
 }
@@ -115,21 +155,26 @@ function panel(k,d,isNew){
   const K=isNew?'new|'+k:key(k,d.id), files=isNew?null:ATT[K], pend=isNew?(PEND[k]||[]):[];
   const loading=!isNew&&!files;
   const total=isNew?pend.length:(files||[]).length;
-  const cards=catsOf(k).map(c=>{
+  const req=reqCats(k,d), miss=loading?null:missing(k,d,isNew);
+  const cards=catsOf(k,d).map(c=>{
     let items='', n=0;
     if(isNew){ const L=pend.filter(p=>p.cat===c.k); n=L.length;
       items=L.map(p=>'<div class="att-it">'+(p.url?'<span class="att-th"><img src="'+p.url+'" alt="'+esc(p.file.name)+'"></span>':'<span class="att-th pdf">PDF</span>')+'<div class="att-meta"><span class="att-nm" title="'+esc(p.file.name)+'">'+esc(p.file.name)+'</span><small>'+kb(p.file.size)+' · chờ lưu</small></div><button class="att-x" data-act="attUnstage" data-a="'+k+'" data-b="'+p.id+'" title="Bỏ tệp" aria-label="Bỏ tệp '+esc(p.file.name)+'">'+ico('x')+'</button></div>').join('');
-    } else if(files){ const L=files.filter(f=>catIn(k,f)===c.k); n=L.length;
+    } else if(files){ const L=files.filter(f=>catIn(k,f,d)===c.k); n=L.length;
       items=L.map(f=>{ const u='/api/files/'+f.id; return '<div class="att-it">'+thumb(u,/^image\//.test(f.mime),f.name)+'<div class="att-meta"><a href="'+u+'" target="_blank" rel="noopener" title="'+esc(f.name)+'">'+esc(f.name)+'</a><small>'+kb(f.size)+(f.created_by?' · '+esc(f.created_by):'')+'</small></div>'
         +(canDel?'<button class="att-x" data-act="attDel" data-a="'+k+'" data-b="'+esc(d.id)+'" data-c="'+f.id+'" title="Xóa tệp" aria-label="Xóa tệp '+esc(f.name)+'">'+ico('x')+'</button>':'')+'</div>'; }).join('');
     }
     const busy=BUSY[K+c.k]||BUSY['F'+K];
     const add=!ro&&!loading&&n<PER_CAT?'<label class="btn sm att-add'+(busy?' dis':'')+'">'+ico('upload')+(busy?'Đang xử lý…':'Thêm tệp')+'<input type="file" accept="image/*,application/pdf" multiple hidden data-att-k="'+k+'" data-att-id="'+esc(isNew?'':d.id)+'" data-att-cat="'+c.k+'"'+(isNew?' data-att-new="1"':'')+(busy?' disabled':'')+'></label>':'';
-    return '<div class="att-cat'+(n?' has':'')+'" data-att-drop="'+c.k+'"><div class="att-ch"><div><b>'+esc(c.l)+'</b><small>'+esc(c.h)+'</small></div><span class="att-n">'+n+'/'+PER_CAT+'</span></div>'
+    const isReq=req.includes(c.k);
+    return '<div class="att-cat'+(n?' has':'')+(isReq?' req':'')+(isReq&&!n&&!loading?' miss':'')+'" data-att-drop="'+c.k+'"><div class="att-ch"><div><b>'+esc(c.l)+(isReq?' <em class="att-rq">bắt buộc</em>':'')+'</b><small>'+esc(c.h)+'</small></div><span class="att-n">'+n+'/'+PER_CAT+'</span></div>'
       +(items?'<div class="att-list">'+items+'</div>':'<div class="att-empty">'+(loading?'Đang tải…':ro?'Chưa có tệp':'Kéo thả ảnh / PDF vào đây')+'</div>')+(add?'<div class="att-cf">'+add+'</div>':'')+'</div>';
   }).join('');
   const sub=isNew?(total?total+' tệp chờ, sẽ tự tải lên khi lưu chứng từ':'Chọn tệp ngay, tệp tự tải lên khi lưu chứng từ'):(loading?'':total+' tệp');
-  return '<div class="panel att-panel" data-att="'+K+'"><div class="ph"><h2>Tệp đính kèm</h2><span class="hint">'+sub+' · ảnh hoặc PDF, mỗi tệp tối đa 1 MB (ảnh lớn tự nén), mỗi nhóm tối đa '+PER_CAT+' tệp</span></div><div class="pb"><div class="att-grid">'+cards+'</div></div></div>';
+  return '<div class="panel att-panel" data-att="'+K+'"><div class="ph"><h2>Tệp đính kèm</h2><span class="hint">'+sub+' · ảnh hoặc PDF, mỗi tệp tối đa 1 MB (ảnh lớn tự nén), mỗi nhóm tối đa '+PER_CAT+' tệp</span></div><div class="pb">'
+    +(miss&&miss.length?'<div class="alert warn att-warn" style="margin:0 0 12px">'+ico('flag')+' <span>Còn thiếu hồ sơ bắt buộc: <b>'+miss.map(c=>esc(C[c].l)).join(', ')+'</b>. '+(isNew?'Chọn tệp ngay, tệp tự tải lên khi lưu.':'Bổ sung để đủ chứng từ đối chiếu thuế, giao nhận.')+'</span></div>'
+      :(req.length&&miss&&!miss.length?'<div class="alert info att-warn" style="margin:0 0 12px">'+ico('check')+' <span>Đủ hồ sơ bắt buộc.</span></div>':''))
+    +'<div class="att-grid">'+cards+'</div></div></div>';
 }
 
 const _vDoc=vDoc;
@@ -155,5 +200,32 @@ document.addEventListener('change',e=>{ const i=e.target; if(i&&i.dataset&&i.dat
 document.addEventListener('drop',e=>{ const c=e.target.closest&&e.target.closest('.att-cat[data-att-drop]'); if(!c||!e.dataTransfer.files.length) return; e.preventDefault(); c.classList.remove('drag'); const inp=c.querySelector('input[data-att-k]'); if(inp) go(inp,e.dataTransfer.files); else toast('Nhóm này không nhận thêm tệp.',true); });
 document.addEventListener('dragover',e=>{ const c=e.target.closest&&e.target.closest('.att-cat[data-att-drop]'); if(c){ e.preventDefault(); c.classList.add('drag'); } });
 document.addEventListener('dragleave',e=>{ const c=e.target.closest&&e.target.closest('.att-cat[data-att-drop]'); if(c&&!c.contains(e.relatedTarget)) c.classList.remove('drag'); });
-window.ATTACH_CATS={C,KIND_CATS};
+window.ATTACH_CATS={C,KIND_CATS,EXPORT_CATS};
+
+/* Danh sách phiếu nhập / phiếu xuất: lọc và đánh dấu phiếu thiếu hồ sơ bắt buộc */
+const _vList=vList;
+vList=function(kind){
+  if(kind!=='receipts'&&kind!=='outbounds') return _vList(kind);
+  const f=UI.list[kind]=UI.list[kind]||{st:'',wh:'',q:'',from:'',to:''};
+  if(ROUTE[2]==='miss'){ f.miss='1'; history.replaceState(null,'','#/list/'+kind); }
+  if(!SUM) loadSum();
+  let h; const all=S.docs[kind];
+  if(f.miss&&SUM){ S.docs[kind]=all.filter(d=>d.status!=='CANCELLED'&&(missing(kind,d)||[]).length); try{ h=_vList(kind); } finally{ S.docs[kind]=all; } } else h=_vList(kind);
+  const sel=uiSel('list.'+kind+'.miss','Hồ sơ đính kèm',opt([{v:'',l:'Tất cả'},{v:'1',l:'Thiếu hồ sơ bắt buộc'}],f.miss||''));
+  const i=h.indexOf('</div><div class="tw">'); if(i>0) h=h.slice(0,i)+sel+h.slice(i);
+  if(SUM) h=h.replace(/data-b="([^"]+)"><td><b>([^<]*)<\/b><\/td>/g,(m,id,no)=>{ const d=all.find(x=>x.id===id); const ms=d&&d.status!=='CANCELLED'?missing(kind,d)||[]:[];
+    return ms.length?'data-b="'+id+'"><td><b>'+no+'</b> <span class="pill warn att-flag" title="'+esc('Thiếu: '+ms.map(c=>C[c].l).join(', '))+'">thiếu '+ms.length+' hồ sơ</span></td>':m; });
+  return h;
+};
+
+/* Cảnh báo Bảng tổng quan: phiếu đã ghi sổ trong kỳ còn thiếu hồ sơ bắt buộc */
+window.EXTRA_ALERTS=(window.EXTRA_ALERTS||[]).concat([function(from,to,add){
+  if(!SUM){ loadSum(); return; }
+  [['receipts','phiếu nhập'],['outbounds','phiếu xuất bán']].forEach(([k,nm])=>{
+    const L=(S.docs[k]||[]).filter(d=>d.status==='POSTED'&&d.date>=from&&d.date<=to).map(d=>({d,m:missing(k,d)||[]})).filter(x=>x.m.length);
+    if(!L.length) return;
+    const top=Object.entries(L.flatMap(x=>x.m).reduce((m,c)=>(m[c]=(m[c]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([c,n])=>C[c].l+' ('+n+')').join('; ');
+    add(L.length>=5?'warn':'info','acc',L.length+' '+nm+' thiếu hồ sơ đính kèm','Thiếu: '+top+'. Ví dụ: '+L.slice(0,4).map(x=>x.d.no).join(', ')+(L.length>4?'…':'')+'.','list/'+k+'/miss');
+  });
+}]);
 })();

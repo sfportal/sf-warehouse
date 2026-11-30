@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.12.0',
+    date: '2026-11-30',
+    title: 'Cảnh báo thiếu hồ sơ, bảng kê mẫu 02/TNDN, thông tin xuất khẩu',
+    changes: [
+      'Cảnh báo thiếu hồ sơ đính kèm bắt buộc. Phiếu nhập: hợp đồng mua bán, biên bản giao nhận, hóa đơn / bảng kê, và chứng từ thanh toán tiền mặt khi có trả tiền mặt (hoặc người bán cá nhân dùng bảng kê 02 chưa có phiếu chi chuyển khoản). Phiếu xuất bán: hợp đồng mua bán, vận đơn, biên bản giao nhận, hóa đơn GTGT; phiếu xuất khẩu thêm hóa đơn thương mại, tờ khai hải quan, giấy kiểm dịch thực vật.',
+      'Khung Tệp đính kèm đánh dấu nhóm "bắt buộc", tô màu nhóm còn trống và liệt kê nhóm còn thiếu (cả khi chứng từ chưa lưu). Danh sách phiếu nhập, phiếu xuất có bộ lọc "Thiếu hồ sơ bắt buộc" và nhãn "thiếu N hồ sơ" trên từng phiếu. Bảng tổng quan cảnh báo số phiếu đã ghi sổ còn thiếu, bấm để mở danh sách đã lọc.',
+      'Bảng kê 02 (PDF và Excel) làm lại theo mẫu 02/TNDN: mẫu số và căn cứ ban hành góc trái, tiêu đề "Bảng kê thu mua hàng hóa, dịch vụ không có hóa đơn", tên doanh nghiệp, MST, địa chỉ, số điện thoại, nơi tổ chức thu mua; bảng 10 cột đánh số (ngày mua; tên, địa chỉ, số căn cước, số điện thoại người bán; tên hàng, số lượng, đơn giá, tổng giá thanh toán; ghi chú), dòng tổng, chữ ký người lập bảng kê và người đại diện doanh nghiệp, phần ghi chú theo mẫu.',
+      'Phiếu xuất khẩu có khung "Thông tin xuất khẩu": mã số vùng trồng (tự lấy từ nhà cung cấp của LOT nguồn), mã cơ sở đóng gói (tự lấy từ Cấu hình), nước nhập khẩu, số hợp đồng ngoại thương, Incoterms, cửa khẩu, số tờ khai hải quan, số vận đơn / booking, số giấy kiểm dịch thực vật, số C/O, số hóa đơn thương mại, số hóa đơn GTGT, số phiếu kiểm nghiệm. Mục bắt buộc còn trống được tô màu và cảnh báo; lưu được cả khi phiếu đã ghi sổ, có ghi nhật ký.',
+      'Tệp đính kèm phiếu xuất khẩu có thêm nhóm giấy kiểm dịch thực vật, C/O, phiếu kiểm nghiệm. Hồ sơ sầu riêng tự đánh dấu "Đã có" khi đã ghi số chứng từ tương ứng ở khung Thông tin xuất khẩu.',
+      'Màn hình Hồ sơ xuất khẩu dùng cho mọi doanh nghiệp có đơn xuất khẩu (không chỉ ngành sầu riêng): cột MSVT và cột "Còn thiếu" gộp thông tin, tệp và hồ sơ bắt buộc.',
+    ],
+  },
+  {
     version: '2.11.2',
     date: '2026-11-30',
     title: 'PDF bảng kê ngay trên phiếu nhập',

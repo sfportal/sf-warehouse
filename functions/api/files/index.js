@@ -1,4 +1,5 @@
 // GET  /api/files?kind=receipts&doc=D1  → danh sách tệp của chứng từ
+// GET  /api/files?summary=1             → số tệp theo chứng từ và nhóm (dùng cho cảnh báo thiếu hồ sơ)
 // POST /api/files (multipart: file, kind, doc, category) → thêm tệp (≤ 1 MB, ≤ 3 tệp mỗi nhóm)
 import { json, fail } from '../../_lib/auth.js';
 import { logAccount } from '../../_lib/admin.js';
@@ -6,6 +7,10 @@ import { MAX_SIZE, MAX_PER_DOC, MAX_PER_CAT, CATEGORIES, MIMES, KINDS, canWrite,
 
 export async function onRequestGet({ request, env, data }) {
   const s = data.session; const u = new URL(request.url);
+  if (u.searchParams.get('summary')) {
+    const q = await env.DB.prepare("SELECT doc_kind AS k, doc_id AS d, COALESCE(category, 'other') AS c, COUNT(*) AS n FROM attachments WHERE tenant_id = ? GROUP BY doc_kind, doc_id, COALESCE(category, 'other')").bind(s.tid).all();
+    return json({ summary: (q.results || []).map((r) => [r.k, r.d, r.c, r.n]) });
+  }
   const kind = u.searchParams.get('kind'), doc = u.searchParams.get('doc');
   if (!KINDS.includes(kind) || !doc) return fail(400, 'Thiếu loại hoặc mã chứng từ.');
   const r = await env.DB.prepare("SELECT id, name, mime, size, COALESCE(category, 'other') AS category, created_by, created_at FROM attachments WHERE tenant_id = ? AND doc_kind = ? AND doc_id = ? ORDER BY id").bind(s.tid, kind, doc).all();
