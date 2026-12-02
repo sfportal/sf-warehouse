@@ -329,3 +329,6 @@ body.sx-open{overflow:hidden}
 :root .att-empty{font-size:12.5px;color:var(--muted);padding:6px 0}
 :root .att-cf{display:flex} :root .att-nm{display:block;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :root .bk-acts{display:flex;gap:8px;flex-wrap:wrap} :root .bk-acts .btn{height:40px}
+
+/* In chứng từ */
+:root .pr-panel{margin-top:16px} :root .pr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px} :root .pr-it{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--surface-2)} :root .pr-it b{display:flex;gap:8px;align-items:center} :root .pr-it b svg{width:18px;height:18px;color:var(--blue)} :root .pr-acts{display:flex;gap:8px;flex-wrap:wrap}

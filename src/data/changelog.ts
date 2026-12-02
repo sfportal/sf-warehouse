@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.13.0',
+    date: '2026-12-02',
+    title: 'In Phiếu nhập kho, Phiếu xuất kho, Vận đơn, Biên bản giao nhận',
+    changes: [
+      'Phiếu nhập và phiếu xuất có khung "In chứng từ": tải PDF hoặc gửi sang Ký số các mẫu Phiếu nhập kho, Phiếu xuất kho, Vận đơn, Biên bản giao nhận hàng hóa. Góc trái tên doanh nghiệp / HTX (MST, địa chỉ, điện thoại), góc phải số phiếu, ngày lập, kho và địa chỉ kho; đủ thông tin đối tác, hàng hóa, LOT, vị trí, NSX – HSD, số lượng, đơn giá, thành tiền, số tiền bằng chữ, phương tiện, container / seal, chữ ký người lập, người giao / nhận, thủ kho, kế toán trưởng, giám đốc.',
+      'Biên bản giao nhận, phiếu nhập (người giao hàng), phiếu xuất (người nhận) và vận đơn có dòng CCCD và ô "Đặt CCCD vào đây" cạnh chữ ký để chụp ảnh lưu hồ sơ.',
+      'Nhắc trên phiếu và trong Tệp đính kèm: hợp đồng mua bán, đơn đặt hàng, biên bản giao nhận phải soạn, ký đủ trước khi giao dịch; biên bản giao nhận chụp kèm CCCD đặt cạnh chữ ký.',
+    ],
+  },
+  {
     version: '2.12.3',
     date: '2026-11-30',
     title: 'Sửa ô "Vào nhanh" bị cắt ở danh sách doanh nghiệp (Superadmin)',

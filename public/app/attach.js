@@ -4,9 +4,9 @@
 (function(){
 const PER_CAT=3, MAXB=1024*1024, ATT={}, BUSY={};
 const C={
-  contract:{l:'Hợp đồng mua bán',h:'Hợp đồng, phụ lục, đơn đặt hàng'},
+  contract:{l:'Hợp đồng mua bán',h:'Hợp đồng, phụ lục, đơn đặt hàng: soạn, ký đủ trước khi giao dịch'},
   cash:{l:'Chứng từ thanh toán tiền mặt',h:'Phiếu chi có chữ ký người nhận, giấy biên nhận'},
-  delivery:{l:'Biên bản giao nhận',h:'Biên bản giao nhận hàng, phiếu cân xác nhận'},
+  delivery:{l:'Biên bản giao nhận',h:'Biên bản có chữ ký người giao, nhận; ảnh chụp kèm CCCD đặt cạnh chữ ký'},
   invoice:{l:'Hóa đơn / bảng kê',h:'Hóa đơn của người bán, bảng kê có chữ ký'},
   photo:{l:'Ảnh hàng hóa, phiếu cân',h:'Ảnh lô hàng, ảnh cân, ảnh xe'},
   bol:{l:'Vận đơn',h:'Vận đơn (B/L), phiếu gửi hàng của nhà xe'},
