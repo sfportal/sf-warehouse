@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.14.0',
+    date: '2026-12-02',
+    title: 'Thiết lập ban đầu và hướng dẫn thao tác trên giao diện',
+    changes: [
+      'Trang "Thiết lập ban đầu" (menu Tổng quan): 7 mục bắt buộc (thông tin doanh nghiệp / HTX, ngành hàng, quy trình duyệt, kho và địa chỉ kho, sản phẩm, nhà cung cấp, khách hàng) và các mục tùy chọn (tài khoản nhân sự, vị trí kho, tồn đầu kỳ, CSĐG / MSVT với ngành sầu riêng, người ký trên chứng từ, ngân hàng, ký số, API & MCP). Tự đánh dấu mục đã xong theo dữ liệu thật, có nút "Làm ngay" và "Bỏ qua" cho mục tùy chọn; nhập thông tin doanh nghiệp và chọn quy trình duyệt ngay trên trang. Bảng tổng quan nhắc khi còn mục bắt buộc.',
+      'Hướng dẫn thao tác trên giao diện (chỉ laptop / máy tính, màn hình từ 1024px): tô sáng từng phần và chỉ chỗ cần bấm; người dùng bấm đúng chỗ để đi tiếp, có Quay lại, Tiếp và Bỏ qua (phím Esc). Ba hướng dẫn: Làm quen giao diện, Lập phiếu nhập từng bước, Lập phiếu xuất từng bước. Lần đầu đăng nhập có lời mời xem hướng dẫn, bấm Bỏ qua để không hiện lại.',
+      'Nút "? Hướng dẫn" trên thanh trên thành menu: hướng dẫn thao tác, thiết lập ban đầu, trang hướng dẫn đầy đủ. Thông tin doanh nghiệp nhập ở Thiết lập ban đầu dùng luôn cho các mẫu in chứng từ.',
+    ],
+  },
+  {
     version: '2.13.0',
     date: '2026-12-02',
     title: 'In Phiếu nhập kho, Phiếu xuất kho, Vận đơn, Biên bản giao nhận',
