@@ -3,11 +3,12 @@ import { json, fail } from '../../_lib/auth.js';
 import { logAccount } from '../../_lib/admin.js';
 import { canWrite, findDoc } from '../../_lib/files.js';
 
-export async function onRequestGet({ env, params, data }) {
+export async function onRequestGet({ env, params, data, request }) {
+  const dl = new URL(request.url).searchParams.get('dl') ? 'attachment' : 'inline';
   const row = await env.DB.prepare('SELECT name, mime, data FROM attachments WHERE id = ? AND tenant_id = ?').bind(+params.id, data.session.tid).first();
   if (!row) return fail(404, 'Không tìm thấy tệp.');
   return new Response(row.data instanceof ArrayBuffer ? row.data : new Uint8Array(row.data), { headers: {
-    'Content-Type': row.mime, 'Content-Disposition': "inline; filename*=UTF-8''" + encodeURIComponent(row.name),
+    'Content-Type': row.mime, 'Content-Disposition': dl + "; filename*=UTF-8''" + encodeURIComponent(row.name),
     'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" } });
 }
 

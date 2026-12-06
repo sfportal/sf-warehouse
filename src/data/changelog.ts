@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.15.0',
+    date: '2026-12-06',
+    title: 'Kho lưu trữ chứng từ',
+    changes: [
+      'Trang "Kho lưu trữ" ở menu trái (nhóm Tổng quan): hiển thị toàn bộ tệp đã tải lên hệ thống, gồm tệp đính kèm của phiếu nhập, phiếu xuất, chi phí, hoàn, hủy và hồ sơ Ký số, mới nhất lên đầu.',
+      'Tra cứu tức thì khi gõ: tên tệp, số phiếu, đối tác, nhóm tệp, người tải, số hóa đơn, container, seal, mã kiểm tra ký số; gõ không dấu vẫn khớp. Lọc theo nguồn, loại chứng từ, nhóm tệp, người tải, khoảng ngày.',
+      'Mỗi dòng có nút Mở (xem trên trình duyệt) và Tải (tải về máy), bấm số phiếu để mở chứng từ gốc. Ô tổng quan cho biết số tệp, dung lượng, số chứng từ có tệp, số hồ sơ ký số và lối tắt tới danh sách phiếu còn thiếu hồ sơ.',
+    ],
+  },
+  {
     version: '2.14.0',
     date: '2026-12-02',
     title: 'Thiết lập ban đầu và hướng dẫn thao tác trên giao diện',

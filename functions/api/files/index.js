@@ -1,4 +1,5 @@
 // GET  /api/files?kind=receipts&doc=D1  → danh sách tệp của chứng từ
+// GET  /api/files?all=1                 → mọi tệp của doanh nghiệp (metadata, cho Kho lưu trữ)
 // GET  /api/files?summary=1             → số tệp theo chứng từ và nhóm (dùng cho cảnh báo thiếu hồ sơ)
 // POST /api/files (multipart: file, kind, doc, category) → thêm tệp (≤ 1 MB, ≤ 3 tệp mỗi nhóm)
 import { json, fail } from '../../_lib/auth.js';
@@ -7,6 +8,10 @@ import { MAX_SIZE, MAX_PER_DOC, MAX_PER_CAT, CATEGORIES, MIMES, KINDS, canWrite,
 
 export async function onRequestGet({ request, env, data }) {
   const s = data.session; const u = new URL(request.url);
+  if (u.searchParams.get('all')) {
+    const q = await env.DB.prepare("SELECT id, doc_kind, doc_id, name, mime, size, COALESCE(category, 'other') AS category, created_by, created_at FROM attachments WHERE tenant_id = ? ORDER BY id DESC LIMIT 5000").bind(s.tid).all();
+    return json({ files: q.results || [] });
+  }
   if (u.searchParams.get('summary')) {
     const q = await env.DB.prepare("SELECT doc_kind AS k, doc_id AS d, COALESCE(category, 'other') AS c, COUNT(*) AS n FROM attachments WHERE tenant_id = ? GROUP BY doc_kind, doc_id, COALESCE(category, 'other')").bind(s.tid).all();
     return json({ summary: (q.results || []).map((r) => [r.k, r.d, r.c, r.n]) });
