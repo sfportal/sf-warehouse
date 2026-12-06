@@ -98,7 +98,7 @@ const routeIs=p=>location.hash.startsWith('#/'+p);
 // Bước: {go?: hash cần mở, el, t, d, wait?: 'click'|'change' (người dùng thao tác đúng chỗ để đi tiếp), until?: () => true khi xong}
 const TOURS={
   main:{t:'Làm quen giao diện',steps:[
-    {go:'dashboard',el:'.side .nav, .side nav, #side',t:'Menu chức năng',d:'Toàn bộ chức năng xếp theo nhóm: Kho hàng, Nhập kho, Xuất kho, Công nợ, Báo cáo, Quản trị. Số đỏ cạnh mục là chứng từ chưa ghi sổ.',pos:'right'},
+    {go:'dashboard',el:'.side .nav, .side nav, #side',t:'Menu chức năng',d:'Chức năng xếp theo trình tự công việc: Nhập kho, Xuất kho, Hoàn & Hủy, Tồn kho, Công nợ, Báo cáo, Ký số; Danh mục và Quản trị ở cuối. Số đỏ cạnh mục là chứng từ chưa ghi sổ.',pos:'right'},
     {el:'.sx-btn',t:'Tìm kiếm thông minh',d:'Tìm chức năng, số phiếu, khách hàng, nhà cung cấp, LOT, container. Phím tắt Ctrl+K. Gõ không dấu vẫn khớp.'},
     {el:'details.qk > summary',t:'Tạo mới chứng từ',d:'Lập nhanh phiếu nhập, chi phí, phiếu xuất, phiếu hủy, phiếu thu, phiếu chi chỉ với một lần bấm.'},
     {el:'.help-btn, .hb',t:'Hướng dẫn',d:'Mở lại hướng dẫn thao tác này hoặc trang hướng dẫn đầy đủ bất cứ lúc nào.'},

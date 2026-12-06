@@ -3,6 +3,15 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.15.2',
+    date: '2026-12-06',
+    title: 'Sắp xếp lại menu trái theo trình tự công việc',
+    changes: [
+      'Menu trái xếp theo việc làm hằng ngày: Tổng quan (Bảng tổng quan, Kho lưu trữ, Thiết lập ban đầu) → Nhập kho → Xuất kho → Hoàn & Hủy → Tồn kho → Công nợ → Báo cáo → Ký số; Danh mục, Quản trị, Công cụ ở cuối.',
+      'Nhóm "Kho hàng" tách thành hai: "Tồn kho" (Tồn kho, LOT / FIFO Layer, Tồn đầu kỳ, Điều chỉnh tồn) và "Danh mục" (Sản phẩm, Kho, Vị trí kho, Nhà cung cấp, Khách hàng). "Lãi lỗ theo container" chuyển sang nhóm Báo cáo. Trong Xuất kho, Theo dõi giao nhận và Hồ sơ xuất khẩu đứng trước Tải lên xuất kho.',
+    ],
+  },
+  {
     version: '2.15.1',
     date: '2026-12-06',
     title: 'Sửa giao diện tệp đính kèm và Kho lưu trữ',
