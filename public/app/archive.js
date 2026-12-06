@@ -40,14 +40,17 @@ function filtered(all){
 const hl=(s,q)=>{ s=esc(s||''); const t=fold(q).split(/\s+/).filter(x=>x.length>1); if(!t.length) return s; return s; };
 function tableHtml(list){
   const f=F(), shown=list.slice(0,A.limit);
-  return '<div class="tw"><table class="t ar-t"><thead><tr><th>Ngày tải</th><th>Tệp</th><th>Nhóm</th><th>Chứng từ</th><th>Đối tác</th><th>Ngày CT</th><th>Người tải</th><th class="n">Dung lượng</th><th></th></tr></thead><tbody>'
+  return '<div class="tw"><table class="t ar-t"><thead><tr><th>Ngày tải</th><th>Tệp</th><th>Nhóm</th><th>Chứng từ</th><th>Đối tác</th><th>Người tải</th><th></th></tr></thead><tbody>'
     +(shown.map(r=>{ const img=/^image\//.test(r.mime||'');
-      return '<tr><td class="ar-nw">'+fd(r.at)+'</td><td class="ar-nm"><a href="'+r.url+'" target="_blank" rel="noopener" title="'+esc(r.name)+'"><span class="ar-ic'+(img?' img':'')+'">'+(img?'IMG':'PDF')+'</span>'+hl(r.name,f.q)+'</a></td>'
-        +'<td><span class="pill'+(r.src==='kyso'?' ok':'')+'">'+esc(r.catL)+'</span></td>'
-        +'<td>'+(r.src==='kyso'?'<a href="#/kyso/edit/'+esc(r.kysoId)+'">'+esc(r.docNo)+'</a><div class="hint">'+esc(r.status)+'</div>':(r.docDate?docLk(r.kind,r.docId,r.docNo):esc(r.docNo))+'<div class="hint">'+esc(r.kindL)+'</div>')+'</td>'
-        +'<td class="ar-pt" title="'+esc(r.partner)+'">'+esc(r.partner)+'</td><td class="ar-nw">'+(r.docDate?fd(r.docDate):'')+'</td><td class="ar-pt">'+esc(r.who)+'</td><td class="n">'+(r.size?kb(r.size):'')+'</td>'
+      const docLink=r.src==='kyso'?'<a class="ar-cl" href="#/kyso/edit/'+esc(r.kysoId)+'" title="'+esc(r.docNo)+'">'+esc(r.docNo)+'</a>':(r.docDate?docLk(r.kind,r.docId,r.docNo):esc(r.docNo));
+      const sub=r.src==='kyso'?esc(r.status):esc(r.kindL)+(r.docDate?' · '+fd(r.docDate):'');
+      return '<tr><td class="ar-nw">'+fd(r.at)+'</td>'
+        +'<td class="ar-nm"><a href="'+r.url+'" target="_blank" rel="noopener" title="'+esc(r.name)+'"><span class="ar-ic'+(img?' img':'')+'">'+(img?'IMG':'PDF')+'</span><span class="ar-fn">'+hl(r.name,f.q)+'</span></a>'+(r.size?'<div class="hint">'+kb(r.size)+'</div>':'')+'</td>'
+        +'<td class="ar-gp"><span class="pill'+(r.src==='kyso'?' ok':'')+'" title="'+esc(r.catL)+'">'+esc(r.catL)+'</span></td>'
+        +'<td class="ar-doc">'+docLink+'<div class="hint">'+sub+'</div></td>'
+        +'<td class="ar-pt" title="'+esc(r.partner)+'"><span>'+esc(r.partner||'')+'</span></td><td class="ar-pt ar-who" title="'+esc(r.who)+'"><span>'+esc(r.who)+'</span></td>'
         +'<td class="ar-acts"><a class="btn sm" href="'+r.url+'" target="_blank" rel="noopener">Mở</a><a class="btn sm ghost" href="'+r.url+(r.url.includes('?')?'&':'?')+'dl=1" download="'+esc(r.name)+'">Tải</a></td></tr>'; }).join('')
-      ||'<tr><td colspan="9">'+empty(A.files?'Không có tệp khớp điều kiện tra cứu':'Đang tải…','Thử từ khóa khác: số phiếu, tên đối tác, số container, tên tệp.')+'</td></tr>')
+      ||'<tr><td colspan="7">'+empty(A.files?'Không có tệp khớp điều kiện tra cứu':'Đang tải…','Thử từ khóa khác: số phiếu, tên đối tác, số container, tên tệp.')+'</td></tr>')
     +'</tbody></table></div>'+(list.length>A.limit?'<div style="padding:12px;text-align:center"><button class="btn" data-act="arMore">Xem thêm '+Math.min(100,list.length-A.limit)+' / còn '+(list.length-A.limit)+' tệp</button></div>':'');
 }
 function vArchive(){

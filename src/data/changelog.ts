@@ -3,6 +3,15 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.15.1',
+    date: '2026-12-06',
+    title: 'Sửa giao diện tệp đính kèm và Kho lưu trữ',
+    changes: [
+      'Khung Tệp đính kèm: tên tệp dài (ảnh chụp từ điện thoại, Zalo) không còn tràn sang ô bên cạnh, tự rút gọn và hiện đủ khi rê chuột.',
+      'Kho lưu trữ: bảng gọn hơn, không vỡ cột; tên tệp, chứng từ, đối tác hiện tối đa 2 dòng; dung lượng hiện dưới tên tệp, ngày chứng từ hiện dưới số phiếu.',
+    ],
+  },
+  {
     version: '2.15.0',
     date: '2026-12-06',
     title: 'Kho lưu trữ chứng từ',
