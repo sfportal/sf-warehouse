@@ -3,6 +3,15 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.16.0',
+    date: '2026-12-09',
+    title: 'Không mất nội dung đang nhập, nút Lưu luôn trong tầm tay',
+    changes: [
+      'Đang lập hoặc sửa phiếu (nhập, xuất, chi phí, hoàn, hủy, điều chỉnh, tồn đầu kỳ) hay đang điền Thiết lập ban đầu mà bấm sang menu khác, bấm liên kết, nút Quay lại của trình duyệt, tải lại hoặc đóng tab: hệ thống hỏi "Rời trang khi chưa lưu?" với hai lựa chọn Ở lại tiếp tục nhập hoặc Rời trang, bỏ thay đổi. Không hỏi khi chưa nhập gì hoặc đã lưu.',
+      'Form dài: khi cuộn xuống và các nút trên đầu trang bị khuất, thanh thao tác nổi ở đáy màn hình hiện số phiếu, nhãn "Chưa lưu" khi có thay đổi, các nút Lưu nháp / Gửi duyệt / Duyệt & ghi sổ / Ghi sổ… và nút lên đầu trang.',
+    ],
+  },
+  {
     version: '2.15.2',
     date: '2026-12-06',
     title: 'Sắp xếp lại menu trái theo trình tự công việc',
