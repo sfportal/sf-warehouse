@@ -3,6 +3,15 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.17.0',
+    date: '2026-12-10',
+    title: 'Ô chọn có tìm nhanh, tạo nhanh danh mục ngay trên phiếu',
+    changes: [
+      'Trên các phiếu nhập, xuất, hoàn, hủy, điều chỉnh, chi phí, tồn đầu kỳ: ô chọn Nhà cung cấp, Khách hàng, Kho, Sản phẩm, Vị trí kho (và ô chọn có nhiều lựa chọn) có ô gõ để tìm theo mã hoặc tên, gõ không dấu vẫn khớp; dùng phím mũi tên lên / xuống và Enter để chọn, Esc để đóng.',
+      'Chưa có trong danh mục: bấm "+ Tạo … mới" ở cuối danh sách (hoặc Enter khi không tìm thấy). Hộp tạo mở sẵn mã gợi ý tiếp theo (VD NVMT020 → NVMT021) và tên vừa gõ; vị trí kho tự gán kho đang chọn. Lưu xong tự chọn vào phiếu, không mất nội dung phiếu đang nhập. Cần quyền Danh mục.',
+    ],
+  },
+  {
     version: '2.16.0',
     date: '2026-12-09',
     title: 'Không mất nội dung đang nhập, nút Lưu luôn trong tầm tay',
