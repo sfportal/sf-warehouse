@@ -3,6 +3,14 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.17.2',
+    date: '2026-12-14',
+    title: 'Tạo nhanh nhóm sản phẩm, đơn vị tính ngay trong ô chọn',
+    changes: [
+      'Form thêm / sửa sản phẩm (kể cả khi tạo nhanh sản phẩm từ phiếu nhập, xuất): ô Nhóm sản phẩm và Đơn vị tính có ô gõ để tìm và nút "+ Thêm … mới" ở cuối danh sách; gõ tên rồi Enter là thêm và chọn luôn, không phải sang Quản trị → Cấu hình. Gõ trùng nhóm đã có thì chọn nhóm có sẵn. Các ô chọn khác trong form (Thuế suất, Nhà cung cấp mặc định…) cũng tìm nhanh được.',
+    ],
+  },
+  {
     version: '2.17.1',
     date: '2026-12-14',
     title: 'Thêm nhóm sản phẩm ngay trong form sản phẩm',

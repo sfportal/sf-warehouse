@@ -431,3 +431,4 @@ details.hb .hb-menu{right:0;left:auto;min-width:270px}
 .cbx-new{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;border-top:1px solid var(--line);background:var(--surface-2,#f8fafc);color:var(--blue,#5B47B5);font-weight:600;cursor:pointer;text-align:left}
 .cbx-new:hover{background:color-mix(in srgb,var(--blue,#5B47B5) 8%,var(--surface))}
 .cbx-new span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cbx-new:disabled,.cbx-new:disabled:hover{color:var(--muted);background:var(--surface-2,#f8fafc);cursor:default;font-weight:500}

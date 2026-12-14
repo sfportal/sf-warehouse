@@ -6,7 +6,10 @@ const fold=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').repla
 const ENT=p=>{ if(/^h\.supplierId$/.test(p)) return 'suppliers'; if(/^h\.customerId$/.test(p)) return 'customers'; if(/^h\.(warehouseId|toWarehouseId|fromWarehouseId)$/.test(p)) return 'warehouses';
   if(/^l\.\d+\.productId$/.test(p)) return 'products'; if(/^l\.\d+\.location$/.test(p)) return 'locations'; return ''; };
 const VAL_KEY={locations:'code'}; // vị trí kho chọn theo mã, còn lại theo id
-const MIN_OPTS=6; // ô không phải danh mục: chỉ thêm tìm nhanh khi đủ nhiều lựa chọn
+const MIN_OPTS=6;
+// Ô chọn trong form danh mục (hộp Thêm / Sửa) có thể thêm giá trị mới ngay trong danh sách
+const LISTNEW={category:{arr:'categories',t:'nhóm sản phẩm'},unit:{arr:'units',t:'đơn vị tính'},altUnit:{arr:'units',t:'đơn vị tính'}};
+const keyOf=sel=>sel.dataset.e||('mf:'+sel.dataset.mf); // ô không phải danh mục: chỉ thêm tìm nhanh khi đủ nhiều lựa chọn
 
 // Gợi ý mã tiếp theo theo mã đang dùng nhiều nhất: NVMT020 → NVMT021
 function nextCode(ent){
@@ -21,7 +24,7 @@ function nextCode(ent){
 
 /* ---------- Danh sách thả xuống ---------- */
 let pop=null;
-function close(){ if(!pop) return; pop.el.remove(); document.removeEventListener('mousedown',outside,true); window.removeEventListener('resize',place); const pg=document.getElementById('page'); if(pg) pg.removeEventListener('scroll',place); const b=pop.btn; pop=null; if(b&&b.isConnected) b.setAttribute('aria-expanded','false'); }
+function close(){ if(!pop) return; pop.el.remove(); document.removeEventListener('mousedown',outside,true); window.removeEventListener('resize',place); if(pop.sc) pop.sc.removeEventListener('scroll',place); const b=pop.btn; pop=null; if(b&&b.isConnected) b.setAttribute('aria-expanded','false'); }
 function outside(e){ if(pop&&!pop.el.contains(e.target)&&e.target!==pop.btn&&!pop.btn.contains(e.target)) close(); }
 function place(){ if(!pop) return; if(!pop.btn.isConnected){ close(); return; }
   const r=pop.btn.getBoundingClientRect(), el=pop.el, vw=innerWidth, vh=innerHeight, w=Math.min(Math.max(r.width,320),vw-16);
@@ -30,13 +33,15 @@ function place(){ if(!pop) return; if(!pop.btn.isConnected){ close(); return; }
   el.style.maxHeight=mh+'px'; el.style.top=(up?Math.max(8,r.top-mh-4):r.bottom+4)+'px'; }
 function open(sel,btn){
   close();
-  const path=sel.dataset.e, ent=ENT(path), canNew=ent&&typeof can==='function'&&can('master')&&MASTER[ent];
+  const path=sel.dataset.e, ent=path?ENT(path):'', lst=sel.dataset.mf&&LISTNEW[sel.dataset.mf], cm=typeof can==='function'&&can('master');
+  const canNew=(ent&&cm&&MASTER[ent])||(lst&&cm);
   const opts=[...sel.options].map((o,i)=>({i,v:o.value,l:o.textContent,hay:fold(o.textContent),blank:o.value===''}));
   const el=document.createElement('div'); el.className='cbx-pop'; el.setAttribute('role','dialog');
   el.innerHTML='<div class="cbx-s"><input type="text" placeholder="Gõ để tìm'+(ent?' mã hoặc tên':'')+'…" autocomplete="off" aria-label="Tìm trong danh sách"></div><ul class="cbx-l" role="listbox"></ul>'
     +(canNew?'<button type="button" class="cbx-new">'+ico('plus')+'<span></span></button>':'');
   document.body.appendChild(el);
-  pop={el,btn,sel,ent,opts,act:0,list:[]};
+  const sc=sel.closest('.mb')||document.getElementById('page');
+  pop={el,btn,sel,ent,opts,act:0,list:[],sc};
   const inp=el.querySelector('input'), ul=el.querySelector('ul'), nb=el.querySelector('.cbx-new');
   const draw=()=>{
     const t=fold(inp.value).split(/\s+/).filter(Boolean);
@@ -44,7 +49,7 @@ function open(sel,btn){
     if(pop.act>=pop.list.length) pop.act=Math.max(0,pop.list.length-1);
     ul.innerHTML=pop.list.map((o,k)=>'<li role="option" data-k="'+k+'" class="'+(k===pop.act?'on ':'')+(o.v===sel.value?'sel ':'')+(o.blank?'blank':'')+'" aria-selected="'+(o.v===sel.value)+'">'+esc(o.l)+'</li>').join('')
       ||'<li class="none">Không tìm thấy'+(inp.value?' "'+esc(inp.value)+'"':'')+(canNew?'. Bấm nút bên dưới để tạo mới.':'')+'</li>';
-    if(nb) nb.querySelector('span').textContent='Tạo '+MASTER[ent].t.toLowerCase()+' mới'+(inp.value.trim()?': "'+inp.value.trim()+'"':'');
+    if(nb){ const q=inp.value.trim(); nb.querySelector('span').textContent=ent?'Tạo '+MASTER[ent].t.toLowerCase()+' mới'+(q?': "'+q+'"':''):(q?'Thêm '+lst.t+' mới: "'+q+'"':'Gõ tên ở ô trên để thêm '+lst.t+' mới'); nb.disabled=!ent&&!q; }
     const a=ul.querySelector('li.on'); if(a) a.scrollIntoView({block:'nearest'});
   };
   inp.addEventListener('input',()=>{ pop.act=inp.value?0:Math.max(0,opts.findIndex(o=>o.v===sel.value)); draw(); });
@@ -55,30 +60,32 @@ function open(sel,btn){
     else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); const b=btn; close(); b.focus(); }
     else if(e.key==='Tab'){ close(); } });
   ul.addEventListener('mousedown',e=>{ const li=e.target.closest('li[data-k]'); if(!li) return; e.preventDefault(); pick(pop.list[+li.dataset.k].v); });
-  if(nb) nb.addEventListener('click',()=>{ const q=inp.value.trim(); close(); quickNew(path,ent,q); });
+  if(nb) nb.addEventListener('click',()=>{ const q=inp.value.trim(); if(!ent&&!q){ inp.focus(); return; } close(); if(ent) quickNew(path,ent,q); else listNew(sel,lst,q); });
   pop.act=Math.max(0,opts.findIndex(o=>o.v===sel.value));
   draw(); place(); btn.setAttribute('aria-expanded','true');
-  document.addEventListener('mousedown',outside,true); window.addEventListener('resize',place); const pg=document.getElementById('page'); if(pg) pg.addEventListener('scroll',place,{passive:true});
+  document.addEventListener('mousedown',outside,true); window.addEventListener('resize',place); if(sc) sc.addEventListener('scroll',place,{passive:true});
   setTimeout(()=>inp.focus(),0);
 }
 function pick(v){ if(!pop) return; const {sel,btn}=pop; close(); sel.value=v; sel.dispatchEvent(new Event('change',{bubbles:true})); // chọn lại đúng giá trị cũ vẫn báo (để hướng dẫn thao tác đi tiếp)
   // sau khi vẽ lại, đưa con trỏ về đúng ô vừa chọn
-  setTimeout(()=>{ const n=document.querySelector('.cbx[data-for="'+CSS.escape(sel.dataset.e)+'"]')||btn; if(n&&n.isConnected) n.focus(); },0); }
+  setTimeout(()=>{ const n=document.querySelector('.cbx[data-for="'+CSS.escape(keyOf(sel))+'"]')||btn; if(n&&n.isConnected) n.focus(); },0); }
 
 /* ---------- Nhóm sản phẩm: thêm nhóm mới ngay trong form sản phẩm ---------- */
 {
-  const _form=mfFormHtml;
-  mfFormHtml=function(){ let h=_form.apply(this,arguments); const m=UI.mf;
-    if(!m||m.ent!=='products'||!can('master')) return h;
-    const none=!(S.categories||[]).length;
-    const box='<input data-mf="newCat" type="text" value="'+esc(m.data.newCat||'')+'" placeholder="'+(none?'Chưa có nhóm nào: gõ tên nhóm mới, VD: Sầu riêng':'Hoặc gõ tên nhóm mới')+'" style="margin-top:6px" aria-label="Tên nhóm sản phẩm mới">'
-      +'<span class="hint">Nhóm mới được lưu cùng sản phẩm. Quản lý danh sách nhóm ở Quản trị → Cấu hình.</span>';
-    return h.replace(/(<select data-mf="category"[^>]*>[\s\S]*?<\/select>)/,'$1'+box); };
   const _save=mfSave;
   mfSave=function(){ const m=UI.mf;
     if(m&&m.ent==='products'){ const n=String(m.data.newCat||'').trim(); delete m.data.newCat;
       if(n){ const ex=(S.categories||[]).find(c=>c.toLowerCase()===n.toLowerCase()); if(!ex){ S.categories.push(n); aud('Thêm nhóm sản phẩm',n,'',''); } m.data.category=ex||n; } }
     return _save.apply(this,arguments); };
+}
+
+// Thêm nhóm sản phẩm / đơn vị tính mới ngay trong ô chọn của form sản phẩm
+function listNew(sel,lst,q){
+  const arr=S[lst.arr]=S[lst.arr]||[]; const ex=arr.find(c=>String(c).toLowerCase()===q.toLowerCase());
+  if(!ex){ arr.push(q); aud('Thêm '+lst.t,q,'',''); save(); }
+  if(UI.mf) UI.mf.data[sel.dataset.mf]=ex||q;
+  render(); toast(ex?'Đã chọn '+lst.t+' có sẵn: '+ex:'Đã thêm '+lst.t+' "'+q+'"');
+  setTimeout(()=>{ const n=document.querySelector('.cbx[data-for="'+CSS.escape(keyOf(sel))+'"]'); if(n) n.focus(); },0);
 }
 
 /* ---------- Tạo nhanh danh mục ---------- */
@@ -110,12 +117,12 @@ const _close=closeModal; closeModal=function(){ pending=null; return _close.appl
 /* ---------- Gắn vào các ô chọn ---------- */
 function label(sel){ const o=sel.options[sel.selectedIndex]; return o?o.textContent:''; }
 function enhance(){
-  if(ROUTE[0]!=='doc') return;
-  document.querySelectorAll('#page select[data-e]').forEach(sel=>{
-    if(sel.dataset.cbx||sel.disabled) return;
-    const ent=ENT(sel.dataset.e); if(!ent&&sel.options.length<MIN_OPTS) return;
+  const sels=[...(ROUTE[0]==='doc'?document.querySelectorAll('#page select[data-e]'):[]),...document.querySelectorAll('.modal select[data-mf]')];
+  sels.forEach(sel=>{
+    if(sel.dataset.cbx||sel.disabled||sel.dataset.bool) return;
+    const ent=sel.dataset.e?ENT(sel.dataset.e):'', lst=sel.dataset.mf&&LISTNEW[sel.dataset.mf]; if(!ent&&!lst&&sel.options.length<MIN_OPTS) return;
     sel.dataset.cbx='1';
-    const b=document.createElement('button'); b.type='button'; b.className='cbx'+(sel.value===''?' ph':''); b.dataset.for=sel.dataset.e;
+    const b=document.createElement('button'); b.type='button'; b.className='cbx'+(sel.value===''?' ph':''); b.dataset.for=keyOf(sel);
     b.setAttribute('aria-haspopup','listbox'); b.setAttribute('aria-expanded','false');
     if(sel.style.minWidth) b.style.minWidth=sel.style.minWidth;
     const lab=sel.closest('.f')&&sel.closest('.f').querySelector('label'); if(lab) b.setAttribute('aria-label',lab.textContent.replace('*','').trim());
