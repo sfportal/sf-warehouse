@@ -65,6 +65,22 @@ function pick(v){ if(!pop) return; const {sel,btn}=pop; close(); sel.value=v; se
   // sau khi vẽ lại, đưa con trỏ về đúng ô vừa chọn
   setTimeout(()=>{ const n=document.querySelector('.cbx[data-for="'+CSS.escape(sel.dataset.e)+'"]')||btn; if(n&&n.isConnected) n.focus(); },0); }
 
+/* ---------- Nhóm sản phẩm: thêm nhóm mới ngay trong form sản phẩm ---------- */
+{
+  const _form=mfFormHtml;
+  mfFormHtml=function(){ let h=_form.apply(this,arguments); const m=UI.mf;
+    if(!m||m.ent!=='products'||!can('master')) return h;
+    const none=!(S.categories||[]).length;
+    const box='<input data-mf="newCat" type="text" value="'+esc(m.data.newCat||'')+'" placeholder="'+(none?'Chưa có nhóm nào: gõ tên nhóm mới, VD: Sầu riêng':'Hoặc gõ tên nhóm mới')+'" style="margin-top:6px" aria-label="Tên nhóm sản phẩm mới">'
+      +'<span class="hint">Nhóm mới được lưu cùng sản phẩm. Quản lý danh sách nhóm ở Quản trị → Cấu hình.</span>';
+    return h.replace(/(<select data-mf="category"[^>]*>[\s\S]*?<\/select>)/,'$1'+box); };
+  const _save=mfSave;
+  mfSave=function(){ const m=UI.mf;
+    if(m&&m.ent==='products'){ const n=String(m.data.newCat||'').trim(); delete m.data.newCat;
+      if(n){ const ex=(S.categories||[]).find(c=>c.toLowerCase()===n.toLowerCase()); if(!ex){ S.categories.push(n); aud('Thêm nhóm sản phẩm',n,'',''); } m.data.category=ex||n; } }
+    return _save.apply(this,arguments); };
+}
+
 /* ---------- Tạo nhanh danh mục ---------- */
 let pending=null;
 function quickNew(path,ent,q){
