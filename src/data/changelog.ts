@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.18.0',
+    date: '2026-12-15',
+    title: 'Tài liệu tích hợp API & MCP cho bên thứ ba',
+    changes: [
+      'Trang công khai /developers cho đối tác tích hợp: mô hình API theo từng doanh nghiệp (mỗi key thuộc một doanh nghiệp, chỉ thấy dữ liệu doanh nghiệp đó), 5 bước bắt đầu, xác thực, phạm vi quyền, giới hạn kho và tốc độ, quy ước (mã, phân trang, ngày, tiền, chống tạo trùng, trạng thái chứng từ), bảng mã lỗi, danh sách đầy đủ REST API kèm tham số và lệnh curl, cấu trúc dữ liệu gửi lên, ví dụ curl / Node.js / Python, cài MCP cho Claude Code, Claude Desktop, Cursor, VS Code và danh sách tool MCP, bảo mật, câu hỏi thường gặp. Danh sách API và tool lấy từ mã nguồn nên luôn đúng phiên bản đang chạy.',
+      'Trang Quản trị → API & MCP có nút "Tài liệu cho đối tác" để gửi đường dẫn cho bên thứ ba.',
+      'Superadmin: danh sách doanh nghiệp hiện số API key đang hoạt động, số lần gọi API / MCP 30 ngày qua và lần dùng gần nhất của từng doanh nghiệp; ô tổng "Dùng API & MCP".',
+    ],
+  },
+  {
     version: '2.17.2',
     date: '2026-12-14',
     title: 'Tạo nhanh nhóm sản phẩm, đơn vị tính ngay trong ô chọn',

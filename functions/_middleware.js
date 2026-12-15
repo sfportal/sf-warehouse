@@ -6,6 +6,7 @@ const PUBLIC = [
   /^\/login\/?$/,
   /^\/setup\/?$/,
   /^\/guide\/?$/,
+  /^\/developers\/?$/,
   /^\/_astro\//,
   /^\/assets\//,
   /^\/favicon\.(ico|svg)$/,

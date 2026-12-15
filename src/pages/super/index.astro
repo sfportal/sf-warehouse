@@ -70,14 +70,14 @@ import Logo from '../../components/Logo.astro';
   function render() {
     const q = (val('q') || '').trim().toLowerCase();
     const active = LIST.filter((t) => t.status === 'Active').length;
-    $('stats').innerHTML = [[LIST.length, 'Doanh nghiệp'], [active, 'Đang hoạt động'], [LIST.length - active, 'Tạm ngừng'], [LIST.reduce((n, t) => n + t.accounts, 0), 'Tài khoản đăng nhập']]
+    $('stats').innerHTML = [[LIST.length, 'Doanh nghiệp'], [active, 'Đang hoạt động'], [LIST.length - active, 'Tạm ngừng'], [LIST.reduce((n, t) => n + t.accounts, 0), 'Tài khoản đăng nhập'], [LIST.filter((t) => t.api_keys > 0).length, 'Dùng API & MCP']]
       .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
     const rows = LIST.filter((t) => !q || (t.code + ' ' + t.name + ' ' + (t.owners || '')).toLowerCase().includes(q));
     $('rows').innerHTML = rows.length ? rows.map((t) => `<tr>
       <td><b>${esc(t.code)}</b></td>
       <td class="wrap-any">${esc(t.name)}${t.note ? `<br><small class="muted">${esc(t.note)}</small>` : ''}</td>
       <td class="wrap-any">${t.owners ? esc(t.owners).replace(/@/g, '<wbr>@').replace(/, /g, ',<br>') : '<span class="muted">Chưa có</span>'}</td>
-      <td class="n">${t.accounts}</td>
+      <td class="n">${t.accounts}${t.api_keys || t.api_calls ? `<br><small class="muted" title="API key đang hoạt động · số lần gọi API / MCP 30 ngày qua${t.api_last ? ' · dùng gần nhất ' + fmtTime(t.api_last) : ''}">API: ${t.api_keys} key · ${t.api_calls} lần/30 ngày</small>` : ''}</td>
       <td class="muted">${fmtTime(t.data_updated_at)}${t.last_login_at ? `<br><small>Đăng nhập: ${fmtTime(t.last_login_at)}</small>` : ''}</td>
       <td>${t.status === 'Active' ? '<span class="pill ok">Hoạt động</span>' : '<span class="pill bad">Tạm ngừng</span>'}</td>
       <td class="n acts-cell">${t.status === 'Active' ? `<select class="input enter-sel" data-enter="${t.id}" aria-label="Vào nhanh doanh nghiệp ${esc(t.code)}"><option value="">Vào nhanh…</option><option value="dashboard">Bảng tổng quan</option><option value="receipts">Phiếu nhập</option><option value="outbounds">Phiếu xuất</option><option value="debt">Công nợ</option><option value="container">Lãi lỗ container</option><option value="audit">Nhật ký</option><option value="accounts">Nhân sự & tài khoản</option><option value="versions">Phiên bản dữ liệu</option></select>` : ''} <button class="btn sm" data-act="edit" data-id="${t.id}">Sửa</button> <button class="btn sm" data-act="owner" data-id="${t.id}">Mật khẩu chủ</button> <button class="btn sm" data-act="sample" data-id="${t.id}">Dữ liệu mẫu</button> ${t.status === 'Active' ? `<button class="btn sm d" data-act="suspend" data-id="${t.id}">Tạm ngừng</button>` : `<button class="btn sm" data-act="resume" data-id="${t.id}">Mở lại</button>`}</td>

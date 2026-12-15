@@ -11,6 +11,9 @@ export const onRequestGet = handle(async (context) => {
             (SELECT COUNT(*) FROM accounts a WHERE a.tenant_id = t.id) AS accounts,
             (SELECT group_concat(a.email, ', ') FROM accounts a WHERE a.tenant_id = t.id AND a.is_owner = 1) AS owners,
             (SELECT MAX(a.last_login_at) FROM accounts a WHERE a.tenant_id = t.id) AS last_login_at,
+            (SELECT COUNT(*) FROM api_keys k WHERE k.tenant_id = t.id AND k.status = 'Active') AS api_keys,
+            (SELECT MAX(k.last_used_at) FROM api_keys k WHERE k.tenant_id = t.id) AS api_last,
+            (SELECT COUNT(*) FROM api_log l WHERE l.tenant_id = t.id AND l.at > datetime('now', '-30 days')) AS api_calls,
             m.rev, m.updated_at AS data_updated_at, length(m.state) AS bytes
      FROM tenants t LEFT JOIN mi_state m ON m.id = t.id ORDER BY t.id`
   ).all();

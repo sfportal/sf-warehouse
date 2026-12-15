@@ -1,0 +1,366 @@
+---
+// Tài liệu tích hợp API & MCP cho bên thứ ba (trang công khai, không chứa dữ liệu doanh nghiệp).
+// Danh sách endpoint và tool lấy trực tiếp từ mã nguồn (openapi.js, mcp-tools.js) nên luôn khớp phiên bản đang chạy.
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+import { APP_VERSION } from '../lib/version';
+import '../styles/guide.css';
+import { openapi } from '../../functions/_lib/openapi.js';
+import { TOOLS } from '../../functions/_lib/mcp-tools.js';
+import { SCOPES } from '../../functions/_lib/apikeys.js';
+
+const ORIGIN = 'https://sf-warehouse.pages.dev';
+const spec: any = openapi(ORIGIN);
+const SC_LABEL: Record<string, string> = { read: 'Đọc dữ liệu', 'finance:read': 'Đọc công nợ', 'docs:write': 'Tạo phiếu nháp', 'master:write': 'Ghi danh mục' };
+
+type Ep = { m: string; p: string; summary: string; scope: string; params: any[]; body?: string; desc?: string };
+const eps: Ep[] = [];
+for (const [p, ops] of Object.entries<any>(spec.paths)) {
+  for (const m of ['get', 'post', 'put', 'patch']) {
+    const o = ops[m]; if (!o) continue;
+    const ref = o.requestBody?.content?.['application/json']?.schema?.$ref as string | undefined;
+    eps.push({ m: m.toUpperCase(), p, summary: o.summary, desc: o.description, scope: o['x-scope'] || (o.tags || [])[0] || 'read', params: (o.parameters || []).filter((x: any) => x.in !== 'header'), body: ref ? ref.split('/').pop() : undefined });
+  }
+}
+const groups: [string, (e: Ep) => boolean][] = [
+  ['Kiểm tra key và tổng quan', (e) => e.p === '/' || e.p === '/overview' || e.p === '/search'],
+  ['Danh mục', (e) => /^\/(products|customers|suppliers|warehouses)/.test(e.p)],
+  ['Tồn kho, LOT, sổ kho', (e) => /^\/(stock|lots|ledger)/.test(e.p)],
+  ['Chứng từ', (e) => /^\/(documents|compliance)/.test(e.p)],
+  ['Công nợ và thuế', (e) => /^\/(debts|payments|bk02)/.test(e.p)],
+];
+const schemas = spec.components.schemas;
+const toolArgs = (t: any) => Object.entries<any>(t.inputSchema?.properties || {}).map(([k, v]) => ({ k, req: (t.inputSchema.required || []).includes(k), d: v.description || (v.enum ? v.enum.join(' | ') : '') }));
+
+const curlRead = `curl -s "${ORIGIN}/api/v1/stock?warehouse=KHO-01&groupBy=lot" \\
+  -H "Authorization: Bearer sfw_xxxxxxxx_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"`;
+const curlCreate = `curl -s -X POST "${ORIGIN}/api/v1/documents/receipts" \\
+  -H "Authorization: Bearer $SFW_KEY" \\
+  -H "Content-Type: application/json" \\
+  -H "Idempotency-Key: PO-2026-0153" \\
+  -d '{
+    "warehouse": "KHO-01",
+    "supplier": "NCC001",
+    "date": "2026-12-15",
+    "purchaseDoc": "bk02",
+    "note": "Thu mua từ hệ thống đối tác",
+    "lines": [
+      { "product": "SR-DONA-A", "qty": 1250.5, "price": 68000, "lot": "L20261215-01" }
+    ]
+  }'`;
+const jsEx = `const BASE = '${ORIGIN}/api/v1';
+const KEY = process.env.SFW_KEY; // giữ key ở máy chủ, không đưa vào trình duyệt / app di động
+
+async function sfw(path, init = {}) {
+  const r = await fetch(BASE + path, { ...init, headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', ...init.headers } });
+  const body = await r.json();
+  if (!r.ok) throw new Error(\`\${r.status} \${body.code || ''} \${body.message}\`);
+  return body;
+}
+
+// Đọc toàn bộ sản phẩm theo trang
+let offset = 0, all = [];
+for (;;) {
+  const page = await sfw(\`/products?withStock=true&limit=200&offset=\${offset}\`);
+  all.push(...page.items);
+  if (!page.hasMore) break;
+  offset += page.limit;
+}`;
+const pyEx = `import os, requests
+
+BASE = "${ORIGIN}/api/v1"
+S = requests.Session()
+S.headers["Authorization"] = "Bearer " + os.environ["SFW_KEY"]
+
+r = S.get(f"{BASE}/documents", params={"kind": "outbounds", "status": "POSTED", "from": "2026-12-01"})
+r.raise_for_status()
+for d in r.json()["items"]:
+    print(d["no"], d["date"], d.get("partner"), d.get("value"))
+
+# Tạo phiếu xuất nháp, gửi lại cùng externalRef sẽ không tạo trùng
+r = S.post(f"{BASE}/documents/outbounds", json={
+    "warehouse": "KHO-01", "outType": "Sales", "customer": "KH001",
+    "containerNo": "TCLU1234567", "externalRef": "SO-88412",
+    "lines": [{"product": "SR-DONA-A", "qty": 18000, "price": 92000}],
+})
+print(r.status_code, r.json()["no"])`;
+const mcpJson = `{
+  "mcpServers": {
+    "sf-warehouse": {
+      "type": "http",
+      "url": "${ORIGIN}/mcp",
+      "headers": { "Authorization": "Bearer sfw_xxxxxxxx_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }
+    }
+  }
+}`;
+const mcpCc = `claude mcp add --transport http sf-warehouse ${ORIGIN}/mcp \\
+  --header "Authorization: Bearer $SFW_KEY"`;
+const errEx = `HTTP/1.1 403 Forbidden
+{ "message": "API key không có quyền \\"docs:write\\" (Tạo phiếu nhập, phiếu xuất…).", "code": "NO_SCOPE", "scope": "docs:write" }`;
+const listEx = `{ "total": 312, "offset": 0, "limit": 50, "hasMore": true, "items": [ … ] }`;
+const errors = [
+  ['400', '—', 'Tham số hoặc dữ liệu gửi lên sai định dạng (ngày, số, mã không tồn tại).'],
+  ['401', 'NO_KEY, BAD_KEY, EXPIRED, REVOKED', 'Thiếu key, key sai, hết hạn hoặc đã bị thu hồi.'],
+  ['403', 'NO_SCOPE, TENANT_SUSPENDED', 'Key không có phạm vi quyền cần thiết, không được xem kho này, hoặc doanh nghiệp đang bị tạm khóa.'],
+  ['404', '—', 'Không tìm thấy sản phẩm, đối tác hoặc chứng từ theo mã / id.'],
+  ['422', '—', 'Chứng từ chưa hợp lệ theo nghiệp vụ (thiếu dòng hàng, LOT trùng, kho không hoạt động…). Nội dung lỗi nêu rõ lý do.'],
+  ['429', 'RATE_LIMIT', 'Vượt số yêu cầu mỗi phút của key (mặc định 120). Chờ vài giây rồi gọi lại.'],
+];
+const toc = [
+  ['overview', 'Tổng quan'], ['start', 'Bắt đầu trong 5 bước'], ['auth', 'Xác thực và phạm vi quyền'], ['rules', 'Quy ước chung'],
+  ['errors', 'Mã lỗi'], ['rest', 'Danh sách REST API'], ['schemas', 'Dữ liệu gửi lên'], ['examples', 'Ví dụ mã nguồn'], ['mcp', 'MCP cho AI'],
+  ['security', 'Bảo mật và vận hành'], ['faq', 'Câu hỏi thường gặp'],
+];
+---
+<Base title="Tài liệu API & MCP cho nhà phát triển">
+  <header class="g-top">
+    <a href="/" class="g-brand"><Logo /><b>Salefronts</b><span>API & MCP</span></a>
+    <nav><a href="/guide">Hướng dẫn sử dụng</a><a href="/api/v1/openapi.json" target="_blank" rel="noopener">OpenAPI</a><a href="/login" class="g-cta">Đăng nhập</a></nav>
+  </header>
+
+  <section class="g-hero d-hero">
+    <div>
+      <p class="g-kick">Tài liệu tích hợp · API v1 · ứng dụng v{APP_VERSION}</p>
+      <h1>Kết nối phần mềm của bạn với kho của từng doanh nghiệp</h1>
+      <p>REST API cho phần mềm kế toán, ERP, website bán hàng, ứng dụng thu mua; MCP server cho trợ lý AI (Claude, ChatGPT, Cursor…). Mỗi doanh nghiệp tự cấp API key cho đối tác của mình, chọn quyền và kho được phép, theo dõi nhật ký gọi và thu hồi bất cứ lúc nào.</p>
+      <div class="g-hero-act"><a class="g-btn p" href="#start">Bắt đầu tích hợp</a><a class="g-btn" href="#rest">Danh sách API</a><a class="g-btn" href="#mcp">MCP cho AI</a></div>
+    </div>
+    <div class="d-card">
+      <div class="d-kv"><span>REST API</span><code data-o>{ORIGIN}/api/v1</code></div>
+      <div class="d-kv"><span>MCP server</span><code data-o>{ORIGIN}/mcp</code></div>
+      <div class="d-kv"><span>Đặc tả</span><code data-o>{ORIGIN}/api/v1/openapi.json</code></div>
+      <div class="d-kv"><span>Xác thực</span><code>Authorization: Bearer sfw_…</code></div>
+      <div class="d-kv"><span>Định dạng</span><code>JSON · UTF-8 · ngày YYYY-MM-DD · tiền VND</code></div>
+    </div>
+  </section>
+
+  <div class="g-wrap">
+    <aside class="g-toc" aria-label="Mục lục">
+      <b>Mục lục</b>
+      {toc.map(([id, t], i) => <a href={'#' + id}><i>{i + 1}</i>{t}</a>)}
+    </aside>
+
+    <main class="g-main">
+      <section id="overview" class="g-sec">
+        <h2>Tổng quan</h2>
+        <p class="g-lead">Salefronts chạy nhiều doanh nghiệp trên cùng hệ thống, dữ liệu mỗi doanh nghiệp tách biệt hoàn toàn. API và MCP cũng theo đúng nguyên tắc đó: <b>mỗi API key thuộc về đúng một doanh nghiệp</b> và chỉ thấy dữ liệu của doanh nghiệp đó.</p>
+        <div class="d-grid3">
+          <article class="d-box"><h3>Theo từng doanh nghiệp</h3><p>Quản trị viên của doanh nghiệp tạo key ở <b>Quản trị → API & MCP</b>. Bên thứ ba không tự đăng ký được; mỗi đối tác nhận key riêng từ doanh nghiệp đã thuê dịch vụ.</p></article>
+          <article class="d-box"><h3>Quyền tối thiểu</h3><p>Mỗi key chọn phạm vi quyền (đọc, công nợ, tạo phiếu nháp, ghi danh mục), giới hạn kho được phép, hạn dùng và số yêu cầu mỗi phút.</p></article>
+          <article class="d-box"><h3>Không tự ghi sổ</h3><p>Phiếu tạo qua API / MCP luôn ở trạng thái <b>Nháp</b> hoặc <b>Chờ duyệt</b>. Việc duyệt và ghi sổ (làm thay đổi tồn kho, giá vốn, công nợ) do người của doanh nghiệp làm trong ứng dụng.</p></article>
+        </div>
+        <h3 class="d-h3">Bên thứ ba thường dùng để</h3>
+        <ul class="d-list">
+          <li>Đồng bộ danh mục sản phẩm, khách hàng, nhà cung cấp từ phần mềm kế toán / ERP (<code>PUT /products/&lt;mã&gt;</code>…).</li>
+          <li>Đẩy phiếu thu mua từ app cân, app thu mua tại vườn sang thành phiếu nhập nháp (<code>POST /documents/receipts</code>).</li>
+          <li>Đẩy đơn bán, container từ hệ thống bán hàng sang thành phiếu xuất nháp (<code>POST /documents/outbounds</code>).</li>
+          <li>Lấy tồn kho theo LOT, giá vốn FIFO, sổ kho, công nợ, Bảng kê 02 để làm báo cáo, BI, kế toán thuế.</li>
+          <li>Hồ sơ xuất khẩu: ghi MSVT, mã đóng gói, số tờ khai, vận đơn, KDTV vào phiếu xuất (<code>PUT …/export-info</code>); kiểm tra phiếu thiếu hồ sơ (<code>GET /compliance</code>).</li>
+          <li>Cho trợ lý AI hỏi đáp trên dữ liệu kho: "tồn sầu riêng loại A ở kho Cai Lậy còn bao nhiêu, LOT nào sắp hết hạn?".</li>
+        </ul>
+      </section>
+
+      <section id="start" class="g-sec">
+        <h2>Bắt đầu trong 5 bước</h2>
+        <ol class="d-steps">
+          <li><b>Doanh nghiệp tạo key cho bạn.</b> Quản trị viên vào <b>Quản trị → API & MCP → + Tạo API key</b>, đặt tên theo đối tác (VD "Phần mềm kế toán ABC"), chọn quyền, kho, hạn dùng. Key dạng <code>sfw_xxxxxxxx_…</code> chỉ hiện <b>một lần</b>.</li>
+          <li><b>Nhận key qua kênh an toàn</b> (trình quản lý mật khẩu, tin nhắn tự hủy). Không gửi key qua email nhóm, không dán vào tài liệu chung.</li>
+          <li><b>Kiểm tra key:</b> gọi <code>GET /api/v1/</code>. Kết quả cho biết doanh nghiệp, tên key, phạm vi quyền, kho được phép và giới hạn tốc độ.</li>
+          <li><b>Đọc và ghi dữ liệu</b> theo danh sách API bên dưới. Dùng mã (sản phẩm, kho, đối tác) như trong phần mềm của doanh nghiệp; gửi <code>externalRef</code> khi tạo phiếu để không tạo trùng.</li>
+          <li><b>Doanh nghiệp theo dõi và duyệt:</b> mọi lần gọi hiện ở <b>Nhật ký gọi API & MCP</b>; phiếu bạn tạo nằm trong danh sách chờ để người phụ trách duyệt, ghi sổ. Key có thể thu hồi ngay khi kết thúc hợp tác.</li>
+        </ol>
+        <pre class="d-code"><code data-o>{curlRead}</code></pre>
+      </section>
+
+      <section id="auth" class="g-sec">
+        <h2>Xác thực và phạm vi quyền</h2>
+        <p class="g-lead">Gửi key trong header <code>Authorization: Bearer &lt;API key&gt;</code> (hoặc <code>X-API-Key: &lt;API key&gt;</code>) ở mọi yêu cầu. Máy chủ chỉ lưu mã băm SHA-256 của key; mất key thì tạo key mới.</p>
+        <table class="d-t"><thead><tr><th>Phạm vi</th><th>Cho phép</th></tr></thead><tbody>
+          {Object.entries(SCOPES).map(([k, v]) => <tr><td><code>{k}</code><br /><small>{SC_LABEL[k]}</small></td><td>{v as string}</td></tr>)}
+        </tbody></table>
+        <ul class="d-list">
+          <li><b>Giới hạn kho:</b> key có thể chỉ được xem / tạo phiếu cho một số kho. Gọi tới kho khác trả lỗi 403.</li>
+          <li><b>Giới hạn tốc độ:</b> mặc định 120 yêu cầu mỗi phút cho mỗi key (doanh nghiệp chỉnh được). Header <code>X-RateLimit-Limit</code> cho biết mức hiện tại.</li>
+          <li><b>Hạn dùng:</b> key hết hạn hoặc bị thu hồi trả 401 với <code>code</code> tương ứng.</li>
+          <li><b>CORS</b> được mở, nhưng <b>không gọi API trực tiếp từ trình duyệt hay app di động</b> vì sẽ lộ key; hãy gọi từ máy chủ của bạn.</li>
+        </ul>
+      </section>
+
+      <section id="rules" class="g-sec">
+        <h2>Quy ước chung</h2>
+        <ul class="d-list">
+          <li><b>Tham chiếu bằng mã:</b> tham số <code>product</code>, <code>warehouse</code>, <code>partner</code>, <code>supplier</code>, <code>customer</code> nhận id hoặc mã; chứng từ nhận id hoặc số phiếu.</li>
+          <li><b>Phân trang:</b> danh sách nhận <code>limit</code> (1–500, mặc định 50) và <code>offset</code>; kết quả có <code>total</code>, <code>hasMore</code>.</li>
+          <li><b>Ngày</b> dạng <code>YYYY-MM-DD</code>; <b>số lượng</b> theo đơn vị tính chính của sản phẩm; <b>tiền</b> bằng VND.</li>
+          <li><b>Chống tạo trùng:</b> gửi <code>externalRef</code> trong thân hoặc header <code>Idempotency-Key</code>. Gọi lại cùng giá trị trả về chứng từ đã tạo (HTTP 200) thay vì tạo mới (201).</li>
+          <li><b>Trạng thái chứng từ:</b> <code>DRAFT</code> → <code>SUBMITTED</code> → <code>APPROVED</code> → <code>POSTED</code>; <code>CANCELLED</code> là đã hủy / đảo. Chỉ <code>POSTED</code> làm thay đổi tồn kho, giá vốn và công nợ.</li>
+          <li><b>Giá vốn FIFO:</b> LOT nhập trước xuất trước, tính riêng theo từng kho. Chi tiết phiếu xuất đã ghi sổ có <code>fifoAllocations</code> (LOT, phiếu nhập nguồn, đơn giá vốn).</li>
+        </ul>
+        <pre class="d-code"><code>{listEx}</code></pre>
+      </section>
+
+      <section id="errors" class="g-sec">
+        <h2>Mã lỗi</h2>
+        <p class="g-lead">Lỗi trả JSON có <code>message</code> (tiếng Việt, hiển thị được cho người dùng) và thường có <code>code</code> để xử lý tự động.</p>
+        <table class="d-t"><thead><tr><th>HTTP</th><th>code</th><th>Ý nghĩa</th></tr></thead><tbody>
+          {errors.map((e) => <tr><td><b>{e[0]}</b></td><td><code>{e[1]}</code></td><td>{e[2]}</td></tr>)}
+        </tbody></table>
+        <pre class="d-code"><code>{errEx}</code></pre>
+      </section>
+
+      <section id="rest" class="g-sec">
+        <h2>Danh sách REST API</h2>
+        <p class="g-lead">Địa chỉ gốc <code data-o>{ORIGIN}/api/v1</code>. Đặc tả máy đọc được ở <a href="/api/v1/openapi.json" target="_blank" rel="noopener">openapi.json</a>: nhập thẳng vào Postman, Insomnia hoặc trình sinh mã OpenAPI.</p>
+        {groups.map(([gname, fn]) => (
+          <div class="d-group">
+            <h3 class="d-h3">{gname}</h3>
+            {eps.filter(fn).map((e) => (
+              <details class="d-ep">
+                <summary><span class={'d-m ' + e.m.toLowerCase()}>{e.m}</span><code>{e.p}</code><span class="d-sum">{e.summary}</span><span class="d-sc">{e.scope}</span></summary>
+                <div class="d-epb">
+                  {e.desc && <p>{e.desc}</p>}
+                  {e.params.length > 0 && (
+                    <table class="d-t sm"><thead><tr><th>Tham số</th><th>Vị trí</th><th>Mô tả</th></tr></thead><tbody>
+                      {e.params.map((x: any) => <tr><td><code>{x.name}</code>{x.required && <em> *</em>}</td><td>{x.in === 'path' ? 'đường dẫn' : 'query'}</td><td>{x.description}</td></tr>)}
+                    </tbody></table>
+                  )}
+                  {e.body && <p>Thân yêu cầu: <a href={'#schema-' + e.body}><code>{e.body}</code></a>{(e.m === 'POST') && ' · header tùy chọn Idempotency-Key'}</p>}
+                  <pre class="d-code"><code data-o>{'curl' + (e.m !== 'GET' ? ' -X ' + e.m : '') + ' "' + ORIGIN + '/api/v1' + e.p.replace('{ref}', e.p.startsWith('/documents') ? 'NK0001' : 'SP001') + '" -H "Authorization: Bearer $SFW_KEY"' + (e.body ? ' \\\n  -H "Content-Type: application/json" -d @body.json' : '')}</code></pre>
+                </div>
+              </details>
+            ))}
+          </div>
+        ))}
+      </section>
+
+      <section id="schemas" class="g-sec">
+        <h2>Dữ liệu gửi lên</h2>
+        <p class="g-lead">Các trường có dấu * là bắt buộc. Với <code>PUT</code> danh mục, chỉ cần gửi trường muốn đổi; mã nằm trên đường dẫn.</p>
+        {Object.entries<any>(schemas).map(([name, sc]) => (
+          <div class="d-schema" id={'schema-' + name}>
+            <h3 class="d-h3"><code>{name}</code></h3>
+            {sc.description && <p>{sc.description}</p>}
+            <table class="d-t sm"><thead><tr><th>Trường</th><th>Kiểu</th><th>Ghi chú</th></tr></thead><tbody>
+              {Object.entries<any>(sc.properties || {}).map(([k, v]) => (
+                <tr><td><code>{k}</code>{(sc.required || []).includes(k) && <em> *</em>}</td>
+                  <td>{v.enum ? v.enum.join(' | ') : v.type === 'array' ? 'mảng' : (v.format === 'date' ? 'ngày' : v.type)}</td>
+                  <td>{v.description || (v.type === 'array' && v.items?.properties ? 'Mỗi dòng: ' + Object.keys(v.items.properties).map((x) => x + ((v.items.required || []).includes(x) ? '*' : '')).join(', ') : '')}</td></tr>
+              ))}
+            </tbody></table>
+          </div>
+        ))}
+      </section>
+
+      <section id="examples" class="g-sec">
+        <h2>Ví dụ mã nguồn</h2>
+        <h3 class="d-h3">Tạo phiếu nhập nháp (curl)</h3>
+        <pre class="d-code"><code data-o>{curlCreate}</code></pre>
+        <h3 class="d-h3">Node.js: đọc toàn bộ sản phẩm theo trang</h3>
+        <pre class="d-code"><code data-o>{jsEx}</code></pre>
+        <h3 class="d-h3">Python: đọc phiếu xuất đã ghi sổ, tạo phiếu xuất nháp</h3>
+        <pre class="d-code"><code data-o>{pyEx}</code></pre>
+      </section>
+
+      <section id="mcp" class="g-sec">
+        <h2>MCP cho trợ lý AI</h2>
+        <p class="g-lead">MCP server ở <code data-o>{ORIGIN}/mcp</code> (Streamable HTTP, không giữ phiên, giao thức 2025-06-18 / 2025-03-26 / 2024-11-05). Dùng cùng loại API key; AI chỉ thấy các tool mà phạm vi quyền của key cho phép.</p>
+        <h3 class="d-h3">Claude Code</h3>
+        <pre class="d-code"><code data-o>{mcpCc}</code></pre>
+        <h3 class="d-h3">Claude Desktop, Cursor, VS Code, Windsurf (tệp cấu hình MCP)</h3>
+        <pre class="d-code"><code data-o>{mcpJson}</code></pre>
+        <p class="d-note">Công cụ không đặt được header (một số trình kết nối dạng URL): dùng địa chỉ <code data-o>{ORIGIN}/mcp/&lt;API key&gt;</code>. Key nằm trong URL nên chỉ dùng khi bắt buộc, cấp key chỉ đọc và thu hồi ngay nếu lộ.</p>
+        <h3 class="d-h3">Danh sách tool ({TOOLS.length})</h3>
+        {TOOLS.map((t: any) => (
+          <details class="d-ep">
+            <summary><span class={'d-m ' + (t.scope === 'read' || t.scope === 'finance:read' ? 'get' : 'post')}>{t.scope === 'read' || t.scope === 'finance:read' ? 'đọc' : 'ghi'}</span><code>{t.name}</code><span class="d-sum">{t.title}</span><span class="d-sc">{t.scope}</span></summary>
+            <div class="d-epb">
+              <p>{t.description}</p>
+              {toolArgs(t).length > 0 && (
+                <table class="d-t sm"><thead><tr><th>Tham số</th><th>Mô tả</th></tr></thead><tbody>
+                  {toolArgs(t).map((a) => <tr><td><code>{a.k}</code>{a.req && <em> *</em>}</td><td>{a.d}</td></tr>)}
+                </tbody></table>
+              )}
+            </div>
+          </details>
+        ))}
+        <p class="d-note">Gợi ý cho AI đã có sẵn trong máy chủ: gọi <code>warehouse_overview</code> trước, tra mã bằng <code>search</code>, và luôn hỏi lại người dùng trước khi tạo hoặc sửa dữ liệu.</p>
+      </section>
+
+      <section id="security" class="g-sec">
+        <h2>Bảo mật và vận hành</h2>
+        <ul class="d-list">
+          <li>Mỗi đối tác / mỗi hệ thống một key riêng, đặt tên rõ ràng để dễ thu hồi.</li>
+          <li>Cấp quyền tối thiểu: hệ thống báo cáo chỉ cần <code>read</code>; app thu mua cần thêm <code>docs:write</code>; đồng bộ danh mục mới cần <code>master:write</code>.</li>
+          <li>Giới hạn kho và đặt hạn dùng cho key cấp cho bên ngoài.</li>
+          <li>Lưu key trong biến môi trường hoặc kho bí mật ở máy chủ; không đưa vào mã nguồn, ứng dụng di động, trình duyệt.</li>
+          <li>Doanh nghiệp xem <b>Nhật ký gọi API & MCP</b> (thời gian, key, kênh, yêu cầu / tool, mã kết quả, IP); thấy bất thường thì thu hồi key và tạo key mới.</li>
+          <li>Khi gặp 429, chờ vài giây rồi gọi lại; đồng bộ số lượng lớn nên dùng <code>limit=500</code> và chạy tuần tự.</li>
+          <li>API v1 chỉ thêm trường và endpoint mới, không đổi ý nghĩa trường cũ. Thay đổi lớn sẽ ra <code>/api/v2</code>. Nhật ký phiên bản ở <a href="/versions">trang phiên bản</a>.</li>
+        </ul>
+      </section>
+
+      <section id="faq" class="g-sec">
+        <h2>Câu hỏi thường gặp</h2>
+        <details><summary>Một key dùng được cho nhiều doanh nghiệp không?</summary><p>Không. Mỗi key thuộc đúng một doanh nghiệp. Đối tác phục vụ nhiều doanh nghiệp (VD phần mềm kế toán) nhận một key từ mỗi doanh nghiệp và lưu riêng theo khách hàng của mình; <code>GET /api/v1/</code> cho biết key đang thuộc doanh nghiệp nào.</p></details>
+        <details><summary>API có tự ghi sổ phiếu không?</summary><p>Không. Phiếu tạo qua API / MCP ở trạng thái Nháp (hoặc Chờ duyệt nếu gửi <code>submit: true</code>). Người phụ trách của doanh nghiệp kiểm tra, duyệt và ghi sổ trong ứng dụng.</p></details>
+        <details><summary>Mã sản phẩm / nhà cung cấp chưa có thì sao?</summary><p>Tạo trước bằng <code>PUT /products/&lt;mã&gt;</code>, <code>PUT /suppliers/&lt;mã&gt;</code> (cần quyền <code>master:write</code>), sau đó tạo phiếu.</p></details>
+        <details><summary>Có webhook báo khi phiếu được ghi sổ không?</summary><p>Chưa có. Hiện đọc định kỳ <code>GET /documents?status=POSTED&amp;from=…</code> (mới nhất trước). Cần webhook thì liên hệ để được ưu tiên.</p></details>
+        <details><summary>Có môi trường thử nghiệm không?</summary><p>Doanh nghiệp có thể tạo một doanh nghiệp thử (qua Superadmin) với dữ liệu mẫu rồi cấp key cho bạn thử trước khi dùng thật.</p></details>
+      </section>
+    </main>
+  </div>
+
+  <footer class="g-foot">Salefronts · API v1 · ứng dụng v{APP_VERSION}</footer>
+</Base>
+
+<script>
+  // Thay địa chỉ mẫu bằng địa chỉ đang mở (khi chạy trên tên miền riêng)
+  const DEF = 'https://sf-warehouse.pages.dev';
+  if (location.origin !== DEF && /^https?:/.test(location.origin)) document.querySelectorAll('[data-o]').forEach((e) => { e.textContent = (e.textContent || '').split(DEF).join(location.origin); });
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.g-toc a')];
+  const io = new IntersectionObserver((es) => {
+    es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.hash === '#' + e.target.id)); });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('.g-sec').forEach((s) => io.observe(s));
+  // Nút sao chép cho khối mã
+  document.querySelectorAll<HTMLPreElement>('pre.d-code').forEach((pre) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'd-copy'; b.textContent = 'Sao chép';
+    b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(pre.innerText.replace(/Sao chép$|Đã chép$/, '').trim()); b.textContent = 'Đã chép'; setTimeout(() => (b.textContent = 'Sao chép'), 1500); } catch { /* bỏ qua */ } });
+    pre.appendChild(b);
+  });
+</script>
+
+<style is:global>
+  .d-hero { align-items: center; }
+  .d-card { background: #1d1b2c; color: #e9e6f7; border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; box-shadow: 0 20px 50px rgba(29,27,44,.25); }
+  .d-kv { display: grid; gap: 2px; } .d-kv span { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: #a9a3c9; }
+  .d-kv code { font-size: 13.5px; color: #fff; word-break: break-all; background: none; padding: 0; }
+  .d-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 12px 0 8px; }
+  .d-box { background: #fff; border: 1px solid #e7e4f2; border-radius: 14px; padding: 14px 16px; } .d-box h3 { margin: 0 0 6px; font-size: 15px; } .d-box p { margin: 0; font-size: 14px; color: #4b4767; line-height: 1.55; }
+  .d-h3 { font-size: 16px; margin: 22px 0 8px; }
+  .d-list { padding-left: 20px; line-height: 1.65; font-size: 14.5px; } .d-list li { margin: 4px 0; }
+  .d-steps { counter-reset: s; list-style: none; padding: 0; display: grid; gap: 10px; }
+  .d-steps li { counter-increment: s; position: relative; background: #fff; border: 1px solid #e7e4f2; border-radius: 12px; padding: 12px 14px 12px 52px; line-height: 1.55; font-size: 14.5px; }
+  .d-steps li::before { content: counter(s); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 8px; background: #5B47B5; color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+  .g-main code { background: #efedf8; padding: 1px 6px; border-radius: 6px; font-size: .92em; }
+  .d-code { position: relative; background: #1d1b2c; color: #ece9fb; border-radius: 12px; padding: 14px 16px; overflow: auto; font-size: 13px; line-height: 1.55; margin: 10px 0; }
+  .d-code code { background: none !important; padding: 0 !important; color: inherit; white-space: pre; }
+  .d-copy { position: absolute; top: 8px; right: 8px; border: 0; border-radius: 8px; background: rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer; }
+  .d-copy:hover { background: rgba(255,255,255,.22); }
+  .d-t { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e7e4f2; border-radius: 12px; overflow: hidden; font-size: 14px; margin: 10px 0; }
+  .d-t th, .d-t td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #f0eef7; vertical-align: top; } .d-t th { background: #f8f7fc; font-size: 12.5px; color: #6b6787; }
+  .d-t.sm { font-size: 13.5px; } .d-t em { color: #c2410c; font-style: normal; font-weight: 700; } .d-t small { color: #7a7694; }
+  .d-ep { background: #fff; border: 1px solid #e7e4f2; border-radius: 12px; margin: 8px 0; }
+  .d-ep > summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .d-ep > summary::-webkit-details-marker { display: none; }
+  .d-ep[open] > summary { border-bottom: 1px solid #f0eef7; }
+  .d-ep > summary code { font-weight: 600; }
+  .d-m { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; min-width: 44px; text-align: center; letter-spacing: .03em; }
+  .d-m.get { background: #dcfce7; color: #15803d; } .d-m.post { background: #dbeafe; color: #1d4ed8; } .d-m.put, .d-m.patch { background: #fef3c7; color: #b45309; }
+  .d-sum { flex: 1; min-width: 200px; color: #4b4767; font-size: 14px; }
+  .d-sc { font-size: 11.5px; color: #6b6787; background: #f3f1fa; border-radius: 999px; padding: 2px 8px; }
+  .d-epb { padding: 10px 14px 12px; font-size: 14px; } .d-epb p { margin: 4px 0 8px; line-height: 1.55; color: #3b3757; }
+  .d-note { font-size: 13.5px; color: #5b5778; background: #fff7ed; border: 1px solid #fde4c4; border-radius: 10px; padding: 10px 12px; }
+  .d-schema { scroll-margin-top: 80px; }
+  @media (max-width: 860px) { .d-sum { min-width: 0; flex-basis: 100%; } }
+</style>
