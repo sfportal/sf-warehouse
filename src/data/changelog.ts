@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.20.1',
+    date: '2026-12-15',
+    title: 'Bộ dữ liệu mẫu cho ngành phân bón, thuốc BVTV; cập nhật mẫu sầu riêng',
+    changes: [
+      'Bộ mẫu mới "Đại lý phân bón, thuốc BVTV": 16 sản phẩm có số đăng ký, hoạt chất, nhóm độc, hạn dùng; 2 kho; 6 nhà cung cấp; 12 đại lý, cửa hàng, nông dân; 30 ngày nhập, bán, công nợ; LOT sắp và đã hết hạn, giấy chứng nhận sắp hết hạn; tài khoản và phiếu nhập liệu hiện trường đang chờ duyệt.',
+      'Bộ mẫu sầu riêng: thêm ngành kinh doanh, mã vùng trồng, mã CSĐG, vai trò và tài khoản thu mua hiện trường, phiếu cân có từng lần cân, phiếu hiện trường chờ duyệt.',
+      'Ngày trong bộ mẫu tự dời theo ngày nạp để Bảng tổng quan 30 ngày luôn có số liệu.',
+    ],
+  },
+  {
     version: '2.20.0',
     date: '2026-12-15',
     title: 'Nhập liệu hiện trường trên điện thoại cho cả 2 ngành',

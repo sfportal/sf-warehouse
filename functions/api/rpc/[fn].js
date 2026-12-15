@@ -3,6 +3,8 @@
 //   POST /api/rpc/mi_put_state  {p_state, p_rev}
 import { json, fail, readJson, permsOf, isAdminPerms, OWNER_ID } from '../../_lib/auth.js';
 import { ensureState, stripSecrets, validState, writeState } from '../../_lib/store.js';
+import { SAMPLES, applySample } from '../../_lib/samples/index.js';
+import { logAccount } from '../../_lib/admin.js';
 
 // So sánh hai giá trị JSON không phụ thuộc thứ tự khóa.
 const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
@@ -61,6 +63,14 @@ export async function onRequestPost(context) {
 
   try {
     if (params.fn === 'mi_get_state') {
+      // Bộ dữ liệu mẫu chờ nạp (quản trị hệ thống đặt sẵn trong tenant_integrations, kind = 'sample_pending', config = mã bộ mẫu).
+      const pend = await db.prepare("SELECT config FROM tenant_integrations WHERE tenant_id = ? AND kind = 'sample_pending'").bind(s.tid).first().catch(() => null);
+      if (pend && SAMPLES[pend.config]) {
+        await db.prepare("DELETE FROM tenant_integrations WHERE tenant_id = ? AND kind = 'sample_pending'").bind(s.tid).run();
+        const t = await db.prepare('SELECT id, code, name FROM tenants WHERE id = ?').bind(s.tid).first();
+        const label = await applySample(db, t, pend.config, 'system:sample_pending');
+        await logAccount(db, s.tid, 'system:sample_pending', t.code, 'Nạp dữ liệu mẫu', label).catch(() => {});
+      }
       const cur = await ensureState(db, s.tid);
       const state = stripSecrets(cur.state);
       if (s.isOwner) state.users = (state.users || []).concat([s.user]); // Owner: hồ sơ ảo, không lưu

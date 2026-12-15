@@ -1,0 +1,42 @@
+// Bộ dữ liệu mẫu nạp cho doanh nghiệp (Superadmin, hoặc hàng chờ sample_pending trong tenant_integrations).
+// Ngày trong bộ mẫu được dời để ngày cuối (meta.sampleEnd) trùng ngày nạp, nên bảng tổng quan "30 ngày" luôn có số liệu.
+import DURIAN from './durian-30d.json';
+import INPUT from './agri-input-30d.json';
+import { ensureState, createSnapshot, gzip, validState } from '../store.js';
+
+export const SAMPLES = {
+  'durian-30d': { label: 'Sầu riêng xuất khẩu – 30 ngày, 15 container, hiện trường', state: DURIAN },
+  'agri-input-30d': { label: 'Đại lý phân bón, thuốc BVTV – 30 ngày, hạn dùng, hiện trường', state: INPUT },
+};
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$/;
+function shift(v, ms) {
+  if (typeof v === 'string') { if (!DATE_RE.test(v)) return v; const t = Date.parse(v.length === 10 ? v + 'T00:00:00Z' : v); if (isNaN(t)) return v; const s = new Date(t + ms).toISOString(); return v.length === 10 ? s.slice(0, 10) : s; }
+  if (Array.isArray(v)) return v.map((x) => shift(x, ms));
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = shift(v[k], ms); return o; }
+  return v;
+}
+/** Bản sao bộ mẫu, ngày dời về hôm nay (giờ Việt Nam). */
+export function sampleState(id, company, today) {
+  const sm = SAMPLES[id]; if (!sm) return null;
+  let s = JSON.parse(JSON.stringify(sm.state));
+  const end = (s.meta || {}).sampleEnd;
+  if (end) {
+    const now = today || new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    const ms = Date.parse(now + 'T00:00:00Z') - Date.parse(end + 'T00:00:00Z');
+    if (ms) { const derived = s.derived; s = shift(s, ms); s.derived = derived || {}; }
+    s.meta.sampleEnd = now;
+  }
+  if (company) s.settings = Object.assign({}, s.settings, { company });
+  return s;
+}
+/** Thay dữ liệu doanh nghiệp bằng bộ mẫu (có bản sao lưu trước khi thay). */
+export async function applySample(db, t, id, by) {
+  const sm = SAMPLES[id]; if (!sm) throw new Error('Không có bộ dữ liệu mẫu ' + id);
+  await ensureState(db, t.id, t.name);
+  await createSnapshot(db, t.id, { label: 'Trước khi nạp dữ liệu mẫu: ' + sm.label, kind: 'before-restore', by });
+  const next = sampleState(id, t.name);
+  if (!validState(next)) throw new Error('Bộ dữ liệu mẫu không hợp lệ.');
+  await db.prepare("UPDATE mi_state SET state = ?, rev = rev + 1, updated_at = datetime('now') WHERE id = ?").bind(await gzip(JSON.stringify(next)), t.id).run();
+  return sm.label;
+}

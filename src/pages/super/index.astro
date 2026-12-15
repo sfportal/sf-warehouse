@@ -145,7 +145,7 @@ import Logo from '../../components/Logo.astro';
     } else if (b.dataset.act === 'sample') {
       open('Nạp dữ liệu mẫu · ' + t.code, `
         <div class="alert warn" style="margin-top:0">Toàn bộ dữ liệu kho hiện tại của <b>${esc(t.name)}</b> sẽ được thay bằng bộ dữ liệu mẫu. Hệ thống tự lưu một bản sao trước khi thay; có thể khôi phục ở trang Phiên bản của doanh nghiệp.</div>
-        <div class="field"><label for="fSample">Bộ dữ liệu</label><select class="input" id="fSample"><option value="durian-30d">Sầu riêng xuất khẩu Trung Quốc – 30 ngày, 15 container, công nợ</option></select></div>
+        <div class="field"><label for="fSample">Bộ dữ liệu</label><select class="input" id="fSample"><option value="durian-30d">Trái cây: sầu riêng xuất khẩu Trung Quốc – 30 ngày, 15 container, công nợ, hiện trường</option><option value="agri-input-30d">Phân bón, thuốc BVTV: đại lý vật tư – 30 ngày, hạn dùng, giấy phép, hiện trường</option></select></div>
         <div class="field"><label for="fConfirm">Gõ NAP-MAU để xác nhận</label><input class="input" id="fConfirm" autocomplete="off" /></div>`, 'Nạp dữ liệu', async () => {
         await api('/api/super/tenants/' + t.id + '/sample', { body: { sample: val('fSample'), confirm: val('fConfirm').trim().toUpperCase() } }); toast('Đã nạp dữ liệu mẫu cho ' + t.code);
       });
