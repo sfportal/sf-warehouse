@@ -2,7 +2,7 @@
  * danh mục, quản trị, công cụ (ít dùng) xuống cuối. Các script khác vẫn thêm mục theo tên nhóm; ở đây chỉ xếp lại trước khi vẽ menu. */
 (function(){
 const LAYOUT=[
-  ['Tổng quan',null,['dashboard','archive','setup']],
+  ['Tổng quan',null,['dashboard','field','archive','setup']],
   ['Nhập kho','in',['list/receipts','list/costs','import/in']],
   ['Xuất kho','out',['list/outbounds','ops/delivery','ops/export','import/out']],
   ['Hoàn & Hủy','undo',['list/returns','list/disposals']],

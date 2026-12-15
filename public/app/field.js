@@ -1,0 +1,303 @@
+/* Nhập liệu hiện trường trên điện thoại (#/field).
+ * Tài khoản hiện trường (quyền "field") mở app là vào thẳng màn này: chọn việc, nhập ít ô, chụp ảnh chứng từ, gửi về văn phòng.
+ * Quy trình theo ngành (window.BIZ):
+ *  - Trái cây tươi, nông sản: Phiếu cân thu mua tại vườn (nhiều lần cân, trừ bì) → ảnh phiếu cân, CCCD, biên bản → gửi về → thủ kho / kế toán duyệt, ghi sổ, trả tiền.
+ *  - Phân bón, thuốc BVTV: Đơn bán / giao hàng cho đại lý, nông dân (xem tồn, hạn dùng) → ảnh phiếu giao có chữ ký → gửi về;
+ *    Nhận hàng nhập kho (số hóa đơn GTGT, LOT, ngày SX, hạn dùng) → ảnh hóa đơn, phiếu giao, nhãn → gửi về.
+ * Phiếu tạo ra là chứng từ thường (nháp hoặc chờ duyệt), văn phòng xử lý tiếp như mọi phiếu khác.
+ * Bản đang nhập được lưu tạm trên máy (localStorage) nên tải lại trang, mất sóng không mất dữ liệu; ảnh chờ giữ trong bộ nhớ tới khi gửi. */
+(function(){
+IC.camera='M3 8a2 2 0 012-2h2l2-2h6l2 2h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2zM12 17a4 4 0 100-8 4 4 0 000 8z';
+IC.phone='M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zM11 18h2';
+IC.search='M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3';
+
+/* ---- Quyền ---- */
+PERMS.field='Nhập liệu hiện trường (điện thoại)';
+PERM_HINT.field='Màn hình nhập nhanh trên điện thoại: phiếu cân thu mua, đơn bán, nhận hàng, chụp ảnh chứng từ. Tài khoản chỉ có quyền này và quyền tạo phiếu sẽ vào thẳng màn hiện trường.';
+PERM_GROUPS.forEach(g=>{ if(g[0]==='Tạo chứng từ'&&!g[1].includes('field')) g[1].unshift('field'); });
+const isAdm=()=>can('settings');
+const fieldOnly=()=>can('field')&&!isAdm()&&!can('approve')&&!can('post');
+window.SF_FIELD={fieldOnly};
+
+/* ---- Menu ---- */
+const g0=NAV.find(g=>g.i.some(x=>x[0]==='dashboard')); if(g0&&!g0.i.some(x=>x[0]==='field')) g0.i.splice(1,0,['field','Nhập liệu hiện trường','phone']);
+
+const INP=()=>!!(window.BIZ&&BIZ.isInput());
+const num=v=>{ const s=String(v==null?'':v).trim().replace(/\s/g,''); if(!s) return 0; return +(s.includes(',')&&!s.includes('.')?s.replace(',','.'):s.replace(/,/g,''))||0; };
+const int=v=>+String(v==null?'':v).replace(/[^\d]/g,'')||0;
+const r3=n=>Math.round(n*1000)/1000;
+
+/* ---- Quy trình theo ngành ---- */
+function flows(){
+  const F=INP()?[
+    ['sell','Đơn bán, giao hàng','Bán cho đại lý, cửa hàng, nông dân. Xem tồn và hạn dùng, chụp phiếu giao có chữ ký khách.','out','create_outbound'],
+    ['recv','Nhận hàng nhập kho','Nhận hàng từ công ty, nhà phân phối: số hóa đơn GTGT, LOT, ngày SX, hạn dùng, ảnh hóa đơn và nhãn.','in','create_receipt'],
+  ]:[
+    ['buy','Phiếu cân thu mua','Cân hàng tại vườn, cộng nhiều lần cân, trừ bì; chụp phiếu cân, CCCD người bán.','in','create_receipt'],
+    ['sell','Phiếu xuất, giao hàng','Xuất bán nội địa hoặc giao cho khách, chụp biên bản giao nhận.','out','create_outbound'],
+  ];
+  return F.filter(f=>can(f[4]));
+}
+const STEPS={
+  fresh:['Cân hàng tại vườn, ghi từng lần cân','Chụp phiếu cân, CCCD người bán, biên bản','Gửi về văn phòng','Thủ kho nhận hàng, kế toán duyệt, ghi sổ, thanh toán'],
+  input:['Nhận đơn của đại lý, nông dân','Kiểm tồn, hạn dùng trước khi giao','Giao hàng, chụp phiếu giao có chữ ký','Gửi về: kế toán xuất hóa đơn, ghi sổ, theo dõi công nợ'],
+};
+const PHOTO={
+  buy:[['photo','Ảnh phiếu cân, lô hàng',1],['delivery','Biên bản giao nhận, CCCD người bán',1],['contract','Giấy bán hàng / hợp đồng',0]],
+  recv:[['invoice','Hóa đơn GTGT',1],['delivery','Phiếu giao hàng',1],['photo','Ảnh nhãn, lô hàng',0],['cert','CO/CQ, giấy hợp quy',0]],
+  sell:[['delivery','Phiếu giao hàng có chữ ký khách',1],['photo','Ảnh hàng giao',0]],
+};
+const KIND={buy:'receipts',recv:'receipts',sell:'outbounds'};
+
+/* ---- Bản nháp trên máy ---- */
+const LK=()=>'sf.fd.'+((typeof TENANT!=='undefined'&&TENANT&&TENANT.code)||'')+'.'+(me().id||'');
+const PH={}; // ảnh chờ gửi: PH[cat] = [{file,url}]
+function st(){ if(!UI.fd){ let v=null; try{ v=JSON.parse(localStorage.getItem(LK())||'null'); }catch(e){} UI.fd=Object.assign({tab:'new',flow:null,f:null,done:null},v||{}); } return UI.fd; }
+function keep(){ const s=st(); try{ if(s.flow&&s.f) localStorage.setItem(LK(),JSON.stringify({flow:s.flow,f:s.f,tab:'new'})); else localStorage.removeItem(LK()); }catch(e){} }
+const actWh=()=>S.warehouses.filter(w=>w.status==='Active');
+function blank(flow){
+  const w=(actWh()[0]||{}).id||'', l={productId:'',qty:'',price:''};
+  if(flow==='buy') return {date:todayISO(),warehouseId:w,supplierId:'',pay:'Tiền mặt',note:'',lines:[Object.assign({},l,{weighs:[],tare:''})]};
+  if(flow==='recv') return {date:todayISO(),warehouseId:w,supplierId:'',invoiceNo:'',invoiceDate:todayISO(),note:'',lines:[Object.assign({},l,{lot:'',mfgDate:'',expDate:''})]};
+  return {date:todayISO(),warehouseId:w,customerId:'',pay:'Công nợ',note:'',lines:[l]};
+}
+const lineQty=(flow,l)=>flow==='buy'?Math.max(0,r3((l.weighs||[]).reduce((s,x)=>s+num(x),0)-num(l.tare))):num(l.qty);
+
+/* ---- Gợi ý ---- */
+function lastPrice(flow,pid,partner){
+  const k=KIND[flow], list=S.docs[k].filter(d=>d.status!=='CANCELLED').sort((a,b)=>a.date<b.date?1:-1);
+  const pick=ds=>{ for(const d of ds){ const l=d.lines.find(x=>x.productId===pid&&+x.price>0); if(l) return +l.price; } return 0; };
+  return (partner&&pick(list.filter(d=>(flow==='sell'?d.customerId:d.supplierId)===partner)))||pick(list);
+}
+const openL=(pid,wid)=>allLayers(S).filter(L=>L.remaining>0&&L.productId===pid&&(!wid||L.warehouseId===wid)).sort((a,b)=>a.receiptDate<b.receiptDate?-1:a.receiptDate>b.receiptDate?1:a.seq-b.seq);
+const unitOf=pid=>(prod(pid)||{}).unit||'';
+const prodList=()=>S.products.filter(p=>p.status==='Active');
+
+/* ---- Giao diện ---- */
+const sel=(k,list,v,blankL,extra)=>'<select data-fd="'+k+'"'+(extra||'')+'>'+opt(list,v,blankL)+'</select>';
+const inp=(k,v,o)=>{ o=o||{}; return '<input data-fd="'+k+'" value="'+esc(v==null?'':v)+'"'+(o.type?' type="'+o.type+'"':'')+(o.im?' inputmode="'+o.im+'"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+(o.cls?' class="'+o.cls+'"':'')+(o.ro?' disabled':'')+'>'; };
+const fld=(l,html,req,w)=>'<label class="fd-f'+(w?' '+w:'')+'"><span>'+l+(req?' <em>*</em>':'')+'</span>'+html+'</label>';
+
+function vHome(){
+  const s=st(), F=flows(), mode=INP()?'input':'fresh';
+  const steps='<div class="fd-flow">'+STEPS[mode].map((t,i)=>'<div><b>'+(i+1)+'</b><span>'+esc(t)+'</span></div>').join('')+'</div>';
+  const draft=s.flow&&s.f?'<button class="fd-resume" data-act="fdOpen" data-a="'+s.flow+'">'+ico('log')+'<span><b>Đang nhập dở: '+esc((F.find(x=>x[0]===s.flow)||[,''])[1])+'</b><small>Bấm để nhập tiếp. Bản nháp được giữ trên máy này.</small></span>'+ico('chev')+'</button>':'';
+  return '<div class="fd-hero"><h1>Nhập liệu hiện trường</h1><p>'+esc(BIZ?BIZ.label():'')+'</p></div>'+draft
+    +(F.length?'<div class="fd-tiles">'+F.map(([k,t,d,ic])=>'<button class="fd-tile" data-act="fdNew" data-a="'+k+'"><i>'+ico(ic)+'</i><span><b>'+esc(t)+'</b><small>'+esc(d)+'</small></span></button>').join('')+'</div>'
+      :'<div class="alert warn">Tài khoản chưa được cấp quyền tạo phiếu nhập hoặc phiếu xuất. Nhờ quản trị viên cấp quyền.</div>')
+    +'<div class="panel fd-p"><div class="ph"><h2>Quy trình '+(mode==='input'?'bán hàng, nhận hàng':'thu mua')+'</h2></div><div class="pb">'+steps+'</div></div>'
+    +(isAdm()?adminBox():'');
+}
+function adminBox(){
+  const rs=roleTpl(), have=rs.filter(r=>S.roles[r[0]]);
+  return '<div class="panel fd-p"><div class="ph"><h2>Dành cho quản trị viên</h2></div><div class="pb"><p class="hint" style="margin:0 0 10px">Tạo vai trò mẫu cho nhân viên hiện trường, sau đó vào Nhân sự & tài khoản để tạo tài khoản và gán vai trò. Nhân viên đăng nhập trên điện thoại sẽ vào thẳng màn này.</p>'
+    +rs.map(([n,ps,d])=>'<div class="fd-role"><span><b>'+esc(n)+'</b><small>'+esc(d)+' · Quyền: '+ps.map(p=>PERMS[p]||p).join(', ')+'</small></span>'+(S.roles[n]?'<span class="pill ok">Đã có</span>':'<button class="btn sm p" data-act="fdRole" data-a="'+esc(n)+'">Tạo vai trò</button>')+'</div>').join('')
+    +(have.length?'<p style="margin:10px 0 0"><a class="btn sm" href="/admin/accounts">'+ico('users')+'Mở Nhân sự & tài khoản</a></p>':'')+'</div></div>';
+}
+function roleTpl(){
+  return INP()?[['Bán hàng hiện trường',['field','create_outbound'],'Nhân viên bán hàng, giao hàng cho đại lý, nông dân'],['Thủ kho hiện trường',['field','create_receipt'],'Nhận hàng nhập kho tại kho, cửa hàng']]
+    :[['Thu mua hiện trường',['field','create_receipt'],'Nhân viên cân hàng, thu mua tại vườn'],['Giao hàng hiện trường',['field','create_outbound'],'Nhân viên xuất hàng, giao cho khách']];
+}
+
+function vForm(){
+  const s=st(), flow=s.flow, f=s.f, F=flows().find(x=>x[0]===flow); if(!F||!f) { s.flow=null; s.f=null; keep(); return vHome(); }
+  const isSell=flow==='sell', parts=isSell?S.customers:S.suppliers, pk=isSell?'customerId':'supplierId';
+  const pOpts=parts.filter(x=>x.status==='Active'||x.id===f[pk]).map(x=>({v:x.id,l:x.name+(x.phone?' · '+x.phone:'')}));
+  const whO=actWh().map(w=>({v:w.id,l:w.code+' – '+w.name}));
+  const P=prodList().map(p=>({v:p.id,l:p.name+' ('+p.unit+')'}));
+  let tot=0, tq=0;
+  const lines=f.lines.map((l,i)=>{ const q=lineQty(flow,l), amt=q*int(l.price); tot+=amt; tq+=q; const u=unitOf(l.productId);
+    let body=fld('Sản phẩm',sel('l.'+i+'.productId',P,l.productId,'— chọn sản phẩm —',' data-rr="1"'),1,'w2');
+    if(flow==='buy'){
+      body+='<div class="fd-f w2"><span>Các lần cân ('+(u||'kg')+') <em>*</em></span><div class="fd-wl">'+(l.weighs||[]).map((w,j)=>'<span class="fd-w">'+fq(num(w))+'<button data-act="fdWDel" data-a="'+i+'" data-b="'+j+'" aria-label="Xóa lần cân">'+ico('x')+'</button></span>').join('')
+        +'</div><div class="fd-wadd"><input data-fdw="'+i+'" inputmode="decimal" placeholder="Nhập số cân rồi bấm Enter / +" autocomplete="off"><button class="btn p" data-act="fdWAdd" data-a="'+i+'" aria-label="Thêm lần cân">'+ico('plus')+'</button></div>'
+        +'<small class="hint">'+(l.weighs||[]).length+' lần cân · tổng '+fq(r3((l.weighs||[]).reduce((s,x)=>s+num(x),0)))+'</small></div>'
+        +fld('Trừ bì, tạp chất ('+(u||'kg')+')',inp('l.'+i+'.tare',l.tare,{im:'decimal',ph:'0'}))
+        +'<div class="fd-f"><span>Khối lượng tính tiền</span><b class="fd-big">'+fq(q)+' '+esc(u||'kg')+'</b></div>';
+    } else {
+      body+=fld('Số lượng'+(u?' ('+u+')':''),inp('l.'+i+'.qty',l.qty,{im:'decimal',ph:'0'}),1);
+    }
+    body+=fld('Đơn giá (đ/'+(u||'đv')+')',inp('l.'+i+'.price',l.price?fm(int(l.price)):'',{im:'numeric',ph:'0',cls:'fd-money'}))+'<div class="fd-f"><span>Thành tiền</span><b class="fd-big">'+fm(amt)+' đ</b></div>';
+    if(flow==='recv') body+=fld('Số LOT',inp('l.'+i+'.lot',l.lot,{ph:'Để trống thì tự sinh'}))+fld('Ngày sản xuất',inp('l.'+i+'.mfgDate',l.mfgDate,{type:'date'}))+fld('Hạn dùng',inp('l.'+i+'.expDate',l.expDate,{type:'date'}),BIZ.isChem(prod(l.productId)));
+    if(isSell&&l.productId){ const av=availQty(l.productId,f.warehouseId), L=openL(l.productId,f.warehouseId), t=todayISO();
+      const exp=L.filter(x=>x.expDate&&x.expDate<t), first=L[0];
+      body+='<div class="fd-f w2"><div class="fd-av'+(q>av?' bad':'')+'">Tồn khả dụng: <b>'+fq(av)+' '+esc(u)+'</b>'+(first?' · LOT xuất trước: '+esc(first.lot)+(first.expDate?' (HSD '+fd(first.expDate)+')':''):'')+(q>av?'<br>Vượt tồn, phiếu sẽ không ghi sổ được.':'')
+        +(exp.length?'<br><b>Có '+exp.length+' LOT đã hết hạn trong kho.</b> Báo kho tách riêng, không giao cho khách.':'')+'</div></div>'; }
+    return '<div class="fd-line"><div class="fd-lh"><b>Dòng '+(i+1)+'</b>'+(f.lines.length>1?'<button class="btn sm ghost" data-act="fdLDel" data-a="'+i+'">'+ico('trash')+'Bỏ dòng</button>':'')+'</div><div class="fd-g">'+body+'</div></div>'; }).join('');
+  const head='<div class="fd-g">'
+    +fld(isSell?'Khách hàng':'Nhà cung cấp / người bán','<div class="fd-pick">'+sel(pk,pOpts,f[pk],isSell?'— chọn khách hàng —':'— chọn người bán —')+(can('master')||can('field')?'<button class="btn" data-act="fdParty" aria-label="Thêm mới">'+ico('plus')+'</button>':'')+'</div>',1,'w2')
+    +fld(isSell?'Kho xuất':'Kho nhận',sel('warehouseId',whO,f.warehouseId,'— chọn kho —',' data-rr="1"'),1)+fld('Ngày',inp('date',f.date,{type:'date'}),1)
+    +(flow==='recv'?fld('Số hóa đơn GTGT',inp('invoiceNo',f.invoiceNo,{ph:'VD: 0001234'}),1)+fld('Ngày hóa đơn',inp('invoiceDate',f.invoiceDate,{type:'date'})):'')
+    +(flow!=='recv'?fld(flow==='buy'?'Thanh toán':'Hình thức thu',sel('pay',flow==='buy'?['Tiền mặt','Chuyển khoản','Công nợ']:['Công nợ','Tiền mặt','Chuyển khoản'],f.pay)):'')
+    +'</div>';
+  const photos=PHOTO[flow].map(([c,l,req])=>{ const L=PH[c]||[];
+    return '<div class="fd-ph"><div class="fd-phh"><span>'+esc(l)+(req?' <em>bắt buộc</em>':'')+'</span><label class="btn sm">'+ico('camera')+'Chụp / chọn<input type="file" accept="image/*,application/pdf" multiple data-fdph="'+c+'" hidden></label></div>'
+      +(L.length?'<div class="fd-thumbs">'+L.map((x,j)=>'<span class="fd-th">'+(x.url?'<img src="'+x.url+'" alt="">':'<i>PDF</i>')+'<button data-act="fdPhDel" data-a="'+c+'" data-b="'+j+'" aria-label="Bỏ ảnh">'+ico('x')+'</button></span>').join('')+'</div>':'')+'</div>'; }).join('');
+  const msgs=s.msgs&&s.msgs.length?'<div class="alert bad" role="alert"><ul>'+s.msgs.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul></div>':'';
+  return '<div class="fd-top"><button class="btn ghost" data-act="fdHome">'+ico('back')+'Quay lại</button><h1>'+esc(F[1])+'</h1></div>'+msgs
+    +'<div class="panel fd-p"><div class="pb">'+head+'</div></div>'
+    +'<div class="panel fd-p"><div class="ph"><h2>Hàng hóa</h2></div><div class="pb">'+lines+'<button class="btn fd-addl" data-act="fdLAdd">'+ico('plus')+'Thêm dòng hàng</button></div></div>'
+    +'<div class="panel fd-p"><div class="ph"><h2>Ảnh chứng từ</h2><span class="hint">Ảnh tự nén, tải lên khi gửi</span></div><div class="pb">'+photos+'</div></div>'
+    +'<div class="panel fd-p"><div class="pb">'+fld('Ghi chú',inp('note',f.note,{ph:'Biển số xe, người giao, ghi chú khác…'}),0,'w2')+'</div></div>'
+    +'<div class="fd-bar"><div><small>'+fq(r3(tq))+' · '+f.lines.filter(l=>l.productId).length+' mặt hàng</small><b>'+fm(tot)+' đ</b></div>'
+    +'<button class="btn" data-act="fdSend" data-a="draft"'+(s.busy?' disabled':'')+'>Lưu nháp</button><button class="btn p" data-act="fdSend" data-a="send"'+(s.busy?' disabled':'')+'>'+(s.busy?'Đang gửi…':'Gửi về')+'</button></div>';
+}
+
+function vDone(){
+  const s=st(), x=s.done; const k=x.k;
+  return '<div class="fd-ok">'+ico('check')+'<h1>'+(x.sent?'Đã gửi về văn phòng':'Đã lưu nháp')+'</h1><p>Phiếu <b>'+esc(x.no)+'</b>'+(x.up?' · '+x.up+' ảnh đã tải lên':'')+(x.err?'<br><span class="failc">'+esc(x.err)+'</span>':'')+'</p>'
+    +'<div class="fd-oka"><button class="btn p" data-act="fdNew" data-a="'+x.flow+'">'+ico('plus')+'Lập phiếu mới</button><a class="btn" href="#/doc/'+k+'/'+x.id+'">Xem phiếu</a><button class="btn ghost" data-act="fdTab" data-a="mine">Phiếu của tôi</button></div></div>';
+}
+
+function vMine(){
+  const name=me().name, from=addD(todayISO(),-30), F=window.DOC_FILES; if(F&&!F.ready()) F.loadSum();
+  const rows=['receipts','outbounds'].flatMap(k=>S.docs[k].filter(d=>d.createdBy===name&&d.date>=from).map(d=>({k,d}))).sort((a,b)=>(b.d.createdAt||b.d.date)<(a.d.createdAt||a.d.date)?-1:1).slice(0,60);
+  const s=st();
+  return '<div class="fd-hero"><h1>Phiếu của tôi</h1><p>30 ngày gần nhất · '+rows.length+' phiếu</p></div>'
+    +(rows.length?rows.map(({k,d})=>{ const p=k==='outbounds'?cus(d.customerId):sup(d.supplierId), ms=F&&F.ready()?F.missing(k,d):[], open=s.open===k+'/'+d.id;
+      return '<div class="fd-doc'+(open?' on':'')+'"><button class="fd-dh" data-act="fdDoc" data-a="'+k+'/'+d.id+'"><span><b>'+esc(d.no)+'</b> '+pill(d.status,d)+'<small>'+fd(d.date)+' · '+esc((p||{}).name||'')+' · '+fq(d.lines.reduce((t,l)=>t+(+l.qty||0),0))+'</small>'+(ms&&ms.length?'<small class="failc">Thiếu: '+ms.map(c=>F.label(c)).join(', ')+'</small>':'')+'</span>'+ico('chev')+'</button>'
+        +(open?'<div class="fd-dx"><div class="fd-dxa"><label class="btn sm">'+ico('camera')+'Bổ sung ảnh<input type="file" accept="image/*,application/pdf" multiple data-fdadd="'+k+'/'+d.id+'" hidden></label>'
+          +'<select data-fdcat="'+k+'/'+d.id+'">'+opt((PHOTO[k==='outbounds'?'sell':INP()?'recv':'buy']).map(x=>({v:x[0],l:x[1]})),s.cat&&s.cat[k+'/'+d.id])+'</select></div>'
+          +(d.status==='DRAFT'&&S.settings.requireApproval&&can(k==='outbounds'?'create_outbound':'create_receipt')?'<button class="btn sm p" data-act="fdSubmit" data-a="'+k+'/'+d.id+'">Gửi duyệt</button> ':'')
+          +'<a class="btn sm" href="#/doc/'+k+'/'+d.id+'">Mở phiếu đầy đủ</a></div>':'')+'</div>'; }).join(''):'<div class="panel fd-p"><div class="pb">'+empty('Chưa có phiếu nào','Phiếu bạn lập trong 30 ngày sẽ hiện ở đây.')+'</div></div>');
+}
+
+function vStockQ(){
+  const s=st(), q=(s.q||'').trim().toLowerCase(), fold=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').toLowerCase(), fq0=fold(q), t=todayISO();
+  const ps=prodList().filter(p=>!q||fold(p.name+' '+p.code).includes(fq0)).map(p=>({p,L:openL(p.id)})).filter(x=>x.L.length||q).slice(0,40);
+  return '<div class="fd-hero"><h1>Tra tồn kho</h1><p>'+(INP()?'Tồn và hạn dùng từng LOT':'Tồn theo LOT, số ngày đã nhập')+'</p></div>'
+    +'<div class="fd-search">'+ico('search')+'<input data-fdq="1" type="search" value="'+esc(s.q||'')+'" placeholder="Tìm sản phẩm…"></div>'
+    +(ps.length?ps.map(({p,L})=>{ const tot=L.reduce((a,x)=>a+x.remaining,0);
+      return '<div class="panel fd-p fd-stk"><div class="pb"><div class="fd-sh"><b>'+esc(p.name)+'</b><span>'+fq(tot)+' '+esc(p.unit)+'</span></div>'
+        +(L.length?L.slice(0,6).map(x=>{ const w=wh(x.warehouseId)||{}, ex=x.expDate&&x.expDate<t, soon=x.expDate&&!ex&&x.expDate<=addD(t,+S.settings.expiryWarnDays||90);
+          return '<div class="fd-lot"><span>'+esc(x.lot)+'<small>'+esc(w.code||'')+(x.location?' · '+esc(x.location):'')+'</small></span><span>'+fq(x.remaining)+'</span><span class="'+(ex?'failc':soon?'warnc':'hint')+'">'+(x.expDate?(ex?'Hết hạn ':'HSD ')+fd(x.expDate):daysBetween(x.receiptDate,t)+' ngày')+'</span></div>'; }).join('')+(L.length>6?'<small class="hint">… và '+(L.length-6)+' LOT khác</small>':''):'<small class="hint">Hết hàng</small>')+'</div></div>'; }).join(''):empty('Không tìm thấy sản phẩm'));
+}
+const addD=(iso,n)=>{ const d=new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
+
+function vField(){
+  const s=st(); let body;
+  if(s.tab==='mine') body=vMine(); else if(s.tab==='stock') body=vStockQ(); else if(s.done) body=vDone(); else if(s.flow) body=vForm(); else body=vHome();
+  const tabs=[['new','Nhập mới','plus'],['mine','Của tôi','log'],['stock','Tra tồn','box']];
+  return '<div class="fd">'+body+'</div><nav class="fd-tabs">'+tabs.map(([k,l,i])=>'<button class="'+(s.tab===k?'on':'')+'" data-act="fdTab" data-a="'+k+'">'+ico(i)+'<span>'+l+'</span></button>').join('')+'</nav>';
+}
+
+/* ---- Điều hướng ---- */
+const _view=view;
+view=function(r){ if(r[0]==='field') return vField(); if(fieldOnly()&&(!r[0]||r[0]==='dashboard')) return vField(); return _view(r); };
+const _titleOf=titleOf;
+titleOf=function(){ return ROUTE[0]==='field'||(fieldOnly()&&(!ROUTE[0]||ROUTE[0]==='dashboard'))?'Hiện trường':_titleOf(); };
+const _after=typeof afterRender==='function'?afterRender:null;
+afterRender=function(){ if(_after) _after.apply(this,arguments); document.body.classList.toggle('fd-on',!!document.querySelector('#page .fd')); };
+
+/* ---- Nhập liệu ---- */
+function setPath(k,v){ const f=st().f; if(!f) return; const p=k.split('.'); if(p[0]==='l'){ const l=f.lines[+p[1]]; if(l) l[p[2]]=v; } else f[p[0]]=v; }
+document.addEventListener('input',e=>{ const t=e.target; if(!t||!t.dataset) return;
+  if(t.dataset.fdq){ st().q=t.value; clearTimeout(vStockQ.t); vStockQ.t=setTimeout(()=>{ render(); const i=document.querySelector('[data-fdq]'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250); return; }
+  const k=t.dataset.fd; if(k===undefined||t.tagName==='SELECT') return;
+  let v=t.value; if(t.classList.contains('fd-money')){ const n=int(v); v=n?String(n):''; const pos=t.value.length; t.value=n?fm(n):''; try{ t.setSelectionRange(t.value.length,t.value.length); }catch(_){} }
+  setPath(k,v); keep(); });
+document.addEventListener('change',e=>{ const t=e.target; if(!t||!t.dataset) return;
+  if(t.dataset.fdph){ addPhotos(t.dataset.fdph,t.files); t.value=''; return; }
+  if(t.dataset.fdadd){ upMore(t.dataset.fdadd,t.files); t.value=''; return; }
+  if(t.dataset.fdcat){ const s=st(); s.cat=Object.assign({},s.cat,{[t.dataset.fdcat]:t.value}); return; }
+  const k=t.dataset.fd; if(k===undefined) return;
+  let v=t.value; if(t.classList.contains('fd-money')) v=String(int(v)||'');
+  setPath(k,v); const s=st(), f=s.f;
+  const m=/^l\.(\d+)\.(productId|mfgDate)$/.exec(k);
+  if(m&&f){ const l=f.lines[+m[1]];
+    if(m[2]==='productId'&&!int(l.price)){ const pr=lastPrice(s.flow,l.productId,f[s.flow==='sell'?'customerId':'supplierId']); if(pr) l.price=String(pr); }
+    if(s.flow==='recv'&&l.mfgDate&&!l.expDate){ const n=+(prod(l.productId)||{}).shelfMonths; if(n>0){ const d=new Date(l.mfgDate+'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth()+n); l.expDate=d.toISOString().slice(0,10); } } }
+  keep(); if(t.tagName==='SELECT'||t.dataset.rr||m||/\.(tare|qty|price)$/.test(k)||k==='warehouseId') render(); });
+document.addEventListener('keydown',e=>{ const t=e.target; if(!t||!t.dataset||t.dataset.fdw===undefined) return; if(e.key==='Enter'){ e.preventDefault(); addWeigh(+t.dataset.fdw,t.value); } });
+function addWeigh(i,v){ const f=st().f, l=f&&f.lines[i]; if(!l) return; const n=num(v); if(!(n>0)){ toast('Nhập số cân lớn hơn 0.',true); return; }
+  l.weighs=(l.weighs||[]).concat(String(n)); keep(); render(); const x=document.querySelector('[data-fdw="'+i+'"]'); if(x) x.focus(); }
+
+async function addPhotos(cat,files){
+  const F=window.DOC_FILES; const L=PH[cat]=PH[cat]||[];
+  const room=Math.max(0,3-L.length), list=[...files]; if(list.length>room) toast('Mỗi nhóm tối đa 3 ảnh.',true);
+  for(const f0 of list.slice(0,room)){ try{ const f=F&&F.prep?await F.prep(f0):f0; if(f) L.push({file:f,url:/^image\//.test(f.type)?URL.createObjectURL(f):''}); }catch(e){ toast(e.message||String(e),true); } }
+  render(); }
+async function upMore(kid,files){ const [k,id]=kid.split('/'), s=st(); const cat=(s.cat&&s.cat[kid])||PHOTO[k==='outbounds'?'sell':INP()?'recv':'buy'][0][0]; const F=window.DOC_FILES; let n=0;
+  toast('Đang tải ảnh…'); try{ for(const f0 of [...files].slice(0,3)){ const f=await F.prep(f0); if(f){ await F.post(k,id,cat,f,3); n++; } } toast('Đã bổ sung '+n+' ảnh'); F.loadSum(); }catch(e){ toast(e.message||String(e),true); } render(); }
+
+/* ---- Gửi phiếu ---- */
+function toDoc(flow,f){
+  const d={date:f.date,warehouseId:f.warehouseId,note:f.note||'',lines:[]};
+  f.lines.forEach(l=>{ if(!l.productId) return; const q=lineQty(flow,l); const x={productId:l.productId,qty:q?String(q):'',price:l.price?String(int(l.price)):''};
+    if(flow==='buy'){ x.weighs=(l.weighs||[]).map(num); x.tare=num(l.tare); x.lot=''; x.location=''; x.mfgDate=''; x.expDate=''; }
+    if(flow==='recv'){ x.lot=l.lot||''; x.location=''; x.mfgDate=l.mfgDate||''; x.expDate=l.expDate||''; }
+    d.lines.push(x); });
+  if(flow==='sell'){ d.customerId=f.customerId; d.outType='Sales'; d.refNo=''; if(f.pay&&f.pay!=='Công nợ') d.note=(d.note?d.note+' · ':'')+'Thu '+f.pay.toLowerCase(); }
+  else { d.supplierId=f.supplierId; d.invoiceNo=flow==='recv'?f.invoiceNo||'':''; d.invoiceDate=flow==='recv'?f.invoiceDate||'':''; d.deliverer=''; d.no='';
+    if(flow==='recv') d.purchaseDoc='invoice';
+    if(flow==='buy'){ const w=f.lines.filter(l=>l.productId&&(l.weighs||[]).length).map(l=>(prod(l.productId)||{}).name+': '+(l.weighs||[]).map(x=>fq(num(x))).join(' + ')+(num(l.tare)?' − bì '+fq(num(l.tare)):''));
+      d.note=[f.note,w.length?'Cân: '+w.join('; '):'',f.pay?'Thanh toán: '+f.pay:''].filter(Boolean).join(' · '); d.payMethod=f.pay; } }
+  // LOT để trống: tự sinh theo mã người bán + ngày (sản phẩm theo dõi LOT bắt buộc có LOT).
+  if(flow!=='sell'){ const used=new Set(allLayers(S).map(L=>L.lot).concat(S.docs.receipts.flatMap(r=>r.lines.map(l=>l.lot)))), pre=String((sup(f.supplierId)||{}).code||'LOT').replace(/[^\w-]/g,'')+'-'+String(f.date||todayISO()).slice(2).replace(/-/g,'');
+    let n=1; d.lines.forEach(x=>{ if(String(x.lot||'').trim()) return; let c; do{ c=pre+'-'+String(n++).padStart(2,'0'); }while(used.has(c)); used.add(c); x.lot=c; }); }
+  d.fieldBy=me().name; d.fieldAt=new Date().toISOString();
+  return d;
+}
+function check(flow,f,send){
+  const e=[], isSell=flow==='sell';
+  if(!(isSell?f.customerId:f.supplierId)) e.push(isSell?'Chọn khách hàng.':'Chọn nhà cung cấp / người bán.');
+  if(!f.warehouseId) e.push('Chọn kho.'); if(!f.date) e.push('Chọn ngày.');
+  const L=f.lines.filter(l=>l.productId); if(!L.length) e.push('Chọn ít nhất một sản phẩm.');
+  L.forEach((l,i)=>{ if(!(lineQty(flow,l)>0)) e.push('Dòng '+(f.lines.indexOf(l)+1)+': '+(flow==='buy'?'chưa có lần cân nào (hoặc trừ bì lớn hơn tổng cân).':'số lượng phải lớn hơn 0.')); });
+  if(send){
+    if(flow==='recv'){ if(!String(f.invoiceNo||'').trim()) e.push('Nhập số hóa đơn GTGT.'); L.forEach(l=>{ if(BIZ.isChem(prod(l.productId))&&!l.expDate) e.push((prod(l.productId)||{}).name+': nhập hạn dùng in trên bao bì.'); }); }
+    PHOTO[flow].filter(x=>x[2]).forEach(([c,l])=>{ if(!(PH[c]||[]).length) e.push('Chụp ảnh: '+l+'.'); });
+  }
+  return e;
+}
+async function send(mode){
+  const s=st(), flow=s.flow, f=s.f, k=KIND[flow]; if(!f||s.busy) return;
+  const sendIt=mode==='send'; const e=check(flow,f,sendIt); s.msgs=e; if(e.length){ render(); document.getElementById('page').scrollTop=0; return; }
+  s.busy=true; render();
+  let d=null, err='';
+  try{
+    ED=makeED(k,'new'); Object.assign(ED.doc,toDoc(flow,f)); d=ensureSaved();
+    if(!d){ s.msgs=ED.msgs.slice(); ED=null; s.busy=false; render(); return; }
+    if(sendIt&&S.settings.requireApproval){ const ve=validateDoc(S,k,d); if(ve.length) err='Phiếu đã lưu nháp nhưng chưa gửi duyệt được: '+ve[0];
+      else { const r=changeStatus(S,k,d,'SUBMITTED',{user:me().name}); if(r.ok) aud('Gửi duyệt',d.no,'Nháp','Chờ duyệt','Hiện trường'); else err=r.messages[0]; } }
+    ED=null; save();
+  }catch(x){ console.error(x); if(window.SF_LOG) SF_LOG(x,'field:send'); err=x.message; ED=null; }
+  if(!d){ s.busy=false; s.msgs=[err||'Không lưu được phiếu.']; render(); return; }
+  // Ảnh: chứng từ vừa lưu cần vài giây để đồng bộ lên máy chủ, post() tự thử lại khi gặp 404.
+  let up=0; const F=window.DOC_FILES;
+  for(const [c] of PHOTO[flow]) for(const x of (PH[c]||[])){ try{ await F.post(k,d.id,c,x.file,8); up++; }catch(z){ err=err||('Chưa tải được ảnh: '+(z.message||z)+'. Vào Phiếu của tôi để bổ sung.'); } }
+  Object.keys(PH).forEach(c=>{ (PH[c]||[]).forEach(x=>x.url&&URL.revokeObjectURL(x.url)); delete PH[c]; });
+  if(F&&F.loadSum) F.loadSum();
+  s.done={flow,k,id:d.id,no:d.no,sent:sendIt,up,err}; s.flow=null; s.f=null; s.busy=false; s.msgs=[]; keep(); render();
+}
+
+Object.assign(ACT,{
+  fdTab:d=>{ const s=st(); s.tab=d.a; if(d.a==='new') s.done=null; if(ROUTE[0]!=='field'&&!fieldOnly()) go('field'); else render(); },
+  fdHome:()=>{ const s=st(); s.flow=null; s.msgs=[]; render(); },
+  fdNew:d=>{ const s=st(); if(s.flow&&s.f&&s.flow!==d.a&&(s.f.lines||[]).some(l=>l.productId)&&!confirm('Bỏ phiếu đang nhập dở?')) return;
+    s.done=null; s.tab='new'; if(s.flow!==d.a||!s.f){ s.flow=d.a; s.f=blank(d.a); Object.keys(PH).forEach(c=>delete PH[c]); } s.msgs=[]; keep(); if(ROUTE[0]!=='field'&&!fieldOnly()) go('field'); else render(); },
+  fdOpen:d=>{ const s=st(); s.done=null; s.flow=d.a; render(); },
+  fdLAdd:()=>{ const s=st(); s.f.lines.push(blank(s.flow).lines[0]); keep(); render(); },
+  fdLDel:d=>{ const s=st(); s.f.lines.splice(+d.a,1); keep(); render(); },
+  fdWAdd:d=>{ const x=document.querySelector('[data-fdw="'+d.a+'"]'); addWeigh(+d.a,x?x.value:''); },
+  fdWDel:d=>{ const l=st().f.lines[+d.a]; l.weighs.splice(+d.b,1); keep(); render(); },
+  fdPhDel:d=>{ const L=PH[d.a]||[]; const x=L.splice(+d.b,1)[0]; if(x&&x.url) URL.revokeObjectURL(x.url); render(); },
+  fdSend:d=>send(d.a),
+  fdDoc:d=>{ const s=st(); s.open=s.open===d.a?null:d.a; render(); },
+  fdSubmit:d=>{ const [k,id]=d.a.split('/'), doc=S.docs[k].find(x=>x.id===id); if(!doc||doc.status!=='DRAFT') return; const ve=validateDoc(S,k,doc); if(ve.length){ toast(ve[0],true); return; }
+    const r=changeStatus(S,k,doc,'SUBMITTED',{user:me().name}); if(!r.ok){ toast(r.messages[0],true); return; } aud('Gửi duyệt',doc.no,'Nháp','Chờ duyệt','Hiện trường'); toast('Đã gửi duyệt '+doc.no); commit(); },
+  fdParty:()=>{ const s=st(), sell=s.flow==='sell', kinds=sell?(INP()?BIZ.CUS_KINDS_IN:['Nội địa','Xuất khẩu']):(INP()?BIZ.SUP_KINDS_IN:['Nhà vườn','Lái cá nhân','Hộ kinh doanh','Lái doanh nghiệp','Doanh nghiệp','Hợp tác xã']);
+    openModal({title:sell?'Thêm khách hàng':'Thêm người bán',html:'<div class="fg" style="grid-template-columns:1fr">'
+      +'<div class="f"><label class="req">Họ tên / tên đơn vị</label><input id="fdpN" autocomplete="off"></div><div class="f"><label>Số điện thoại</label><input id="fdpP" inputmode="tel"></div>'
+      +'<div class="f"><label>Loại</label><select id="fdpK">'+opt(kinds,kinds[0])+'</select></div>'
+      +(sell?'':'<div class="f"><label>Số CCCD (người bán cá nhân)</label><input id="fdpI" inputmode="numeric"></div>')+'<div class="f"><label>Địa chỉ</label><input id="fdpA"></div></div>',
+      actions:[{label:'Hủy',fn:closeModal},{label:'Thêm và chọn',cls:'p',fn:()=>{ const v=id=>((document.getElementById(id)||{}).value||'').trim(); const n=v('fdpN'); if(!n){ toast('Nhập họ tên.',true); return; }
+        const list=sell?S.customers:S.suppliers, pre=sell?'C':'S', code=nextCode(list,pre);
+        const o={id:nextId(S,pre),code,name:n,phone:v('fdpP'),kind:v('fdpK'),address:v('fdpA'),status:'Active',createdBy:me().name,createdAt:new Date().toISOString()}; if(!sell) o.idNo=v('fdpI');
+        list.push(o); aud('Tạo '+(sell?'khách hàng':'nhà cung cấp')+' (hiện trường)',code,'',n); s.f[sell?'customerId':'supplierId']=o.id; keep(); UI.modal=null; save(); render(); }}]});
+    setTimeout(()=>{ const i=document.getElementById('fdpN'); if(i) i.focus(); },50); },
+  fdRole:d=>{ if(!isAdm()) return; const t=roleTpl().find(x=>x[0]===d.a); if(!t||S.roles[t[0]]) return;
+    S.roles[t[0]]={perms:t[1].slice(),desc:t[2]}; aud('Tạo vai trò',t[0],'',t[1].join(', '),''); toast('Đã tạo vai trò '+t[0]); commit(); },
+});
+function nextCode(list,pre){ let mx=0; list.forEach(x=>{ const m=new RegExp('^'+pre+'(\\d+)$').exec(String(x.code||'')); if(m) mx=Math.max(mx,+m[1]); }); let n=mx+1, c; do{ c=pre+String(n).padStart(3,'0'); n++; }while(list.some(x=>x.code===c)); return c; }
+})();

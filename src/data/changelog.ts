@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.20.0',
+    date: '2026-12-15',
+    title: 'Nhập liệu hiện trường trên điện thoại cho cả 2 ngành',
+    changes: [
+      'Màn hình mới Tổng quan → Nhập liệu hiện trường, làm cho điện thoại: ô lớn, ít ô, chụp ảnh chứng từ ngay trên máy; 3 tab Nhập mới, Của tôi, Tra tồn.',
+      'Quyền mới "Nhập liệu hiện trường (điện thoại)" và vai trò mẫu theo ngành (Thu mua / Giao hàng hiện trường; Bán hàng / Thủ kho hiện trường), tạo bằng một nút. Tài khoản chỉ có quyền hiện trường đăng nhập là vào thẳng màn này.',
+      'Trái cây, nông sản: phiếu cân thu mua tại vườn, cộng nhiều lần cân, trừ bì, gợi ý đơn giá, thêm nhanh người bán kèm CCCD, bắt buộc ảnh phiếu cân và biên bản kèm CCCD; các lần cân lưu vào phiếu.',
+      'Phân bón, thuốc BVTV: đơn bán / giao hàng có tồn khả dụng, LOT xuất trước, hạn dùng và cảnh báo hàng hết hạn; nhận hàng nhập kho với số hóa đơn GTGT, LOT, ngày SX, hạn dùng tự điền, ảnh hóa đơn và phiếu giao.',
+      'Phiếu đang nhập được giữ trên máy khi tải lại trang hoặc mất sóng; LOT để trống tự sinh theo mã người bán và ngày; gửi về thì tự chuyển Chờ duyệt (nếu bật phê duyệt) và tải ảnh lên đúng nhóm hồ sơ.',
+      'Trang hướng dẫn: thêm mục Chọn ngành kinh doanh và chương Nhập liệu hiện trường trên điện thoại.',
+    ],
+  },
+  {
     version: '2.19.0',
     date: '2026-12-15',
     title: 'Chọn ngành kinh doanh: trái cây, nông sản hoặc phân bón, thuốc BVTV',

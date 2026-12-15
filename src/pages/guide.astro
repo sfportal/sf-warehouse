@@ -54,14 +54,25 @@ const parts: Part[] = [
     ],
   },
   {
-    id: 'approve', n: '5', h: 'Duyệt và ghi sổ', who: 'Quản lý, Kế toán',
+    id: 'field', n: '5', h: 'Nhập liệu hiện trường trên điện thoại', who: 'Thu mua, bán hàng, giao hàng, thủ kho tại hiện trường',
+    intro: 'Màn hình riêng cho người đứng ở vườn, ở kho, ở điểm giao hàng: ít ô, chữ to, chụp ảnh chứng từ ngay bằng điện thoại. Phiếu lập ở đây là phiếu nhập / phiếu xuất bình thường, văn phòng duyệt và ghi sổ như mọi phiếu khác.',
+    steps: [
+      { t: 'Tạo tài khoản hiện trường', d: ['Quản trị viên mở menu Tổng quan → Nhập liệu hiện trường. Khung "Dành cho quản trị viên" có nút tạo vai trò mẫu theo ngành: Thu mua hiện trường, Giao hàng hiện trường (trái cây, nông sản) hoặc Bán hàng hiện trường, Thủ kho hiện trường (phân bón, thuốc BVTV).', 'Vào Nhân sự & tài khoản, tạo tài khoản cho nhân viên và gán vai trò vừa tạo. Vai trò tự tạo cũng dùng được: tick quyền "Nhập liệu hiện trường (điện thoại)" cùng quyền tạo phiếu nhập hoặc phiếu xuất.', 'Tài khoản chỉ có quyền hiện trường (không có quyền duyệt, ghi sổ, cấu hình) đăng nhập là vào thẳng màn hiện trường.'] },
+      { t: 'Trái cây, nông sản: phiếu cân thu mua', d: ['Bấm "Phiếu cân thu mua", chọn người bán (chưa có thì bấm + để thêm nhanh tên, số điện thoại, CCCD), kho nhận, sản phẩm.', 'Gõ từng lần cân rồi bấm Enter hoặc nút +. Hệ thống cộng các lần cân, trừ bì, tạp chất ra khối lượng tính tiền. Đơn giá tự gợi ý theo lần mua gần nhất.', 'Chụp ảnh phiếu cân, lô hàng và biên bản giao nhận kèm CCCD người bán (bắt buộc), giấy bán hàng nếu có. Chọn hình thức thanh toán.', 'Bấm "Gửi về": phiếu nhập được tạo, chuyển Chờ duyệt nếu doanh nghiệp bật phê duyệt; ảnh tự tải lên đúng nhóm. Các lần cân được ghi lại trong phiếu để đối chiếu.'] },
+      { t: 'Phân bón, thuốc BVTV: đơn bán và nhận hàng', d: ['"Đơn bán, giao hàng": chọn khách (đại lý, cửa hàng, nông dân), sản phẩm, số lượng. Màn hình hiện tồn khả dụng, LOT sẽ xuất trước và hạn dùng; báo khi vượt tồn hoặc kho còn LOT đã hết hạn. Chụp phiếu giao có chữ ký khách rồi gửi về.', '"Nhận hàng nhập kho": nhập số hóa đơn GTGT, sản phẩm, số lượng, LOT, ngày sản xuất, hạn dùng (khai hạn dùng theo tháng ở sản phẩm thì tự điền). Chụp hóa đơn GTGT, phiếu giao hàng (bắt buộc), nhãn và CO/CQ nếu có.'] },
+      { t: 'Không lo mất dữ liệu đang nhập', d: ['Phiếu đang nhập được giữ trên máy: tải lại trang, mất sóng hay lỡ thoát ra vẫn nhập tiếp được. Ảnh chờ gửi giữ tới khi bấm Gửi về.', '"Lưu nháp" để lưu phiếu mà chưa cần đủ ảnh; "Gửi về" kiểm tra đủ thông tin và ảnh bắt buộc.'] },
+      { t: 'Phiếu của tôi, tra tồn', d: ['Tab "Của tôi" liệt kê phiếu bạn lập trong 30 ngày với trạng thái và hồ sơ còn thiếu. Bấm vào phiếu để bổ sung ảnh, gửi duyệt bản nháp hoặc mở phiếu đầy đủ.', 'Tab "Tra tồn" tìm sản phẩm, xem tồn từng LOT, vị trí, hạn dùng (phân bón, thuốc) hoặc số ngày đã nhập (trái cây).'] },
+    ],
+  },
+  {
+    id: 'approve', n: '6', h: 'Duyệt và ghi sổ', who: 'Quản lý, Kế toán',
     intro: 'Chứng từ đi theo luồng: Nháp → Gửi duyệt → Duyệt → Ghi sổ. Chỉ chứng từ đã ghi sổ mới làm thay đổi tồn kho, giá vốn và công nợ.',
     steps: [
       { t: 'Xử lý chứng từ chờ', d: ['Mở ô “Chờ duyệt / ghi sổ” trên Bảng tổng quan, hoặc danh sách chứng từ theo loại.', 'Quản lý bấm Duyệt; Kế toán bấm Ghi sổ. Nếu doanh nghiệp tắt bước duyệt, có thể ghi sổ thẳng từ bản nháp.'], img: '19-list', cap: 'Danh sách chứng từ với trạng thái từng phiếu.', tip: 'Chứng từ đã ghi sổ không sửa trực tiếp. Muốn sửa, hãy Đảo chứng từ rồi lập lại, hoặc dùng phiếu điều chỉnh.' },
     ],
   },
   {
-    id: 'debt', n: '6', h: 'Công nợ, thu và chi', who: 'Kế toán, người có quyền Công nợ',
+    id: 'debt', n: '7', h: 'Công nợ, thu và chi', who: 'Kế toán, người có quyền Công nợ',
     intro: 'Mỗi phiếu nhập đã ghi sổ tạo khoản phải trả cho nhà cung cấp; mỗi phiếu xuất tạo khoản phải thu từ khách hàng. Phiếu chi, phiếu thu làm giảm công nợ.',
     steps: [
       { t: 'Xem công nợ phải trả', d: ['Công nợ → Phải trả nhà cung cấp: tổng phát sinh, đã trả, còn nợ, quá hạn của từng nhà vườn, lái.', 'Bấm vào một dòng để xem chi tiết từng chứng từ.'], img: '14-payable', cap: 'Công nợ phải trả theo từng nhà cung cấp.' },
@@ -72,7 +83,7 @@ const parts: Part[] = [
     ],
   },
   {
-    id: 'admin', n: '7', h: 'Quản trị: nhân sự, vai trò, phiên bản', who: 'Chủ sở hữu, Quản trị viên',
+    id: 'admin', n: '8', h: 'Quản trị: nhân sự, vai trò, phiên bản', who: 'Chủ sở hữu, Quản trị viên',
     intro: 'Chủ doanh nghiệp tạo tài khoản cho nhân viên, gán vai trò. Có thể tạo bản lưu dữ liệu và khôi phục khi cần.',
     steps: [
       { t: 'Vai trò và quyền', d: ['Quản trị → Vai trò: xem, sửa hoặc tạo vai trò mới bằng cách tick quyền.', 'Mỗi người dùng gắn với một vai trò.'], img: '20-roles', cap: 'Bảng vai trò và quyền.' },
@@ -81,7 +92,7 @@ const parts: Part[] = [
     ],
   },
   {
-    id: 'tools', n: '8', h: 'Tìm nhanh, ký số, API và MCP', who: 'Mọi tài khoản; API & MCP: Quản trị viên',
+    id: 'tools', n: '9', h: 'Tìm nhanh, ký số, API và MCP', who: 'Mọi tài khoản; API & MCP: Quản trị viên',
     intro: 'Các công cụ hỗ trợ xử lý nghiệp vụ nhanh và kết nối hệ thống khác.',
     steps: [
       { t: 'Tìm kiếm thông minh', d: ['Bấm ô tìm kiếm trên đầu trang hoặc Ctrl+K: tìm chức năng, phiếu, khách hàng, nhà cung cấp, sản phẩm, LOT, container. Gõ không dấu vẫn khớp.', 'Gõ tiền tố để lọc: pn: phiếu nhập, px: phiếu xuất, kh: khách hàng, ncc: nhà cung cấp, sp: sản phẩm, lot: LOT, ct: container, cn: chức năng.'] },
