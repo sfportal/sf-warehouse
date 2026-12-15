@@ -4,8 +4,13 @@
 export const CAT_LABEL = {
   contract: 'Hợp đồng mua bán', cash: 'Chứng từ thanh toán tiền mặt', delivery: 'Biên bản giao nhận', invoice: 'Hóa đơn / bảng kê',
   photo: 'Ảnh hàng hóa, phiếu cân', bol: 'Vận đơn', vat: 'Hóa đơn giá trị gia tăng', commercial: 'Hóa đơn thương mại',
-  customs: 'Tờ khai hải quan', phyto: 'Giấy kiểm dịch thực vật', co: 'Giấy chứng nhận xuất xứ (C/O)', lab: 'Phiếu kiểm nghiệm', other: 'Khác',
+  customs: 'Tờ khai hải quan', phyto: 'Giấy kiểm dịch thực vật', co: 'Giấy chứng nhận xuất xứ (C/O)', lab: 'Phiếu kiểm nghiệm', cert: 'Chứng nhận chất lượng, hợp quy', other: 'Khác',
 };
+
+const CAT_LABEL_INPUT = { contract: 'Hợp đồng / đơn đặt hàng', delivery: 'Phiếu giao hàng / biên bản giao nhận', invoice: 'Hóa đơn GTGT đầu vào',
+  vat: 'Hóa đơn GTGT bán ra', photo: 'Ảnh hàng hóa, nhãn mác', bol: 'Phiếu gửi hàng, vận chuyển' };
+/** Nhãn nhóm tệp theo ngành của doanh nghiệp. */
+export const catLabel = (S, c) => (isInput(S) && CAT_LABEL_INPUT[c]) || CAT_LABEL[c] || c;
 
 // [khóa, nhãn, bắt buộc]
 export const EXPORT_FIELDS = [
@@ -25,7 +30,9 @@ export function supIsPerson(s) {
 const sup = (S, id) => (S.suppliers || []).find((x) => x.id === id);
 const cus = (S, id) => (S.customers || []).find((x) => x.id === id);
 export const isBk = (S, d) => (d.purchaseDoc ? d.purchaseDoc === 'bk02' : supIsPerson(sup(S, d.supplierId)));
-export const isExport = (S, o) => !!o && o.outType === 'Sales' && ((cus(S, o.customerId) || {}).kind === 'Xuất khẩu' || !!o.containerNo);
+/** Ngành phân bón, thuốc BVTV, vật tư nông nghiệp (S.settings.bizType = 'input'); mặc định là nông sản tươi. */
+export const isInput = (S) => ((S && S.settings) || {}).bizType === 'input';
+export const isExport = (S, o) => !isInput(S) && !!o && o.outType === 'Sales' && ((cus(S, o.customerId) || {}).kind === 'Xuất khẩu' || !!o.containerNo);
 
 function needCash(S, d) {
   const ps = (S.payments || []).filter((p) => p.type === 'PAY' && p.status !== 'CANCELLED' && (p.docIds || []).includes(d.id));
@@ -35,6 +42,11 @@ function needCash(S, d) {
 /** Nhóm tệp bắt buộc của một chứng từ. */
 export function reqCats(S, kind, d) {
   if (!d || d.status === 'CANCELLED') return [];
+  if (isInput(S)) {
+    if (kind === 'receipts') { const r = ['invoice', 'delivery']; if (needCash(S, d)) r.push('cash'); return r; }
+    if (kind === 'outbounds') return d.outType === 'Sales' ? ['delivery', 'vat'] : [];
+    return [];
+  }
   if (kind === 'receipts') { const r = ['contract', 'delivery', 'invoice']; if (needCash(S, d)) r.splice(1, 0, 'cash'); return r; }
   if (kind === 'outbounds') { if (d.outType !== 'Sales') return []; const r = ['contract', 'bol', 'delivery', 'vat']; if (isExport(S, d)) r.push('commercial', 'customs', 'phyto'); return r; }
   return [];

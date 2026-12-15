@@ -7,7 +7,8 @@ const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); if(v===
 const who=()=>((typeof TENANT!=='undefined'&&TENANT&&TENANT.code)||'')+'.'+((typeof ACCOUNT!=='undefined'&&ACCOUNT&&ACCOUNT.email)||me().name||'');
 const st=()=>(S.settings.setup=S.settings.setup&&typeof S.settings.setup==='object'?S.settings.setup:{});
 const pi=()=>S.settings.printInfo||{};
-const hasDur=()=>Array.isArray(S.settings.industries)&&S.settings.industries.includes('durian-cn');
+const INP=()=>!!(window.BIZ&&BIZ.isInput());
+const hasDur=()=>!INP()&&Array.isArray(S.settings.industries)&&S.settings.industries.includes('durian-cn');
 const act=a=>(a||[]).filter(x=>x.status!=='Inactive');
 
 /* ===================== THIẾT LẬP BAN ĐẦU ===================== */
@@ -17,15 +18,16 @@ function items(){
   const L=[
     ['company',1,'Thông tin doanh nghiệp / HTX','Tên, mã số thuế, địa chỉ, điện thoại. In ở góc trái các phiếu nhập, phiếu xuất, vận đơn, biên bản giao nhận, Bảng kê 02.',
       ()=>!!(String(pi().name||S.settings.company||'').trim()&&String(pi().tax||'').trim()&&String(pi().address||'').trim()),['Điền ngay bên dưới','#setup-company']],
-    ['industry',1,'Ngành hàng kinh doanh','Chọn ngành để bật tính năng phù hợp, ví dụ hồ sơ pháp lý xuất khẩu sầu riêng.',()=>Array.isArray(S.settings.industries)&&S.settings.industries.length>0,['Chọn ngành','#/admin/settings']],
+    ['industry',1,'Ngành kinh doanh','Trái cây tươi, nông sản sau chế biến hoặc phân bón, thuốc BVTV, vật tư nông nghiệp. Chứng từ, cảnh báo, bảng tổng quan theo ngành.',()=>!!S.settings.bizType||(Array.isArray(S.settings.industries)&&S.settings.industries.length>0),['Chọn ngay bên dưới','#setup-biz']],
     ['approval',1,'Quy trình duyệt chứng từ','Có bước phê duyệt (Nháp → Gửi duyệt → Duyệt → Ghi sổ) hay ghi sổ thẳng từ bản nháp.',()=>!!s.approval,['Chọn ngay bên dưới','#setup-approval']],
     ['warehouses',1,'Kho hàng và địa chỉ kho','Mỗi kho chạy FIFO riêng. Địa chỉ kho in ở góc phải chứng từ.',()=>act(S.warehouses).length>0&&act(S.warehouses).every(w=>String(w.location||'').trim()),['Mở danh mục Kho','#/m/warehouses']],
     ['products',1,'Sản phẩm','Mã, tên, đơn vị tính, nhóm. Có thể tải lên hàng loạt từ Excel.',()=>act(S.products).length>0,['Mở danh mục Sản phẩm','#/m/products']],
-    ['suppliers',1,'Nhà cung cấp','Loại (nhà vườn, lái cá nhân, doanh nghiệp, HTX…) để tự chọn Bảng kê 02 hay hóa đơn; CCCD với người bán cá nhân.',()=>act(S.suppliers).length>0,['Mở danh mục Nhà cung cấp','#/m/suppliers']],
-    ['customers',1,'Khách hàng','Loại Xuất khẩu hoặc Nội địa; khách xuất khẩu bật khung thông tin xuất khẩu trên phiếu xuất.',()=>act(S.customers).length>0,['Mở danh mục Khách hàng','#/m/customers']],
+    ['suppliers',1,'Nhà cung cấp',INP()?'Công ty sản xuất, nhà nhập khẩu, nhà phân phối; mã số thuế để đối chiếu hóa đơn GTGT đầu vào.':'Loại (nhà vườn, lái cá nhân, doanh nghiệp, HTX…) để tự chọn Bảng kê 02 hay hóa đơn; CCCD với người bán cá nhân.',()=>act(S.suppliers).length>0,['Mở danh mục Nhà cung cấp','#/m/suppliers']],
+    ['customers',1,'Khách hàng',INP()?'Đại lý cấp 2, cửa hàng, nông dân, HTX, trang trại; hạn mức và hạn thanh toán để theo dõi công nợ.':'Loại Xuất khẩu hoặc Nội địa; khách xuất khẩu bật khung thông tin xuất khẩu trên phiếu xuất.',()=>act(S.customers).length>0,['Mở danh mục Khách hàng','#/m/customers']],
     ['accounts',0,'Tài khoản nhân sự và phân quyền','Tạo tài khoản cho thu mua, thủ kho, kế toán… và gán vai trò.',()=>S.users.filter(u=>!u.virtual).length>1,['Mở Nhân sự & tài khoản','/admin/accounts']],
     ['locations',0,'Vị trí trong kho','Kệ, khu, phòng lạnh để biết lô hàng đang cất ở đâu.',()=>(S.locations||[]).length>0,['Mở Vị trí kho','#/m/locations']],
     ['openings',0,'Tồn đầu kỳ','Nhập tồn thực tế theo LOT khi bắt đầu dùng hệ thống giữa chừng.',()=>(S.docs.openings||[]).length>0,['Mở Tồn đầu kỳ','#/list/openings']],
+    ['license',0,'Giấy chứng nhận đủ điều kiện buôn bán','Số và hạn giấy chứng nhận buôn bán phân bón, thuốc BVTV để được nhắc trước khi hết hạn.',()=>!!(String(S.settings.licFert||'').trim()||String(S.settings.licPest||'').trim()),['Mở Cấu hình','#/admin/settings'],INP],
     ['csdg',0,'Mã cơ sở đóng gói (CSĐG) và mã vùng trồng (MSVT)','Khai CSĐG ở Cấu hình, MSVT ở từng nhà cung cấp để phiếu xuất khẩu tự điền.',()=>!!String(S.settings.csdgCode||'').trim()&&S.suppliers.some(x=>String(x.msvt||'').trim()),['Mở Cấu hình','#/admin/settings'],hasDur],
     ['print',0,'Người ký trên chứng từ','Giám đốc, kế toán trưởng in ở phần chữ ký.',()=>!!(String(pi().director||'').trim()&&String(pi().accountant||'').trim()),['Điền ngay bên dưới','#setup-company']],
     ['bank',0,'Kết nối ngân hàng (SePay)','Đối chiếu giao dịch chuyển khoản với phiếu thu, phiếu chi.',()=>!!skip.bank,['Mở Ngân hàng','#/debt/bank']],
@@ -50,6 +52,7 @@ function vSetup(){
     +'<div class="db-kpi"><div class="t"><i>'+ico('chart')+'</i><span>Tiến độ</span></div><div class="vr"><b>'+Math.round((rd+od)/L.length*100)+'%</b></div><div class="s"><span class="cl-pct" style="display:inline-block;width:120px"><span style="width:'+Math.round((rd+od)/L.length*100)+'%"></span></span></div></div></div>'
     +(ro?'<div class="alert info">Tài khoản của bạn chỉ xem được trang này. Nhờ chủ doanh nghiệp hoặc quản trị viên thực hiện các mục thiết lập.</div>':'')
     +'<div class="panel"><div class="ph"><h2>1. Mục bắt buộc</h2><span class="hint" style="margin-left:8px">Cần làm trước khi lập chứng từ</span></div><div class="pb su-list">'+req.map(row).join('')+'</div></div>'
+    +'<div class="panel mt" id="setup-biz"><div class="ph"><h2>Ngành kinh doanh</h2><span class="hint" style="margin-left:8px">Đổi lại được ở Cấu hình; dữ liệu đã nhập giữ nguyên</span></div><div class="pb">'+(window.BIZ?BIZ.picker(ro):'')+'</div></div>'
     +'<div class="g2 mt">'
     +'<div class="panel" id="setup-company"><div class="ph"><h2>Thông tin doanh nghiệp trên chứng từ</h2></div><div class="pb"><div class="fg">'+inp('name','Tên doanh nghiệp / HTX','w2')+inp('tax','Mã số thuế')+inp('phone','Điện thoại')+inp('address','Địa chỉ','w3')+inp('director','Giám đốc / người đại diện')+inp('accountant','Kế toán trưởng')+'</div>'
       +(ro?'':'<div style="margin-top:10px"><button class="btn p" data-act="suCompany">'+ico('check')+'Lưu thông tin</button></div>')+'</div></div>'
@@ -129,10 +132,23 @@ const TOURS={
   ]},
 };
 
+// Ngành phân bón, thuốc BVTV: chỉnh lời hướng dẫn (không có Bảng kê 02, container, xuất khẩu).
+const TOUR_BASE={receipt:TOURS.receipt.steps,outbound:TOURS.outbound.steps};
+const TOUR_IN={
+  receipt:TOUR_BASE.receipt.map(x=>x.t==='Chọn nhà cung cấp'?Object.assign({},x,{d:'Chọn công ty sản xuất, nhà nhập khẩu hoặc nhà phân phối bán hàng.'})
+    :x.t==='Chứng từ mua'?Object.assign({},x,{el:()=>byLabel('Số hóa đơn GTGT'),t:'Hóa đơn GTGT',d:'Ghi số và ngày hóa đơn GTGT của nhà cung cấp. Vật tư nông nghiệp luôn mua có hóa đơn.'})
+    :x.t==='Số lượng, đơn giá, LOT'?Object.assign({},x,{t:'Số lượng, đơn giá, hạn dùng',d:'Nhập số lượng, đơn giá, ngày sản xuất và hạn dùng in trên bao bì (khai hạn dùng theo tháng ở sản phẩm thì hệ thống tự điền). LOT để trống thì tự sinh.'})
+    :x.t==='Tệp đính kèm'?Object.assign({},x,{d:'Chụp hóa đơn GTGT, phiếu giao hàng; CO/CQ, giấy chứng nhận hợp quy của lô hàng nếu có. Nhóm bắt buộc còn thiếu được tô màu.'}):x),
+  outbound:TOUR_BASE.outbound.map(x=>x.t==='Chọn "Phiếu xuất"'?Object.assign({},x,{d:'Bấm "Phiếu xuất".'})
+    :x.t==='Chọn khách hàng'?Object.assign({},x,{d:'Chọn đại lý, cửa hàng, nông dân hoặc HTX mua hàng.'})
+    :x.t==='Container, seal, hạn thanh toán'?Object.assign({},x,{el:()=>byLabel('Số hóa đơn GTGT'),t:'Hóa đơn GTGT, hạn thanh toán',d:'Ghi số hóa đơn GTGT xuất cho khách và hạn thanh toán để theo dõi công nợ phải thu.'})
+    :x.t==='Lưu nháp'?Object.assign({},x,{d:'Bấm "Lưu nháp". Phiếu đã lưu có khung In chứng từ (phiếu xuất kho, biên bản giao nhận) và khung Tệp đính kèm.'}):x),
+};
+function tourSync(){ const i=INP(); TOURS.receipt.steps=i?TOUR_IN.receipt:TOUR_BASE.receipt; TOURS.outbound.steps=i?TOUR_IN.outbound:TOUR_BASE.outbound; }
 let T=null; // {id, i, timer}
 function tourStart(id){
   if(!DESK()){ toast('Hướng dẫn thao tác chỉ dùng trên laptop / máy tính (màn hình rộng từ 1024px).',true); return; }
-  if(!TOURS[id]) return; tourEnd(true);
+  if(!TOURS[id]) return; tourSync(); tourEnd(true);
   T={id,i:0}; LS('sf.tour.seen.'+who(),'1'); build(); step(0);
 }
 function tourEnd(silent,done){

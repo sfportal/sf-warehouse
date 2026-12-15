@@ -5,7 +5,7 @@ const fold=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').repla
 const kb=n=>n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round((+n||0)/1024))+' KB';
 const A={files:null,kyso:null,busy:false,err:'',limit:100,at:0};
 const F=()=>(UI.arch=UI.arch||{q:'',src:'',kind:'',cat:'',from:'',to:'',who:''});
-const catL=c=>((window.ATTACH_CATS&&window.ATTACH_CATS.C[c])||{}).l||c||'Khác';
+const catL=c=>(window.DOC_FILES&&c?DOC_FILES.label(c):((window.ATTACH_CATS&&window.ATTACH_CATS.C[c])||{}).l)||c||'Khác';
 const docOf=(k,id)=>(S.docs[k]||[]).find(d=>d.id===id);
 const partnerOf=(k,d)=>{ if(!d) return ''; if(d.supplierId) return (sup(d.supplierId)||{}).name||''; if(d.customerId) return (cus(d.customerId)||{}).name||'';
   if(k==='returns'&&d.outboundId){ const o=docOf('outbounds',d.outboundId); return o&&o.customerId?(cus(o.customerId)||{}).name||'':''; } return ''; };

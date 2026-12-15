@@ -17,16 +17,20 @@ const INDUSTRIES=[
   ['other','Khác',''],
 ];
 const inds=()=>Array.isArray(S.settings.industries)?S.settings.industries:[];
-const hasDurian=()=>inds().includes('durian-cn');
+const INP=()=>!!(window.BIZ&&BIZ.isInput());
+const hasDurian=()=>!INP()&&inds().includes('durian-cn');
 window.OPS_INDUSTRIES=INDUSTRIES;
 
 const _vSettings=vSettings;
 vSettings=function(){
   const ro=!can('settings')?' disabled':'', on=inds();
-  return _vSettings()+'<div class="panel" style="margin-top:16px"><div class="ph"><h2>Ngành hàng kinh doanh</h2><span class="hint">Chọn một hoặc nhiều ngành. Hệ thống bật thêm tính năng phù hợp.</span></div><div class="pb">'
+  const B=window.BIZ;
+  return _vSettings()+'<div class="panel" style="margin-top:16px" id="set-biz"><div class="ph"><h2>Ngành kinh doanh</h2><span class="hint">Chứng từ, bảng tổng quan và cảnh báo thay đổi theo ngành. Dữ liệu đã có giữ nguyên khi đổi ngành.</span></div><div class="pb">'
+    +(B?B.picker(ro):'')+(INP()?(B?B.inputSettings(ro):'')+'</div></div>':
+    '<h3 class="ind-h">Mặt hàng cụ thể</h3><p class="hint" style="margin:0 0 10px">Chọn một hoặc nhiều. Hệ thống bật thêm tính năng phù hợp.</p>'
     +'<div class="ind-grid">'+INDUSTRIES.map(([k,l,h])=>'<label class="ind-it'+(on.includes(k)?' on':'')+'"><input type="checkbox" data-ind="'+k+'"'+(on.includes(k)?' checked':'')+ro+'><span><b>'+esc(l)+'</b>'+(h?'<small>'+esc(h)+'</small>':'')+'</span></label>').join('')+'</div>'
     +(hasDurian()?'<div class="fg" style="margin-top:14px"><div class="f w2"><label>Mã số cơ sở đóng gói (CSĐG) của doanh nghiệp</label><input data-set="csdgCode" value="'+esc(S.settings.csdgCode||'')+'" placeholder="VD: VN-DLCS-0123 (để trống nếu thuê đóng gói)"'+ro+'><span class="hint">Mã đã được GACC chấp thuận. Nếu thuê cơ sở khác đóng gói, khai mã ở nhà cung cấp tương ứng.</span></div></div>':'')
-    +'</div></div>';
+    +'</div></div>');
 };
 document.addEventListener('change',e=>{ const c=e.target; if(!c||!c.dataset||c.dataset.ind===undefined) return; if(!can('settings')){ c.checked=!c.checked; return; }
   const k=c.dataset.ind, cur=inds().slice(), i=cur.indexOf(k); if(c.checked&&i<0) cur.push(k); if(!c.checked&&i>=0) cur.splice(i,1);
@@ -116,7 +120,7 @@ const CL=[
 ];
 const ITEMS=CL.flatMap(g=>g[2].map(x=>({g:g[0],key:x[0],label:x[1],req:!!x[2],auto:x[3]==='auto',hint:x[4]})));
 const STS={todo:['Chưa có','mute'],doing:['Đang làm','warn'],ok:['Đã có','ok'],na:['Không áp dụng','mute']};
-const isExport=o=>o&&o.outType==='Sales'&&((cus(o.customerId)||{}).kind==='Xuất khẩu'||!!o.containerNo);
+const isExport=o=>!INP()&&o&&o.outType==='Sales'&&((cus(o.customerId)||{}).kind==='Xuất khẩu'||!!o.containerNo);
 function sourceSuppliers(o){
   const ids=new Set(); allAllocs(S).filter(a=>a.outboundId===o.id).forEach(a=>{ const r=docById('receipts',a.srcId); if(r&&r.supplierId) ids.add(r.supplierId); });
   return [...ids].map(id=>sup(id)).filter(Boolean);
@@ -270,6 +274,6 @@ window.EXTRA_ALERTS=(window.EXTRA_ALERTS||[]).concat([function(from,to,add){
     if(noMs.length) add('bad','acc',noMs.length+' container có LOT chưa rõ mã số vùng trồng',noMs.slice(0,4).map(x=>x.o.containerNo||x.o.no).join(', ')+'. Hàng không có MSVT được GACC phê duyệt có thể bị trả về.','ops/export');
     if(miss.length) add('warn','acc',miss.length+'/'+ex.length+' đơn xuất khẩu thiếu hồ sơ bắt buộc','Thiếu nhiều nhất: '+Object.entries(miss.flatMap(x=>x.sc.missReq.map(i=>i.label.split(' (')[0].split(':')[0])).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>k+' ('+n+')').join('; ')+'.','ops/export');
     if(!String(S.settings.csdgCode||'').trim()&&!S.suppliers.some(s=>String(s.csdg||'').trim())) add('warn','acc','Chưa khai mã cơ sở đóng gói (CSĐG)','Khai ở Cấu hình → Ngành hàng để hồ sơ xuất khẩu tự kiểm tra.','admin/settings');
-  } else if(!inds().length) add('info','biz','Chưa chọn ngành hàng','Chọn ngành hàng ở Cấu hình để bật tính năng phù hợp, ví dụ hồ sơ pháp lý xuất khẩu sầu riêng.','admin/settings');
+  } else if(!INP()&&!inds().length&&!S.settings.bizType) add('info','biz','Chưa chọn ngành kinh doanh','Chọn ngành ở Cấu hình để bật tính năng phù hợp: trái cây tươi, nông sản (xuất khẩu, hồ sơ sầu riêng) hoặc phân bón, thuốc BVTV, vật tư nông nghiệp.','admin/settings');
 }]);
 })();

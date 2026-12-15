@@ -65,7 +65,8 @@ function findBy(list, ref, label) {
   return x;
 }
 const prodOut = (p) => p && ({ id: p.id, code: p.code, name: p.name, unit: p.unit, altUnit: p.altUnit || undefined, altFactor: +p.altFactor || undefined,
-  category: p.category || '', spec: p.spec || '', kind: p.kind || '', vat: p.vat || '', status: p.status, minStock: +p.minStock || 0, trackLot: !!p.trackLot, weightKg: +p.weightKg || undefined });
+  category: p.category || '', spec: p.spec || '', kind: p.kind || '', vat: p.vat || '', status: p.status, minStock: +p.minStock || 0, trackLot: !!p.trackLot, weightKg: +p.weightKg || undefined,
+  ...(p.ptype || p.regNo ? { productType: p.ptype || undefined, regNo: p.regNo || undefined, regExpiry: p.regExpiry || undefined, ingredient: p.ingredient || undefined, maker: p.maker || undefined, toxicGroup: p.toxic || undefined, shelfMonths: +p.shelfMonths || undefined } : {}) });
 const whOut = (w) => w && ({ id: w.id, code: w.code, name: w.name, status: w.status, manager: w.manager || '', location: w.location || '' });
 const partyOut = (x) => x && Object.fromEntries(Object.entries({ id: x.id, code: x.code, name: x.name, kind: x.kind, tax: x.tax, phone: x.phone, email: x.email,
   contact: x.contact, address: x.address, country: x.country, bank: x.bank, idNo: x.idNo, msvt: x.msvt, csdg: x.csdg, status: x.status, note: x.note }).filter(([, v]) => v !== undefined && v !== ''));
@@ -108,7 +109,7 @@ function docSummary(S, kind, d, N) {
 // ---------- Đọc ----------
 export async function me(ctx) {
   const S = await ctx.state();
-  return { tenant: ctx.auth.tenant, company: (S.settings || {}).company || ctx.auth.tenant.name, key: { name: ctx.auth.name, prefix: ctx.auth.prefix, scopes: ctx.auth.scopes,
+  return { tenant: ctx.auth.tenant, company: (S.settings || {}).company || ctx.auth.tenant.name, businessType: R.isInput(S) ? 'input' : 'fresh', key: { name: ctx.auth.name, prefix: ctx.auth.prefix, scopes: ctx.auth.scopes,
     warehouses: ctx.auth.warehouses ? S.warehouses.filter((w) => ctx.whOk(w.id)).map((w) => w.code) : 'Tất cả kho', rateLimitPerMinute: ctx.auth.rateLimit } };
 }
 
@@ -133,7 +134,7 @@ export async function overview(ctx, a = {}) {
   const old = open.filter((L) => L.receiptDate && L.receiptDate <= addDays(t, -aging)).length;
   const errors = Object.values(S.derived).flatMap((r) => r.errors).filter((e) => ctx.whOk(e.warehouseId)).map((e) => E.errMsg(S, e));
   return {
-    company: (S.settings || {}).company, tenant: ctx.auth.tenant.code, asOf: t, dataUpdatedAt: ctx._cur.updatedAt,
+    company: (S.settings || {}).company, tenant: ctx.auth.tenant.code, businessType: R.isInput(S) ? 'input' : 'fresh', asOf: t, dataUpdatedAt: ctx._cur.updatedAt,
     counts: { products: S.products.length, warehouses: S.warehouses.filter((w) => ctx.whOk(w.id)).length, suppliers: S.suppliers.length, customers: S.customers.length, openLots: open.length },
     stockByWarehouse: [...byWh.values()].map((x) => ({ ...x, qty: r6(x.qty), value: r0(x.value) })),
     totalStockValue: r0(open.reduce((s, L) => s + L.remainingValue, 0)),
@@ -289,10 +290,10 @@ export async function getDocument(ctx, a = {}) {
   }
   const req = R.reqCats(S, k, d);
   if (req.length || k === 'receipts' || k === 'outbounds') {
-    const files = await attachmentsOf(ctx, k, d.id);
+    const files = await attachmentsOf(ctx, k, d.id, S);
     out.attachments = files;
     const have = new Set(files.map((f) => f.category));
-    out.requiredAttachments = req.map((c) => ({ category: c, label: R.CAT_LABEL[c], present: have.has(c) }));
+    out.requiredAttachments = req.map((c) => ({ category: c, label: R.catLabel(S, c), present: have.has(c) }));
     out.missingAttachments = req.filter((c) => !have.has(c));
   }
   if (k === 'receipts') out.usesBk02 = R.isBk(S, d);
@@ -302,9 +303,9 @@ export async function getDocument(ctx, a = {}) {
   return out;
 }
 
-async function attachmentsOf(ctx, kind, id) {
+async function attachmentsOf(ctx, kind, id, S) {
   const r = await ctx.env.DB.prepare("SELECT id, name, mime, size, COALESCE(category, 'other') AS category, created_by, created_at FROM attachments WHERE tenant_id = ? AND doc_kind = ? AND doc_id = ? ORDER BY id").bind(ctx.auth.tid, kind, id).all();
-  return (r.results || []).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, category: f.category, categoryLabel: R.CAT_LABEL[f.category] || f.category, createdBy: f.created_by, createdAt: f.created_at, url: '/api/files/' + f.id }));
+  return (r.results || []).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, category: f.category, categoryLabel: R.catLabel(S, f.category), createdBy: f.created_by, createdAt: f.created_at, url: '/api/files/' + f.id }));
 }
 
 /** Phiếu nhập / phiếu xuất còn thiếu tệp đính kèm bắt buộc hoặc thông tin xuất khẩu. */
@@ -326,7 +327,7 @@ export async function compliance(ctx, a = {}) {
     if (!allDocs && !missF.length && !missE.length) continue;
     missF.forEach((c) => { count[c] = (count[c] || 0) + 1; });
     missE.forEach((f) => { count['export:' + f] = (count['export:' + f] || 0) + 1; });
-    rows.push([d.date, { ...docSummary(S, k, d, N), export: exp || undefined, missingAttachments: missF.map((c) => ({ category: c, label: R.CAT_LABEL[c] })),
+    rows.push([d.date, { ...docSummary(S, k, d, N), export: exp || undefined, missingAttachments: missF.map((c) => ({ category: c, label: R.catLabel(S, c) })),
       missingExportInfo: ex ? missE.map((f) => ({ field: f, label: (R.EXPORT_FIELDS.find((x) => x[0] === f) || [])[1] })) : undefined,
       exportInfo: ex ? ex.values : undefined }]);
   }
@@ -543,7 +544,7 @@ export async function updateExportInfo(ctx, ref, b = {}) {
 }
 
 const MASTER = {
-  products: { label: 'Sản phẩm', prefix: 'P', fields: { name: 300, unit: 30, altUnit: 30, category: 120, spec: 300, kind: 120, vat: 10, alias: 300, status: 10 }, nums: ['altFactor', 'minStock', 'weightKg'], bools: ['trackLot'], required: ['name', 'unit'] },
+  products: { label: 'Sản phẩm', prefix: 'P', fields: { name: 300, unit: 30, altUnit: 30, category: 120, spec: 300, kind: 120, vat: 10, alias: 300, status: 10, ptype: 60, regNo: 120, regExpiry: 10, ingredient: 300, maker: 200, toxic: 5 }, nums: ['altFactor', 'minStock', 'weightKg', 'shelfMonths'], bools: ['trackLot'], required: ['name', 'unit'] },
   customers: { label: 'Khách hàng', prefix: 'C', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, country: 80, status: 10, note: 1000, bank: 300 }, nums: [], bools: [], required: ['name'] },
   suppliers: { label: 'Nhà cung cấp', prefix: 'S', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, idNo: 30, bank: 300, msvt: 300, csdg: 120, status: 10, note: 1000 }, nums: [], bools: [], required: ['name'] },
 };

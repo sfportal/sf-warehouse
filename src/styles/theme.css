@@ -432,3 +432,16 @@ details.hb .hb-menu{right:0;left:auto;min-width:270px}
 .cbx-new:hover{background:color-mix(in srgb,var(--blue,#5B47B5) 8%,var(--surface))}
 .cbx-new span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cbx-new:disabled,.cbx-new:disabled:hover{color:var(--muted);background:var(--surface-2,#f8fafc);cursor:default;font-weight:500}
+/* Chọn ngành kinh doanh */
+:root .biz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+:root .biz-it{position:relative;display:flex;gap:12px;align-items:flex-start;text-align:left;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--surface);cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,background .15s}
+:root .biz-it:hover:not(:disabled){border-color:var(--blue)}
+:root .biz-it:disabled{cursor:default;opacity:.85}
+:root .biz-it.on{border-color:var(--blue);background:var(--info-bg)}
+:root .biz-it>i{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--bg);color:var(--blue)}
+:root .biz-it>i svg{width:20px;height:20px}
+:root .biz-it span{display:flex;flex-direction:column;gap:4px;min-width:0;padding-right:70px}
+:root .biz-it b{font-size:15px}
+:root .biz-it small{color:var(--muted);line-height:1.45}
+:root .biz-it em{position:absolute;top:12px;right:12px;font-style:normal;font-size:12px;font-weight:600;color:var(--blue);background:var(--surface);border:1px solid var(--blue);border-radius:999px;padding:1px 8px}
+:root .ind-h{font-size:14px;margin:18px 0 4px}

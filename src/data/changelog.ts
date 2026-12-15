@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.19.0',
+    date: '2026-12-15',
+    title: 'Chọn ngành kinh doanh: trái cây, nông sản hoặc phân bón, thuốc BVTV',
+    changes: [
+      'Thiết lập ban đầu và Cấu hình có mục Ngành kinh doanh với 2 lựa chọn: Trái cây tươi, nông sản sau chế biến (như hiện nay) hoặc Phân bón, thuốc BVTV, vật tư nông nghiệp. Doanh nghiệp cũ mặc định là trái cây, nông sản; dữ liệu và giao diện không đổi.',
+      'Ngành phân bón, thuốc BVTV: ẩn hồ sơ xuất khẩu, container, Bảng kê 02 (vẫn hiện nếu đã có dữ liệu cũ). Phiếu nhập ghi số hóa đơn GTGT, số đơn đặt hàng; phiếu xuất ghi số hóa đơn GTGT bán ra. Loại nhà cung cấp, khách hàng theo ngành (công ty sản xuất, nhà phân phối, đại lý cấp 2, cửa hàng, nông dân…).',
+      'Tệp đính kèm theo ngành: phiếu nhập bắt buộc hóa đơn GTGT đầu vào và phiếu giao hàng, thêm nhóm CO/CQ, chứng nhận hợp quy; phiếu xuất bán bắt buộc phiếu giao hàng và hóa đơn GTGT bán ra.',
+      'Sản phẩm vật tư có thêm loại vật tư, số đăng ký / QĐ lưu hành và hạn, hoạt chất, nhà sản xuất, nhóm độc, hạn dùng theo tháng (tự điền hạn dùng LOT khi nhập).',
+      'Bảng tổng quan riêng: doanh thu, mua vào, tồn kho theo giá trị; khách mua hàng; hàng sắp / đã hết hạn; lãi gộp theo khách hàng; mua vào theo nhà cung cấp. Cảnh báo LOT hết hạn, sắp hết hạn, tồn trên 180 ngày, xuất bán hàng đã hết hạn, sản phẩm thiếu số đăng ký hoặc hết hạn lưu hành, giấy chứng nhận đủ điều kiện buôn bán sắp hết hạn, phiếu nhập thiếu số hóa đơn GTGT.',
+      'REST API và MCP: trả thêm businessType, thông tin sản phẩm vật tư, nhãn và tệp bắt buộc theo ngành.',
+    ],
+  },
+  {
     version: '2.18.0',
     date: '2026-12-15',
     title: 'Tài liệu tích hợp API & MCP cho bên thứ ba',

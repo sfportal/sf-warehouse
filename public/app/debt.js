@@ -15,6 +15,9 @@ const LEGAL_RE=/^(c[oô]ng\s*ty|cty|htx|h[ợo]p\s*t[áa]c\s*x[ãa]|dntn|doanh\s
 const supIsPerson=s=>{ if(!s) return false; if(s.kind) return NO_INVOICE_KINDS.includes(s.kind); if(LEGAL_RE.test(String(s.name||'').trim())) return false; if(/^\d{10}(-\d{3})?$/.test(String(s.tax||'').trim())) return false; return !!s.idNo; };
 const CUS_KINDS=['Xuất khẩu','Nội địa'];
 const PAY_METHODS=['Chuyển khoản','Tiền mặt'];
+// Ngành phân bón, thuốc BVTV: loại nhà cung cấp / khách hàng riêng, không dùng Bảng kê 02, không có container.
+const INP=()=>!!(window.BIZ&&BIZ.isInput());
+const supKinds=()=>INP()?BIZ.SUP_KINDS_IN:SUP_KINDS, cusKinds=()=>INP()?BIZ.CUS_KINDS_IN:CUS_KINDS;
 
 /* ---- Quyền ---- */
 PERMS.debt='Công nợ & thu chi';
@@ -29,11 +32,11 @@ GICON['Công nợ']='coin';
 
 /* ---- Danh mục ---- */
 const ms=MASTER.suppliers, mc=MASTER.customers;
-ms.f.splice(2,0,{k:'kind',l:'Loại nhà cung cấp',type:'sel',o:()=>SUP_KINDS,req:1});
+ms.f.splice(2,0,{k:'kind',l:'Loại nhà cung cấp',type:'sel',o:()=>supKinds(),req:1});
 ms.f.splice(ms.f.findIndex(f=>f.k==='address')+1,0,{k:'idNo',l:'CCCD (người bán cá nhân)'},{k:'bank',l:'Tài khoản ngân hàng',w:'w2'});
 ms.cols=['code','name','kind','tax','phone','contact','status'];
 const msDef=ms.def; ms.def=()=>Object.assign(msDef(),{kind:'Nhà vườn'});
-if(mc){ mc.f.splice(2,0,{k:'kind',l:'Loại khách hàng',type:'sel',o:()=>CUS_KINDS}); mc.f.push({k:'country',l:'Quốc gia'}); mc.cols=['code','name','kind','tax','phone','contact','status']; }
+if(mc){ mc.f.splice(2,0,{k:'kind',l:'Loại khách hàng',type:'sel',o:()=>cusKinds()}); mc.f.push({k:'country',l:'Quốc gia'}); mc.cols=['code','name','kind','tax','phone','contact','status']; }
 
 /* ---- Tính toán ---- */
 const r0=n=>Math.round(+n||0);
@@ -87,7 +90,7 @@ function vParties(party){
   const rows=list.map(x=>({x,L:ledgerOf(party,x.id)})).filter(r=>r.L.docs.length||r.L.ps.length).filter(r=>f.only!=='open'||r.L.bal>0.5);
   rows.sort((a,b)=>b.L.bal-a.L.bal);
   const tot=rows.reduce((s,r)=>s+r.L.total,0), paid=rows.reduce((s,r)=>s+r.L.paid,0), od=rows.reduce((s,r)=>s+r.L.overdue,0);
-  const kinds=isSup?SUP_KINDS:CUS_KINDS;
+  const kinds=isSup?supKinds():cusKinds();
   return head(isSup?'Công nợ phải trả nhà cung cấp':'Công nợ phải thu khách hàng',isSup?'Giá trị phiếu nhập đã ghi sổ trừ các phiếu chi đã trả. Chi phí dịch vụ (xe, bốc xếp…) theo dõi ở Chi phí thu mua.':'Doanh thu phiếu xuất bán đã ghi sổ (số lượng × giá bán) trừ các phiếu thu.',
       canDebt()?'<button class="btn p" data-act="payNew" data-a="'+(isSup?'PAY':'RECEIPT')+'">'+ico('plus')+(isSup?'Lập phiếu chi':'Lập phiếu thu')+'</button>':'')
    +kpis([kpi(isSup?'Tổng giá trị mua':'Tổng doanh thu',money(tot)),kpi(isSup?'Đã trả':'Đã thu',money(paid)),kpi(isSup?'Còn phải trả':'Còn phải thu',money(tot-paid)),kpi('Quá hạn',money(od),'',od>0?'bad':'')])
@@ -260,7 +263,9 @@ const headEnd='</div></div></div>';
 const injectHead=(html,extra)=>{ const i=html.indexOf(headEnd); return i>0?html.slice(0,i+6)+extra+html.slice(i+6):html; };
 const _fReceipt=fReceipt;
 fReceipt=function(){
-  const d=ED.doc, s=sup(d.supplierId)||{}; const def=supIsPerson(s)?'bk02':'invoice';
+  const d=ED.doc, s=sup(d.supplierId)||{};
+  if(INP()&&d.purchaseDoc!=='bk02') return fReceiptInput(d,s);
+  const def=supIsPerson(s)?'bk02':'invoice';
   // Tự chọn theo nhà cung cấp; đổi nhà cung cấp thì chọn lại, trừ khi người dùng đã tự đổi chứng từ mua.
   if(d.status==='DRAFT'&&d.supplierId&&(!d.purchaseDoc||(d.pdFor!==d.supplierId&&d.purchaseDoc===d.pdAuto))){ d.purchaseDoc=def; d.pdAuto=def; d.pdFor=d.supplierId; }
   const why=d.supplierId?(def==='bk02'?'Tự chọn: người bán cá nhân'+(s.kind?' ('+s.kind+')':'')+' không có hóa đơn':'Tự chọn: '+(s.kind||'người bán có pháp nhân / MST')+' xuất hóa đơn'):'';
@@ -271,10 +276,19 @@ fReceipt=function(){
   if(d.status==='POSTED'&&d.supplierId){ const z=ledgerOf('supplier',d.supplierId).docs.find(x=>x.d.id===d.id); if(z) html+='<div class="panel mt"><div class="ph"><h2>Thanh toán</h2><span class="sp"></span>'+payPill(z)+'</div><div class="pb">Giá trị '+money(z.amt)+' · Đã trả '+money(z.paid)+' · Còn lại <b>'+money(z.rem)+'</b> · Hạn '+fd(z.due)+' · '+lk('goDebt','sup/'+d.supplierId,'','Xem công nợ '+(s.name||''))+'</div></div>'; }
   return html;
 };
+// Phiếu nhập vật tư nông nghiệp: luôn mua có hóa đơn GTGT, không có Bảng kê 02.
+function fReceiptInput(d,s){
+  if(d.status==='DRAFT'&&!d.purchaseDoc) d.purchaseDoc='invoice';
+  const extra=fIn('Hạn thanh toán','h.dueDate',d.dueDate||'','date')+fIn('Số đơn đặt hàng / hợp đồng','h.poNo',d.poNo||'','text',{ph:'Nếu có'});
+  let html=injectHead(_fReceipt(),extra).replace('>Số hóa đơn</label>','>Số hóa đơn GTGT</label>');
+  if(d.status==='POSTED'&&d.supplierId){ const z=ledgerOf('supplier',d.supplierId).docs.find(x=>x.d.id===d.id); if(z) html+='<div class="panel mt"><div class="ph"><h2>Thanh toán</h2><span class="sp"></span>'+payPill(z)+'</div><div class="pb">Giá trị '+money(z.amt)+' · Đã trả '+money(z.paid)+' · Còn lại <b>'+money(z.rem)+'</b> · Hạn '+fd(z.due)+' · '+lk('goDebt','sup/'+d.supplierId,'','Xem công nợ '+(s.name||''))+'</div></div>'; }
+  return html;
+}
 const _fOutbound=fOutbound;
 fOutbound=function(){
   const d=ED.doc;
-  const extra=fIn('Số container','h.containerNo',d.containerNo||'','text',{ph:'VD: TGHU 812345-6'})+fIn('Số seal','h.sealNo',d.sealNo||'')+fIn('Chênh lệch cân (kg)','h.weighDiff',d.weighDiff||'','number',{ph:'Cân khách thấp hơn cân kho'})+fIn('Hạn thanh toán','h.dueDate',d.dueDate||'','date');
+  const cont=!INP()||d.containerNo||d.sealNo||+d.weighDiff;
+  const extra=(cont?fIn('Số container','h.containerNo',d.containerNo||'','text',{ph:'VD: TGHU 812345-6'})+fIn('Số seal','h.sealNo',d.sealNo||'')+fIn('Chênh lệch cân (kg)','h.weighDiff',d.weighDiff||'','number',{ph:'Cân khách thấp hơn cân kho'}):fIn('Số hóa đơn GTGT','h.vatNo',d.vatNo||'','text',{ph:'Hóa đơn xuất cho khách'}))+fIn('Hạn thanh toán','h.dueDate',d.dueDate||'','date');
   let html=injectHead(_fOutbound(),extra);
   const tq=d.lines.reduce((s,l)=>s+(+l.qty||0),0), tv=obAmt(d);
   html+='<div class="panel mt"><div class="ph"><h2>Giá bán & doanh thu</h2><span class="hint">Giá bán dùng để tính công nợ phải thu và lãi lỗ; không ảnh hưởng giá vốn FIFO.</span></div><div class="tw"><table class="t"><thead><tr><th>Sản phẩm</th><th class="n">Số lượng</th><th>Đơn giá bán (đ)</th><th class="n">Thành tiền</th></tr></thead><tbody>'
@@ -285,7 +299,10 @@ fOutbound=function(){
 };
 const _fCost=fCost;
 fCost=function(){
-  const d=ED.doc; const outs=S.docs.outbounds.filter(o=>o.status==='POSTED'&&o.containerNo||o.id===d.outboundRef);
+  const d=ED.doc;
+  if(INP()){ const os=S.docs.outbounds.filter(o=>o.status==='POSTED'&&o.outType==='Sales'||o.id===d.outboundRef).sort((a,b)=>a.date<b.date?1:-1).slice(0,300);
+    return injectHead(_fCost(),fSel('Gắn với phiếu xuất bán (chi phí bán hàng)','h.outboundRef',opt(os.map(o=>({v:o.id,l:o.no+' · '+fd(o.date)+' · '+((cus(o.customerId)||{}).name||'')})),d.outboundRef,'— không gắn —'),{w:'w2'})); }
+  const outs=S.docs.outbounds.filter(o=>o.status==='POSTED'&&o.containerNo||o.id===d.outboundRef);
   const extra=fSel('Gắn với container (chi phí bán hàng)','h.outboundRef',opt(outs.map(o=>({v:o.id,l:o.containerNo+' · '+o.no+' · '+fd(o.date)})),d.outboundRef,'— không gắn —'),{w:'w2'});
   return injectHead(_fCost(),extra);
 };

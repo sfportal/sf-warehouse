@@ -16,8 +16,20 @@ const C={
   phyto:{l:'Giấy kiểm dịch thực vật',h:'Phytosanitary certificate do Chi cục KDTV cấp'},
   co:{l:'Giấy chứng nhận xuất xứ (C/O)',h:'C/O mẫu E, form B…'},
   lab:{l:'Phiếu kiểm nghiệm',h:'Dư lượng thuốc BVTV, kim loại nặng, vàng O'},
+  cert:{l:'Chứng nhận chất lượng, hợp quy',h:'CO/CQ của lô hàng, giấy chứng nhận hợp quy, phiếu kiểm nghiệm chất lượng'},
   other:{l:'Khác',h:'Giấy tờ khác liên quan'},
 };
+// Ngành phân bón, thuốc BVTV, vật tư nông nghiệp: tên nhóm và hồ sơ bắt buộc khác ngành nông sản tươi.
+const INP=()=>!!(window.BIZ&&BIZ.isInput());
+const CI={
+  contract:{l:'Hợp đồng / đơn đặt hàng',h:'Hợp đồng đại lý, đơn đặt hàng, xác nhận đơn của nhà cung cấp hoặc khách hàng'},
+  delivery:{l:'Phiếu giao hàng / biên bản giao nhận',h:'Phiếu giao hàng có chữ ký người giao, người nhận; biên bản kiểm đếm'},
+  invoice:{l:'Hóa đơn GTGT đầu vào',h:'Hóa đơn điện tử của nhà cung cấp (bản PDF hoặc bản thể hiện)'},
+  vat:{l:'Hóa đơn GTGT bán ra',h:'Hóa đơn điện tử xuất cho khách hàng'},
+  photo:{l:'Ảnh hàng hóa, nhãn mác',h:'Ảnh lô hàng, nhãn có số đăng ký, ngày sản xuất, hạn dùng'},
+  bol:{l:'Phiếu gửi hàng, vận chuyển',h:'Phiếu gửi hàng của nhà xe, đơn vị vận chuyển'},
+};
+const CC=k=>(INP()&&CI[k])?Object.assign({},C[k],CI[k]):C[k];
 // Nhóm tệp theo loại chứng từ; nhóm cuối luôn là "Khác".
 const KIND_CATS={
   receipts:['contract','cash','delivery','invoice','photo','other'],
@@ -29,8 +41,12 @@ const KIND_CATS={
 // Phiếu xuất khẩu có thêm nhóm giấy tờ xuất khẩu.
 const EXPORT_CATS=['phyto','co','lab'];
 const isExp=d=>{ const X=window.OPS_EXPORT; return !!(X&&d&&X.isExport(d)); };
-function catKeys(k,d){ const L=(KIND_CATS[k]||['invoice','photo','other']).slice(); if(k==='outbounds'&&isExp(d)) L.splice(L.length-1,0,...EXPORT_CATS); return L; }
-const catsOf=(k,d)=>catKeys(k,d).map(x=>Object.assign({k:x},C[x]));
+const KIND_CATS_IN={
+  receipts:['contract','invoice','delivery','cert','cash','photo','other'],
+  outbounds:['contract','delivery','vat','bol','other'],
+};
+function catKeys(k,d){ if(INP()&&KIND_CATS_IN[k]) return KIND_CATS_IN[k].slice(); const L=(KIND_CATS[k]||['invoice','photo','other']).slice(); if(k==='outbounds'&&isExp(d)) L.splice(L.length-1,0,...EXPORT_CATS); return L; }
+const catsOf=(k,d)=>catKeys(k,d).map(x=>Object.assign({k:x},CC(x)));
 /* Hồ sơ bắt buộc
  * Phiếu nhập: hợp đồng mua bán, biên bản giao nhận, hóa đơn / bảng kê; chứng từ thanh toán tiền mặt khi có trả tiền mặt
  *   (hoặc người bán cá nhân dùng bảng kê 02 mà chưa có phiếu chi chuyển khoản).
@@ -42,6 +58,10 @@ function needCash(d){
 }
 function reqCats(k,d){
   if(!d||d.status==='CANCELLED') return [];
+  if(INP()){ // Vật tư nông nghiệp: nhập có hóa đơn GTGT + phiếu giao hàng; bán có phiếu giao hàng + hóa đơn GTGT.
+    if(k==='receipts'){ const r=['invoice','delivery']; if(needCash(d)) r.push('cash'); return r; }
+    if(k==='outbounds') return d.outType==='Sales'?['delivery','vat']:[];
+    return []; }
   if(k==='receipts'){ const r=['contract','delivery','invoice']; if(needCash(d)) r.splice(1,0,'cash'); return r; }
   if(k==='outbounds'){ if(d.outType!=='Sales') return []; const r=['contract','bol','delivery','vat']; if(isExp(d)) r.push('commercial','customs','phyto'); return r; }
   return [];
@@ -107,7 +127,7 @@ function missing(k,d,isNew){
   else { const L=ATT[key(k,d.id)]; if(L){ have={}; L.forEach(f=>{ have[catOf(f)]=1; }); } else if(SUM) have=SUM[key(k,d.id)]||{}; else return null; }
   return req.filter(c=>!have[c]);
 }
-window.DOC_FILES={pending:k=>(PEND[k]||[]).length,reqCats,missing,label:c=>(C[c]||{}).l||c,loadSum,ready:()=>!!SUM};
+window.DOC_FILES={pending:k=>(PEND[k]||[]).length,reqCats,missing,label:c=>(CC(c)||{}).l||c,loadSum,ready:()=>!!SUM};
 
 async function upload(k,id,cat,files){
   const K=key(k,id); const room=PER_CAT-(ATT[K]||[]).filter(f=>catIn(k,f,ED&&ED.doc)===cat).length;
@@ -172,7 +192,7 @@ function panel(k,d,isNew){
   }).join('');
   const sub=isNew?(total?total+' tệp chờ, sẽ tự tải lên khi lưu chứng từ':'Chọn tệp ngay, tệp tự tải lên khi lưu chứng từ'):(loading?'':total+' tệp');
   return '<div class="panel att-panel" data-att="'+K+'"><div class="ph"><h2>Tệp đính kèm</h2><span class="hint">'+sub+' · ảnh hoặc PDF, mỗi tệp tối đa 1 MB (ảnh lớn tự nén), mỗi nhóm tối đa '+PER_CAT+' tệp</span></div><div class="pb">'
-    +(miss&&miss.length?'<div class="alert warn att-warn" style="margin:0 0 12px">'+ico('flag')+' <span>Còn thiếu hồ sơ bắt buộc: <b>'+miss.map(c=>esc(C[c].l)).join(', ')+'</b>. '+(isNew?'Chọn tệp ngay, tệp tự tải lên khi lưu.':'Bổ sung để đủ chứng từ đối chiếu thuế, giao nhận.')+'</span></div>'
+    +(miss&&miss.length?'<div class="alert warn att-warn" style="margin:0 0 12px">'+ico('flag')+' <span>Còn thiếu hồ sơ bắt buộc: <b>'+miss.map(c=>esc(CC(c).l)).join(', ')+'</b>. '+(isNew?'Chọn tệp ngay, tệp tự tải lên khi lưu.':'Bổ sung để đủ chứng từ đối chiếu thuế, giao nhận.')+'</span></div>'
       :(req.length&&miss&&!miss.length?'<div class="alert info att-warn" style="margin:0 0 12px">'+ico('check')+' <span>Đủ hồ sơ bắt buộc.</span></div>':''))
     +'<div class="att-grid">'+cards+'</div></div></div>';
 }
@@ -214,7 +234,7 @@ vList=function(kind){
   const sel=uiSel('list.'+kind+'.miss','Hồ sơ đính kèm',opt([{v:'',l:'Tất cả'},{v:'1',l:'Thiếu hồ sơ bắt buộc'}],f.miss||''));
   const i=h.indexOf('</div><div class="tw">'); if(i>0) h=h.slice(0,i)+sel+h.slice(i);
   if(SUM) h=h.replace(/data-b="([^"]+)"><td><b>([^<]*)<\/b><\/td>/g,(m,id,no)=>{ const d=all.find(x=>x.id===id); const ms=d&&d.status!=='CANCELLED'?missing(kind,d)||[]:[];
-    return ms.length?'data-b="'+id+'"><td><b>'+no+'</b> <span class="pill warn att-flag" title="'+esc('Thiếu: '+ms.map(c=>C[c].l).join(', '))+'">thiếu '+ms.length+' hồ sơ</span></td>':m; });
+    return ms.length?'data-b="'+id+'"><td><b>'+no+'</b> <span class="pill warn att-flag" title="'+esc('Thiếu: '+ms.map(c=>CC(c).l).join(', '))+'">thiếu '+ms.length+' hồ sơ</span></td>':m; });
   return h;
 };
 
@@ -224,7 +244,7 @@ window.EXTRA_ALERTS=(window.EXTRA_ALERTS||[]).concat([function(from,to,add){
   [['receipts','phiếu nhập'],['outbounds','phiếu xuất bán']].forEach(([k,nm])=>{
     const L=(S.docs[k]||[]).filter(d=>d.status==='POSTED'&&d.date>=from&&d.date<=to).map(d=>({d,m:missing(k,d)||[]})).filter(x=>x.m.length);
     if(!L.length) return;
-    const top=Object.entries(L.flatMap(x=>x.m).reduce((m,c)=>(m[c]=(m[c]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([c,n])=>C[c].l+' ('+n+')').join('; ');
+    const top=Object.entries(L.flatMap(x=>x.m).reduce((m,c)=>(m[c]=(m[c]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([c,n])=>CC(c).l+' ('+n+')').join('; ');
     add(L.length>=5?'warn':'info','acc',L.length+' '+nm+' thiếu hồ sơ đính kèm','Thiếu: '+top+'. Ví dụ: '+L.slice(0,4).map(x=>x.d.no).join(', ')+(L.length>4?'…':'')+'.','list/'+k+'/miss');
   });
 }]);
