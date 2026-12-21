@@ -1797,7 +1797,10 @@ function ensureSaved(){
   if(ED.isNew){
     const no=(d.no||'').trim(); if(no&&S.docs[k].some(x=>x.no===no)){ ED.msgs=['Số chứng từ '+no+' đã tồn tại.']; return null; }
     const data=JSON.parse(JSON.stringify(d)); delete data.status; const nd=createDoc(S,k,data,me().name);
-    aud('Tạo chứng từ',nd.no,'',summ(nd)); ED=makeED(k,nd.id); save(); return S.docs[k].find(x=>x.id===nd.id);
+    aud('Tạo chứng từ',nd.no,'',summ(nd)); ED=makeED(k,nd.id);
+    // Phiếu mới vừa lưu: đổi địa chỉ sang phiếu thật, để Gửi duyệt/Ghi sổ không quay về form trống và lỗi kiểm tra vẫn hiện trên phiếu.
+    if(location.hash!=='#/doc/'+k+'/'+nd.id) history.replaceState(null,'','#/doc/'+k+'/'+nd.id);
+    save(); return S.docs[k].find(x=>x.id===nd.id);
   }
   const t=S.docs[k].find(x=>x.id===ED.key); if(!t||t.status!=='DRAFT'){ ED.msgs=['Chứng từ không còn ở trạng thái nháp.']; return null; }
   const old=summ(t), keep={id:t.id,no:t.no,seq:t.seq,status:t.status,createdBy:t.createdBy,createdAt:t.createdAt,history:t.history};
