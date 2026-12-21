@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.22.0',
+    date: '2026-12-22',
+    title: 'Thông báo và cập nhật realtime giữa hiện trường và văn phòng',
+    changes: [
+      'Chuông thông báo trên thanh trên cùng, có số chưa đọc. Thông báo mới hiện thẻ nổi góc phải kèm tiếng báo nhẹ, bấm vào mở thẳng phiếu.',
+      'Máy chủ tự sinh thông báo khi phiếu được lập (từ hiện trường), gửi duyệt, duyệt, ghi sổ, trả về hoặc đảo. Quản lý, kế toán nhận việc cần duyệt, ghi sổ; người lập phiếu nhận kết quả xử lý phiếu của mình.',
+      'Dữ liệu tự cập nhật sau vài giây khi đồng nghiệp lưu thay đổi: danh sách phiếu, tồn kho, bảng tổng quan không cần tải lại trang. Đang nhập dở thì giữ nguyên, cập nhật sau.',
+      'Bật "Thông báo trên máy" để nhận cả khi đang mở cửa sổ khác.',
+    ],
+  },
+  {
     version: '2.21.0',
     date: '2026-12-21',
     title: 'Quản lý theo mã vạch: quét bằng camera điện thoại hoặc máy quét cầm tay',
