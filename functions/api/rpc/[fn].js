@@ -5,6 +5,7 @@ import { json, fail, readJson, permsOf, isAdminPerms, OWNER_ID } from '../../_li
 import { ensureState, stripSecrets, validState, writeState } from '../../_lib/store.js';
 import { SAMPLES, applySample } from '../../_lib/samples/index.js';
 import { logAccount } from '../../_lib/admin.js';
+import { notifyEvents, saveNotifications } from '../../_lib/notify.js';
 
 // So sánh hai giá trị JSON không phụ thuộc thứ tự khóa.
 const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
@@ -131,6 +132,8 @@ export async function onRequestPost(context) {
         const now = await db.prepare('SELECT rev FROM mi_state WHERE id = ?').bind(s.tid).first();
         return json({ ok: false, code: 'CONFLICT', rev: now ? now.rev : null });
       }
+      // Thông báo cho người liên quan (lỗi ở đây không làm hỏng việc lưu)
+      try { const who = { id: s.user.id, name: s.user.name, role: s.viaSuper ? 'Superadmin' : s.user.role }; await saveNotifications(db, s.tid, who, notifyEvents(cur.state, next, who)); } catch (e) { console.error('notify', e); }
       return json({ ok: true, rev, audit: audit.slice(0, 1500) });
     }
     return fail(404, 'Không có hàm ' + params.fn);
