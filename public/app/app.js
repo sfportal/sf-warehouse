@@ -841,9 +841,9 @@ const supOpts=()=>S.suppliers.map(x=>({v:x.id,l:x.code+' – '+x.name}));
 const MASTER={
   products:{t:'Sản phẩm',sub:'Một sản phẩm có thể có nhiều LOT. Mỗi LOT chỉ thuộc về một sản phẩm và không bao giờ trở thành sản phẩm mới.',list:()=>S.products,txn:'productId',
     f:[{k:'code',l:'Mã sản phẩm',req:1,uniq:1},{k:'name',l:'Tên sản phẩm',req:1,w:'w2'},{k:'category',l:'Nhóm sản phẩm',req:1,type:'sel',o:()=>S.categories},{k:'kind',l:'Chủng loại'},{k:'spec',l:'Quy cách',ph:'VD: 50kg/bao'},
-      {k:'unit',l:'Đơn vị tính',req:1,type:'sel',o:()=>S.units},{k:'altUnit',l:'Đơn vị quy đổi',type:'sel',o:()=>S.units,blank:'— không quy đổi —'},{k:'altFactor',l:'1 đơn vị quy đổi = ? ĐVT chính',type:'num',ph:'VD: 1 Bao = 5 Kg → nhập 5'},{k:'alias',l:'Mã phụ'},{k:'vat',l:'Thuế suất VAT',type:'sel',o:()=>[{v:'0%',l:'0%'},{v:'5%',l:'5%'},{v:'8%',l:'8%'},{v:'10%',l:'10%'},{v:'KCT',l:'KCT – Không chịu thuế'},{v:'KKKNT',l:'KKKNT – Không kê khai, nộp thuế'}]},
+      {k:'unit',l:'Đơn vị tính',req:1,type:'sel',o:()=>S.units},{k:'altUnit',l:'Đơn vị quy đổi',type:'sel',o:()=>S.units,blank:'— không quy đổi —'},{k:'altFactor',l:'1 đơn vị quy đổi = ? ĐVT chính',type:'num',ph:'VD: 1 Bao = 5 Kg → nhập 5'},{k:'alias',l:'Mã phụ'},{k:'barcode',l:'Mã vạch (barcode)',scan:1,w:'w2',ph:'Quét hoặc gõ. Nhiều mã cách nhau dấu phẩy'},{k:'altBarcode',l:'Mã vạch thùng / bao (đơn vị quy đổi)',scan:1,w:'w2',ph:'Quét 1 lần = 1 đơn vị quy đổi'},{k:'vat',l:'Thuế suất VAT',type:'sel',o:()=>[{v:'0%',l:'0%'},{v:'5%',l:'5%'},{v:'8%',l:'8%'},{v:'10%',l:'10%'},{v:'KCT',l:'KCT – Không chịu thuế'},{v:'KKKNT',l:'KKKNT – Không kê khai, nộp thuế'}]},
       {k:'defSupplier',l:'Nhà cung cấp mặc định',type:'sel',o:supOpts},{k:'minStock',l:'Tồn tối thiểu (cảnh báo)',type:'num'},{k:'weightKg',l:'Trọng lượng (kg) trên 1 ĐVT',type:'num',ph:'VD: 1 Bao = 50 → nhập 50'},{k:'trackLot',l:'Theo dõi LOT',type:'bool'},{k:'trackFifo',l:'Theo dõi FIFO',type:'bool'},{k:'status',l:'Trạng thái',type:'sel',o:()=>['Active','Inactive'],req:1}],
-    cols:['code','name','category','unit','conv','spec','vat','status'],def:()=>({trackLot:true,trackFifo:true,status:'Active',unit:'Kg',category:S.categories[0]||'',altUnit:'',altFactor:'',weightKg:''})},
+    cols:['code','name','category','unit','conv','barcode','spec','vat','status'],def:()=>({trackLot:true,trackFifo:true,status:'Active',unit:'Kg',category:S.categories[0]||'',altUnit:'',altFactor:'',weightKg:'',barcode:'',altBarcode:''})},
   warehouses:{t:'Kho',sub:'FIFO chạy độc lập theo từng kho: hàng của kho này không bù được cho kho khác.',list:()=>S.warehouses,txn:'warehouseId',
     f:[{k:'code',l:'Mã kho',req:1,uniq:1},{k:'name',l:'Tên kho',req:1,w:'w2'},{k:'location',l:'Địa điểm'},{k:'manager',l:'Người quản lý'},{k:'status',l:'Trạng thái',type:'sel',o:()=>['Active','Inactive'],req:1}],cols:['code','name','location','manager','status'],def:()=>({status:'Active'})},
   locations:{t:'Vị trí kho',sub:'Khai báo kệ, ô, khu trong từng kho. Khi nhập kho, chọn vị trí đặt lô hàng để biết hàng đang cất ở đâu.',list:()=>S.locations,txn:'location',
@@ -867,6 +867,7 @@ function mfFormHtml(){
     if(f.type==='sel'){ const os=f.o(); inp='<select data-mf="'+f.k+'"'+(ro?' disabled':'')+'>'+opt(os,v,f.blank||'— chọn —')+'</select>'; }
     else if(f.type==='bool') inp='<select data-mf="'+f.k+'" data-bool="1"'+(ro?' disabled':'')+'><option value="1"'+(v?' selected':'')+'>Có</option><option value="0"'+(!v?' selected':'')+'>Không</option></select>';
     else inp='<input data-mf="'+f.k+'" type="'+(f.type==='num'?'number':'text')+'" step="any" value="'+esc(v==null?'':v)+'" placeholder="'+esc(f.ph||'')+'"'+(ro?' disabled':'')+'>';
+    if(f.scan&&!ro) inp='<div class="scan-in">'+inp+'<button type="button" class="btn scan-btn" data-act="scanField" data-a="'+f.k+'" title="Quét mã bằng camera" aria-label="Quét mã bằng camera">'+ico('scan')+'</button></div>';
     return '<div class="f '+(f.w||'')+'"><label class="'+(f.req?'req':'')+'">'+f.l+'</label>'+inp+'</div>'; }).join('')+(m.ent==='products'?'<div class="f wf"><div class="alert info" id="mfPrev" style="margin:0">'+esc(convPreview(m.data))+'</div></div>':'')+'</div><div id="mfErr"></div>';
 }
 /* =====================  BIỂU ĐỒ DASHBOARD (SVG thuần)  ===================== */
@@ -1041,7 +1042,7 @@ function qtyPair(path,val,pid,w){
   return '<div class="qpair"><input '+E(path)+' type="number" step="any" value="'+esc(val==null?'':val)+'" style="width:84px"'+dis()+' aria-label="Số lượng theo '+esc(p.unit)+'"><span class="u">'+esc(p.unit)+'</span><span class="eq" aria-hidden="true">⇄</span><input data-alt="'+path+'" data-f="'+c.f+'" type="number" step="any" value="'+av+'" style="width:84px"'+dis()+' aria-label="Số lượng theo '+esc(c.unit)+'"><span class="u">'+esc(c.unit)+'</span></div>';
 }
 const delBtn=i=>locked()?'':'<button class="btn ghost sm" data-act="lineDel" data-a="'+i+'" aria-label="Xóa dòng">'+ico('x')+'</button>';
-const addBtn=label=>locked()?'':'<button class="btn sm" data-act="lineAdd">'+ico('plus')+(label||'Thêm dòng')+'</button>';
+const addBtn=label=>locked()?'':(window.SCAN_BTN?SCAN_BTN():'')+'<button class="btn sm" data-act="lineAdd">'+ico('plus')+(label||'Thêm dòng')+'</button>';
 function lotOptsFor(pid,wid,sel,all){
   const seen=new Set(), os=[]; layersOf(pid,wid).slice().sort(cmpL).forEach(L=>{ if((all||L.remaining>0)&&!seen.has(L.lot)){ seen.add(L.lot); const rem=layersOf(pid,wid).filter(x=>x.lot===L.lot).reduce((s,x)=>s+x.remaining,0); os.push({v:L.lot,l:L.lot+' · nhập '+fd(L.receiptDate)+' · còn '+fq(rem)}); } });
   return opt(os,sel,'— chọn LOT —');
@@ -1122,7 +1123,7 @@ function fReturn(){
    +fIn('Số phiếu hoàn','h.no',d.no||'','text',{ph:'Tự sinh khi lưu'}).replace('data-e="h.no"',ED.isNew?'data-e="h.no"':'data-e="h.no" disabled')+fIn('Ngày hoàn','h.date',d.date,'date',{req:1})
    +fSel('Phiếu xuất gốc','h.outboundId',opt(outs.map(o=>({v:o.id,l:o.no+' · '+fd(o.date)+' · '+((cus(o.customerId)||{}).name||outLabel(o))})),d.outboundId,'— chọn phiếu xuất đã ghi sổ —'),{req:1,w:'w2'})
    +fIn('Kho','h.wname',d.warehouseId?(wh(d.warehouseId)||{}).code:'','text',{}).replace('data-e="h.wname"','disabled')+fIn('Lý do hoàn','h.reason',d.reason,'text',{w:'w2'})+'</div></div></div>'
-   +'<div class="panel mt"><div class="ph"><h2>Hàng hoàn theo LOT gốc</h2><span class="hint">Hàng hoàn quay về đúng layer đã xuất, giữ nguyên LOT gốc và ngày nhập gốc.</span></div><div class="tw"><table class="t"><thead><tr><th>Sản phẩm</th><th>LOT gốc</th><th>Ngày nhập gốc</th><th class="n">SL đã bán</th><th class="n">Đã hoàn trước</th><th class="n">Còn hoàn được</th><th>SL hoàn lần này</th></tr></thead><tbody>'
+   +'<div class="panel mt"><div class="ph"><h2>Hàng hoàn theo LOT gốc</h2><span class="hint">Hàng hoàn quay về đúng layer đã xuất, giữ nguyên LOT gốc và ngày nhập gốc.</span><span class="sp"></span>'+(d.lines.length&&window.SCAN_BTN&&!locked()?SCAN_BTN():'')+'</div><div class="tw"><table class="t"><thead><tr><th>Sản phẩm</th><th>LOT gốc</th><th>Ngày nhập gốc</th><th class="n">SL đã bán</th><th class="n">Đã hoàn trước</th><th class="n">Còn hoàn được</th><th>SL hoàn lần này</th></tr></thead><tbody>'
    +(rows||'<tr><td colspan="7">'+empty('Chọn phiếu xuất gốc','Các LOT đã xuất sẽ hiện ở đây.')+'</td></tr>')+'</tbody></table></div></div>';
 }
 /* ---- Hủy hàng ---- */
@@ -1304,8 +1305,8 @@ const IMP={
     en:['Document no','Receipt date','Supplier','Warehouse','Product code','LOT','Location','Qty','UoM','Unit price']},
   out:{label:'Xuất kho',cols:[['Số phiếu','no',1,['so phieu','so phieu xuat','document no','issue no']],['Ngày xuất','date',1,['ngay xuat','ngay','issue date','date']],['KH','cus',0,['kh','khach hang','customer']],['Kho','wh',1,['kho','warehouse']],['Mã SP','code',1,['ma sp','ma san pham','product code','sku']],['SL','qty',1,['sl','so luong','qty','quantity']],['ĐVT','unit',0,['dvt','don vi tinh','uom','unit']]],
     en:['Document no','Issue date','Customer','Warehouse','Product code','Qty','UoM']},
-  product:{label:'Sản phẩm',cols:[['Mã SP','code',1,['ma sp','ma san pham','product code','sku']],['Tên SP','name',1,['ten sp','ten san pham','product name']],['Nhóm','cat',1,['nhom','nhom san pham','group','category']],['ĐVT','unit',1,['dvt','don vi tinh','uom','unit']],['Quy cách','spec',0,['quy cach','specification']],['VAT','vat',0,['vat','thue suat vat','vat rate']],['ĐV quy đổi','altUnit',0,['dv quy doi','don vi quy doi','conversion unit']],['Hệ số quy đổi','altFactor',0,['he so quy doi','conversion factor']],['Tồn tối thiểu','min',0,['ton toi thieu','minimum stock']]],
-    en:['Product code','Product name','Group','UoM','Specification','VAT','Conversion unit','Conversion factor','Minimum stock']}
+  product:{label:'Sản phẩm',cols:[['Mã SP','code',1,['ma sp','ma san pham','product code','sku']],['Tên SP','name',1,['ten sp','ten san pham','product name']],['Nhóm','cat',1,['nhom','nhom san pham','group','category']],['ĐVT','unit',1,['dvt','don vi tinh','uom','unit']],['Quy cách','spec',0,['quy cach','specification']],['VAT','vat',0,['vat','thue suat vat','vat rate']],['ĐV quy đổi','altUnit',0,['dv quy doi','don vi quy doi','conversion unit']],['Hệ số quy đổi','altFactor',0,['he so quy doi','conversion factor']],['Tồn tối thiểu','min',0,['ton toi thieu','minimum stock']],['Mã vạch','barcode',0,['ma vach','barcode','ean','ma barcode','gtin']]],
+    en:['Product code','Product name','Group','UoM','Specification','VAT','Conversion unit','Conversion factor','Minimum stock','Barcode']}
 };
 const impHdr=tab=>LANG==='en'?IMP[tab].en:IMP[tab].cols.map(c=>c[0]);
 const VAT_OK=['0%','5%','8%','10%','KCT','KKKNT'];
@@ -1335,6 +1336,7 @@ function validateImport(tab,rows,missing){
       if(P(code)) push(o._row,'Mã SP '+code+' đã tồn tại (không cho phép trùng mã).'); if(seen.has(code.toLowerCase())) push(o._row,'Mã SP '+code+' bị lặp trong tệp.'); seen.add(code.toLowerCase());
       const vt=normVat(o.vat); if(vt&&!VAT_OK.includes(vt)) push(o._row,'VAT không hợp lệ: '+o.vat+' (chấp nhận 0%, 5%, 8%, 10%, KCT, KKKNT)'); o.vat=vt;
       const au=String(o.altUnit||'').trim(), af=num(o.altFactor); if(au&&au.toLowerCase()===String(o.unit||'').trim().toLowerCase()) push(o._row,'ĐV quy đổi phải khác ĐVT chính'); if(au&&!(af>0)) push(o._row,'Có ĐV quy đổi thì phải có hệ số quy đổi > 0'); if(!au&&String(o.altFactor||'').trim()) push(o._row,'Có hệ số quy đổi nhưng thiếu ĐV quy đổi');
+      String(o.barcode==null?'':o.barcode).split(/[,;\s]+/).filter(Boolean).forEach(c=>{ const own=window.SF_SCAN&&SF_SCAN.barcodeOwner(c,null); if(own) push(o._row,'Mã vạch '+c+' đã gán cho '+own.code+'.'); if(seen.has('#'+c)) push(o._row,'Mã vạch '+c+' bị lặp trong tệp.'); seen.add('#'+c); });
       docs.push(o); });
     return {docs,issues,rows};
   }
@@ -1449,7 +1451,7 @@ function impConfirm(){
   const I=UI.imp, res=I.res; if(!res||res.issues.length) return; const tab=I.tab; const U=me().name; let n=0;
   if(tab==='product'){ res.docs.forEach(o=>{ if(!S.categories.includes(String(o.cat).trim())) S.categories.push(String(o.cat).trim()); if(!S.units.includes(String(o.unit).trim())) S.units.push(String(o.unit).trim());
       const au=String(o.altUnit||'').trim(); if(au&&!S.units.includes(au)) S.units.push(au);
-      S.products.push({id:nextId(S,'P'),code:String(o.code).trim(),name:String(o.name).trim(),category:String(o.cat).trim(),unit:String(o.unit).trim(),spec:o.spec||'',vat:o.vat||'',altUnit:au,altFactor:au?num(o.altFactor):'',weightVal:'',weightUnit:'Kg',weightKg:'',minStock:num(o.min)>0?num(o.min):0,trackLot:true,trackFifo:true,status:'Active',createdBy:U,createdAt:new Date().toISOString(),kind:'',alias:'',defSupplier:''}); n++; }); aud('Tải lên sản phẩm','—','',n+' sản phẩm','Tải lên Excel'); }
+      S.products.push({id:nextId(S,'P'),code:String(o.code).trim(),name:String(o.name).trim(),category:String(o.cat).trim(),unit:String(o.unit).trim(),spec:o.spec||'',vat:o.vat||'',altUnit:au,altFactor:au?num(o.altFactor):'',weightVal:'',weightUnit:'Kg',weightKg:'',minStock:num(o.min)>0?num(o.min):0,trackLot:true,trackFifo:true,status:'Active',createdBy:U,createdAt:new Date().toISOString(),kind:'',alias:'',defSupplier:'',barcode:String(o.barcode==null?'':o.barcode).split(/[,;\s]+/).filter(Boolean).join(', '),altBarcode:''}); n++; }); aud('Tải lên sản phẩm','—','',n+' sản phẩm','Tải lên Excel'); }
   else { const kind=tab==='in'?'receipts':'outbounds'; const fails=[];
     res.docs.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(x=>{ const d=createDoc(S,kind,Object.assign({},x,{note:'Tải lên Excel: '+I.file}),U); delete d._rows; const r=changeStatus(S,kind,d,'POSTED',{user:U,confirmed:true}); if(r.ok){ n++; aud('Tải lên + ghi sổ',d.no,'',d.lines.length+' dòng','Tải lên Excel'); } else fails.push(d.no+': '+(r.messages||[]).join(' ')); });
     if(fails.length) toast('Một số phiếu chưa ghi sổ: '+fails.join(' | '),true); }
@@ -1846,7 +1848,12 @@ function mfSave(){
   M.f.forEach(f=>{ if(f.req&&(data[f.k]==null||String(data[f.k]).trim()==='')) errs.push('Thiếu '+f.l.toLowerCase()+'.'); });
   const list=M.list(); const code=String(data.code||'').trim();
   if(code&&list.some(x=>x.id!==m.id&&x.code.toLowerCase()===code.toLowerCase())) errs.push('Mã '+code+' đã tồn tại (không cho phép trùng).');
-  if(m.ent==='products'){ if(data.altUnit&&data.altUnit===data.unit) errs.push('Đơn vị quy đổi phải khác ĐVT chính.'); if(data.altUnit&&!(+data.altFactor>0)) errs.push('Hãy nhập hệ số quy đổi > 0 (1 '+data.altUnit+' = ? '+(data.unit||'ĐVT chính')+').'); if(!data.altUnit) data.altFactor=''; if(data.weightKg!==''&&data.weightKg!=null&&!(+data.weightKg>0)) errs.push('Trọng lượng phải > 0 kg hoặc để trống.'); }
+  if(m.ent==='products'){ if(data.altUnit&&data.altUnit===data.unit) errs.push('Đơn vị quy đổi phải khác ĐVT chính.'); if(data.altUnit&&!(+data.altFactor>0)) errs.push('Hãy nhập hệ số quy đổi > 0 (1 '+data.altUnit+' = ? '+(data.unit||'ĐVT chính')+').'); if(!data.altUnit) data.altFactor=''; if(data.weightKg!==''&&data.weightKg!=null&&!(+data.weightKg>0)) errs.push('Trọng lượng phải > 0 kg hoặc để trống.');
+    // Mã vạch: chuẩn hóa danh sách, không trùng giữa các sản phẩm; mã thùng / bao cần có đơn vị quy đổi
+    const bl=v=>String(v==null?'':v).split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean); data.barcode=bl(data.barcode).join(', '); data.altBarcode=bl(data.altBarcode).join(', ');
+    if(data.altBarcode&&!(data.altUnit&&+data.altFactor>0)) errs.push('Mã vạch thùng / bao cần khai báo đơn vị quy đổi và hệ số.');
+    const mine=bl(data.barcode).concat(bl(data.altBarcode)); mine.forEach((c,i)=>{ if(mine.indexOf(c)!==i) errs.push('Mã vạch '+c+' bị nhập hai lần.'); });
+    if(window.SF_SCAN) mine.forEach(c=>{ const o=SF_SCAN.barcodeOwner(c,m.id); if(o) errs.push('Mã vạch '+c+' đã gán cho '+o.code+' – '+o.name+'.'); }); }
   if(m.id&&m.ent==='products'){ const old=list.find(x=>x.id===m.id); if(old&&hasTxn('productId',m.id)&&(old.code!==code||old.unit!==data.unit)) errs.push('Sản phẩm đã phát sinh giao dịch: không đổi mã hoặc ĐVT. Chỉ được chuyển Inactive.'); }
   if(errs.length){ m.err=errs; render(); return; }
   M.f.forEach(f=>{ if(f.type==='num') data[f.k]=data[f.k]===''||data[f.k]==null?'':+data[f.k]; });

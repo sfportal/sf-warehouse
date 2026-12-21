@@ -3,6 +3,21 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.21.0',
+    date: '2026-12-21',
+    title: 'Quản lý theo mã vạch: quét bằng camera điện thoại hoặc máy quét cầm tay',
+    changes: [
+      'Nút Quét mã trên thanh trên cùng, trên phiếu nhập, xuất, hoàn, hủy, điều chỉnh, tồn đầu kỳ và trên màn Nhập liệu hiện trường. Camera sau của điện thoại đọc EAN-13/8, UPC, Code 128/39/93, ITF, Codabar, QR, Data Matrix; chạy được cả iPhone (Safari) và Android.',
+      'Trên phiếu: mỗi lần quét cộng số lượng vào dòng cùng sản phẩm (và LOT), chưa có thì tự thêm dòng; có ô "Số lượng mỗi lần quét"; báo ngay khi vượt tồn khả dụng. Phiếu nhập: quét mã vị trí kho trước, các dòng sau cất vào vị trí đó.',
+      'Sản phẩm có thêm ô Mã vạch (nhiều mã, cách nhau dấu phẩy) và Mã vạch thùng / bao: quét mã thùng tự nhân theo hệ số quy đổi. Không cho trùng mã giữa các sản phẩm. Tải lên Excel có cột Mã vạch.',
+      'Mã GS1 trên bao bì (01 GTIN, 10 LOT, 11 ngày SX, 17 hạn dùng, 30/37 số lượng) tự tách và điền LOT, ngày SX, hạn dùng trên phiếu nhập.',
+      'Mã lạ: gán ngay cho một sản phẩm trong cửa sổ quét, lần sau quét là nhận.',
+      'Ngoài phiếu, quét để mở nhanh sản phẩm, LOT, vị trí kho hoặc số phiếu; tab Tra tồn ở màn hiện trường quét để xem tồn.',
+      'Máy quét cầm tay (USB, Bluetooth) trên máy tính: đứng ở phiếu và quét, không cần bấm nút.',
+      'API và MCP: sản phẩm có trường barcode, altBarcode; tìm sản phẩm theo mã vạch.',
+    ],
+  },
+  {
     version: '2.20.1',
     date: '2026-12-15',
     title: 'Bộ dữ liệu mẫu cho ngành phân bón, thuốc BVTV; cập nhật mẫu sầu riêng',
