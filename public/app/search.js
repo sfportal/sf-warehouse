@@ -52,7 +52,7 @@ function docs(){
 }
 function masters(){
   const out=[];
-  const add=(L,g,ent,ic,extra)=>{ for(const x of (L||[])) out.push({k:'m:'+ent+':'+x.id,g,t:x.name,s:[x.code,x.phone,x.tax?'MST '+x.tax:'',x.msvt?'MSVT '+x.msvt:''].filter(Boolean).join(' · '),ic,run:extra(x),code:fold(x.code),hay:fold([x.code,x.name,x.phone,x.tax,x.contact,x.address,x.msvt,x.csdg,x.alias].join(' ')),st:x.status==='Inactive'?'Ngừng':''}); };
+  const add=(L,g,ent,ic,extra)=>{ for(const x of (L||[])) out.push({k:'m:'+ent+':'+x.id,g,t:x.name,s:[x.code,x.phone,x.tax?'MST '+x.tax:'',x.msvt?'MSVT '+x.msvt:''].filter(Boolean).join(' · '),ic,run:extra(x),code:fold(x.code),hay:fold([x.code,x.name,x.phone,x.tax,x.contact,x.address,x.msvt,x.csdg,x.alias,x.barcode,x.altBarcode].join(' ')),st:x.status==='Inactive'?'Ngừng':''}); };
   add(S.suppliers,'Nhà cung cấp','suppliers','truck',x=>({go:'debt/sup/'+x.id}));
   add(S.customers,'Khách hàng','customers','users',x=>({go:'debt/cus/'+x.id}));
   add(S.products,'Sản phẩm','products','box',x=>({product:x.id}));

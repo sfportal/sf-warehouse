@@ -4,16 +4,18 @@
   "type": "module",
   "scripts": {
     "dev": "npm run build && wrangler pages dev",
-    "build": "npm run build:engine && npm run build:kyso && npm run build:pdf && astro build",
+    "build": "npm run build:engine && npm run build:kyso && npm run build:pdf && npm run build:scan && astro build",
     "build:engine": "node scripts/gen-engine.mjs",
     "astro": "astro",
     "db:migrate:local": "wrangler d1 migrations apply sf-warehouse --local",
     "db:migrate": "wrangler d1 migrations apply sf-warehouse --remote",
     "deploy": "npm run build && wrangler pages deploy",
     "build:kyso": "esbuild src/kyso/browser-crypto.js --bundle --format=esm --minify --outfile=public/app/kyso/kyso-crypto.js && node -e \"const fs=require('fs');fs.mkdirSync('public/app/kyso/vendor',{recursive:true});for(const f of ['pdf.min.mjs','pdf.worker.min.mjs'])fs.copyFileSync('node_modules/pdfjs-dist/build/'+f,'public/app/kyso/vendor/'+f)\"",
-    "build:pdf": "esbuild src/bk02/pdf.js --bundle --format=esm --minify --outfile=public/app/bk02-pdf.js && esbuild src/docs/pdf.js --bundle --format=esm --minify --outfile=public/app/doc-pdf.js"
+    "build:pdf": "esbuild src/bk02/pdf.js --bundle --format=esm --minify --outfile=public/app/bk02-pdf.js && esbuild src/docs/pdf.js --bundle --format=esm --minify --outfile=public/app/doc-pdf.js",
+    "build:scan": "esbuild src/scan/zxing-entry.js --bundle --format=iife --minify --outfile=public/app/vendor/zxing.js"
   },
   "devDependencies": {
+    "@zxing/library": "^0.23.0",
     "esbuild": "^0.25.12",
     "pdfjs-dist": "^4.10.38",
     "wrangler": "^4"
@@ -24,7 +26,7 @@
     "node-forge": "^1.4.4",
     "pdf-lib": "^1.17.1"
   },
-  "version": "2.20.1",
+  "version": "2.21.0",
   "engines": {
     "node": ">=22.23.4"
   }

@@ -26,7 +26,7 @@ export const TOOLS = [
   {
     name: 'list_products', scope: 'read', title: 'Danh sách sản phẩm',
     description: 'Danh mục sản phẩm (mã, tên, ĐVT, quy đổi, nhóm, tồn tối thiểu). withStock=true để kèm tồn và giá trị hiện tại.',
-    inputSchema: S({ q: str('Lọc theo mã, tên, tên khác, quy cách'), category: str('Nhóm sản phẩm'), status: str('Active hoặc Inactive', { enum: ['Active', 'Inactive'] }), withStock: boolean('Kèm số tồn và giá trị tồn'), ...paging }),
+    inputSchema: S({ q: str('Lọc theo mã, tên, tên khác, quy cách, mã vạch'), category: str('Nhóm sản phẩm'), status: str('Active hoặc Inactive', { enum: ['Active', 'Inactive'] }), withStock: boolean('Kèm số tồn và giá trị tồn'), ...paging }),
     run: (c, a) => A.listProducts(c, a),
   },
   {
@@ -139,7 +139,7 @@ export const TOOLS = [
     name: 'upsert_product', scope: 'master:write', title: 'Thêm / sửa sản phẩm',
     description: 'Thêm sản phẩm mới hoặc cập nhật sản phẩm có sẵn theo mã (chỉ sửa các trường được gửi). Xác nhận với người dùng trước khi gọi.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    inputSchema: S({ code: str('Mã sản phẩm'), name: str('Tên'), unit: str('ĐVT chính, vd Kg'), altUnit: str('ĐVT phụ'), altFactor: { type: 'number', description: '1 ĐVT phụ = bao nhiêu ĐVT chính' }, category: str('Nhóm'), spec: str('Quy cách'), kind: str('Chủng loại'), vat: str('Thuế suất, vd 0%'), minStock: { type: 'number', description: 'Tồn tối thiểu cảnh báo' }, weightKg: { type: 'number', description: 'Trọng lượng kg / ĐVT' }, trackLot: boolean('Theo dõi LOT'), status: str('Active/Inactive', { enum: ['Active', 'Inactive'] }),
+    inputSchema: S({ code: str('Mã sản phẩm'), name: str('Tên'), unit: str('ĐVT chính, vd Kg'), altUnit: str('ĐVT phụ'), barcode: str('Mã vạch (EAN/UPC/Code128), nhiều mã cách nhau dấu phẩy'), altBarcode: str('Mã vạch thùng / bao của ĐVT phụ'), altFactor: { type: 'number', description: '1 ĐVT phụ = bao nhiêu ĐVT chính' }, category: str('Nhóm'), spec: str('Quy cách'), kind: str('Chủng loại'), vat: str('Thuế suất, vd 0%'), minStock: { type: 'number', description: 'Tồn tối thiểu cảnh báo' }, weightKg: { type: 'number', description: 'Trọng lượng kg / ĐVT' }, trackLot: boolean('Theo dõi LOT'), status: str('Active/Inactive', { enum: ['Active', 'Inactive'] }),
       ptype: str('Loại vật tư (ngành phân bón, thuốc BVTV)'), regNo: str('Số đăng ký / QĐ lưu hành'), regExpiry: str('Hạn giấy phép lưu hành YYYY-MM-DD'), ingredient: str('Hoạt chất / thành phần'), maker: str('Nhà sản xuất'), toxic: str('Nhóm độc I–IV'), shelfMonths: { type: 'number', description: 'Hạn dùng (tháng)' } }, ['code']),
     run: (c, a) => A.upsertMaster(c, 'products', a),
   },

@@ -65,7 +65,7 @@ function findBy(list, ref, label) {
   return x;
 }
 const prodOut = (p) => p && ({ id: p.id, code: p.code, name: p.name, unit: p.unit, altUnit: p.altUnit || undefined, altFactor: +p.altFactor || undefined,
-  category: p.category || '', spec: p.spec || '', kind: p.kind || '', vat: p.vat || '', status: p.status, minStock: +p.minStock || 0, trackLot: !!p.trackLot, weightKg: +p.weightKg || undefined,
+  category: p.category || '', spec: p.spec || '', kind: p.kind || '', vat: p.vat || '', status: p.status, minStock: +p.minStock || 0, trackLot: !!p.trackLot, weightKg: +p.weightKg || undefined, barcode: p.barcode || undefined, altBarcode: p.altBarcode || undefined,
   ...(p.ptype || p.regNo ? { productType: p.ptype || undefined, regNo: p.regNo || undefined, regExpiry: p.regExpiry || undefined, ingredient: p.ingredient || undefined, maker: p.maker || undefined, toxicGroup: p.toxic || undefined, shelfMonths: +p.shelfMonths || undefined } : {}) });
 const whOut = (w) => w && ({ id: w.id, code: w.code, name: w.name, status: w.status, manager: w.manager || '', location: w.location || '' });
 const partyOut = (x) => x && Object.fromEntries(Object.entries({ id: x.id, code: x.code, name: x.name, kind: x.kind, tax: x.tax, phone: x.phone, email: x.email,
@@ -146,7 +146,7 @@ export async function overview(ctx, a = {}) {
 export async function listProducts(ctx, a = {}) {
   const S = a.withStock ? await ctx.derived() : await ctx.state();
   const q = fold(a.q), cat = fold(a.category);
-  let rows = S.products.filter((p) => (!q || fold(p.code + ' ' + p.name + ' ' + (p.alias || '') + ' ' + (p.spec || '')).includes(q))
+  let rows = S.products.filter((p) => (!q || fold(p.code + ' ' + p.name + ' ' + (p.alias || '') + ' ' + (p.spec || '') + ' ' + (p.barcode || '') + ' ' + (p.altBarcode || '')).includes(q))
     && (!cat || fold(p.category) === cat) && (!a.status || p.status === a.status));
   const out = page(rows, a);
   if (bool(a.withStock, false)) {
@@ -379,7 +379,7 @@ export async function search(ctx, a = {}) {
   const q = fold(a.q); if (q.length < 2) throw bad('Từ khóa tìm kiếm cần tối thiểu 2 ký tự.');
   const lim = Math.max(1, Math.min(50, parseInt(a.limit, 10) || 10));
   const hit = (s) => fold(s).includes(q);
-  const products = S.products.filter((p) => hit([p.code, p.name, p.alias, p.spec].join(' '))).slice(0, lim).map((p) => ({ id: p.id, code: p.code, name: p.name, unit: p.unit }));
+  const products = S.products.filter((p) => hit([p.code, p.name, p.alias, p.spec, p.barcode, p.altBarcode].join(' '))).slice(0, lim).map((p) => ({ id: p.id, code: p.code, name: p.name, unit: p.unit }));
   const customers = S.customers.filter((x) => hit([x.code, x.name, x.phone, x.tax, x.contact].join(' '))).slice(0, lim).map((x) => ({ id: x.id, code: x.code, name: x.name }));
   const suppliers = S.suppliers.filter((x) => hit([x.code, x.name, x.phone, x.tax, x.contact, x.idNo].join(' '))).slice(0, lim).map((x) => ({ id: x.id, code: x.code, name: x.name, kind: x.kind }));
   const documents = [];
@@ -544,7 +544,7 @@ export async function updateExportInfo(ctx, ref, b = {}) {
 }
 
 const MASTER = {
-  products: { label: 'Sản phẩm', prefix: 'P', fields: { name: 300, unit: 30, altUnit: 30, category: 120, spec: 300, kind: 120, vat: 10, alias: 300, status: 10, ptype: 60, regNo: 120, regExpiry: 10, ingredient: 300, maker: 200, toxic: 5 }, nums: ['altFactor', 'minStock', 'weightKg', 'shelfMonths'], bools: ['trackLot'], required: ['name', 'unit'] },
+  products: { label: 'Sản phẩm', prefix: 'P', fields: { name: 300, unit: 30, altUnit: 30, category: 120, spec: 300, kind: 120, vat: 10, alias: 300, barcode: 300, altBarcode: 300, status: 10, ptype: 60, regNo: 120, regExpiry: 10, ingredient: 300, maker: 200, toxic: 5 }, nums: ['altFactor', 'minStock', 'weightKg', 'shelfMonths'], bools: ['trackLot'], required: ['name', 'unit'] },
   customers: { label: 'Khách hàng', prefix: 'C', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, country: 80, status: 10, note: 1000, bank: 300 }, nums: [], bools: [], required: ['name'] },
   suppliers: { label: 'Nhà cung cấp', prefix: 'S', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, idNo: 30, bank: 300, msvt: 300, csdg: 120, status: 10, note: 1000 }, nums: [], bools: [], required: ['name'] },
 };
