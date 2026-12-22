@@ -1,6 +1,6 @@
 /* Thông báo và cập nhật realtime.
  * - Vài giây hỏi máy chủ một lần (/api/notify): có thông báo mới thì hiện thẻ nổi góc phải, chuông có số chưa đọc,
- *   tab đang ẩn thì hiện thông báo của hệ điều hành (nếu người dùng cho phép).
+ *   tab đang ẩn thì hiện thông báo của hệ điều hành (nếu người dùng cho phép; máy đã bật thông báo đẩy thì để push.js lo).
  * - Dữ liệu trên máy chủ đổi (người khác vừa lưu) thì tự tải lại và vẽ lại màn hình, trừ khi đang nhập dở.
  * Quản lý, kế toán dùng laptop thấy ngay phiếu nhân viên hiện trường vừa quét và gửi về. */
 (function(){
@@ -26,7 +26,6 @@ function css(){ if(document.getElementById('nt-css')) return; const st=document.
   +'.nt-it.new{background:rgba(79,70,229,.06)}.nt-it i{flex:0 0 34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff}.nt-it i svg{width:18px;height:18px}'
   +'.nt-it span{flex:1;min-width:0}.nt-it b{display:block;font-size:13.5px;font-weight:600;line-height:1.35}.nt-it small{display:block;font-size:12.5px;color:var(--muted,#667);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nt-it em{font-style:normal;font-size:11.5px;color:var(--muted,#889)}'
   +'.nt-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;margin-right:6px;color:#fff;vertical-align:1px}'
-  +'.nt-pf{padding:10px 14px;border-top:1px solid var(--line,#eee);font-size:12.5px;color:var(--muted,#667);display:flex;gap:8px;align-items:center}.nt-pf button{border:1px solid var(--line,#ccd);background:none;border-radius:8px;padding:5px 9px;cursor:pointer;font:inherit;font-size:12.5px;color:inherit}'
   +'.nt-stack{position:fixed;z-index:950;top:64px;right:14px;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 28px));pointer-events:none}'
   +'.nt-card{pointer-events:auto;display:flex;gap:10px;align-items:flex-start;background:var(--surface,#fff);color:var(--text,#1b2430);border:1px solid var(--line,#dde);border-left:4px solid #4f46e5;border-radius:12px;padding:12px 12px 12px 12px;box-shadow:0 14px 40px rgba(15,23,42,.2);cursor:pointer;transform:translateX(120%);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.3,1.1),opacity .3s}'
   +'.nt-card.in{transform:none;opacity:1}.nt-card i{flex:0 0 34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff}.nt-card i svg{width:18px;height:18px}'
@@ -51,17 +50,15 @@ function openPanel(){ css(); if(panel){ closePanel(); return; }
   setTimeout(()=>document.addEventListener('mousedown',outside,true),0);
 }
 function drawPanel(){ if(!panel) return; const sn=seen();
-  const perm=('Notification' in window)?Notification.permission:'unsupported';
   panel.innerHTML='<div class="nt-ph"><b>Thông báo</b><span class="nt-live">Trực tiếp</span>'+(unread()?'<button data-ntall="1">Đánh dấu đã đọc</button>':'')+'</div>'
     +'<div class="nt-list">'+(items.length?items.map(n=>itemHtml(n,n.id>sn)).join(''):'<div class="nt-empty">Chưa có thông báo. Khi đồng nghiệp lập, gửi duyệt hay ghi sổ phiếu liên quan đến bạn, thông báo hiện ở đây ngay.</div>')+'</div>'
-    +(perm==='default'?'<div class="nt-pf">Báo cả khi đang mở cửa sổ khác <button data-ntperm="1">Bật thông báo trên máy</button></div>':''); }
+    +(window.SF_PUSH?SF_PUSH.foot():''); }
 function closePanel(){ if(!panel) return; panel.remove(); panel=null; document.removeEventListener('mousedown',outside,true); }
 function outside(e){ if(panel&&!panel.contains(e.target)&&!e.target.closest('.nt-bell')) closePanel(); }
 function markAll(){ if(items.length) localStorage.setItem(key(),String(Math.max(seen(),items[0].id))); refreshBell(); drawPanel(); }
 function openDoc(n){ closePanel(); if(n&&n.id>seen()&&n.id===(items[0]||{}).id) markAll(); if(n&&n.doc_kind&&n.doc_id){ const d=(S.docs[n.doc_kind]||[]).find(x=>x.id===n.doc_id); if(d){ ACT.goDoc({a:n.doc_kind,b:n.doc_id}); return; } toast('Phiếu '+(n.doc_no||'')+' không còn trên hệ thống.',true); } }
-document.addEventListener('click',e=>{ const t=e.target.closest('[data-nt],[data-ntall],[data-ntperm]'); if(!t) return; e.preventDefault();
+document.addEventListener('click',e=>{ const t=e.target.closest('[data-nt],[data-ntall]'); if(!t) return; e.preventDefault();
   if(t.dataset.ntall){ markAll(); return; }
-  if(t.dataset.ntperm){ Notification.requestPermission().then(()=>drawPanel()); return; }
   const n=items.find(x=>String(x.id)===t.dataset.nt); if(n&&n.id>seen()){ /* đọc riêng mục này: coi các mục cũ hơn là đã đọc */ } openDoc(n); });
 ACT.ntOpen=()=>openPanel();
 
@@ -76,7 +73,7 @@ function pop(n){ css(); if(!stack){ stack=document.createElement('div'); stack.c
   let t=setTimeout(hide,9000); c.addEventListener('mouseenter',()=>clearTimeout(t)); c.addEventListener('mouseleave',()=>{ t=setTimeout(hide,4000); });
   function hide(){ clearTimeout(t); c.classList.remove('in'); setTimeout(()=>c.remove(),400); }
   chime();
-  if(document.hidden&&('Notification' in window)&&Notification.permission==='granted'){ try{ const o=new Notification(n.title,{body:n.body||'',tag:'sf-'+n.id,icon:'/assets/favicons/favicon-180.png'}); o.onclick=()=>{ window.focus(); openDoc(n); o.close(); }; }catch(_){} }
+  if(document.hidden&&!(window.SF_PUSH&&SF_PUSH.on())&&('Notification' in window)&&Notification.permission==='granted'){ try{ const o=new Notification(n.title,{body:n.body||'',tag:'sf-'+n.id,icon:'/assets/favicons/favicon-180.png'}); o.onclick=()=>{ window.focus(); openDoc(n); o.close(); }; }catch(_){} }
 }
 let actx=null;
 function chime(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') return; const t=actx.currentTime;

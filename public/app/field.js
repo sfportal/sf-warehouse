@@ -82,7 +82,7 @@ function vHome(){
   const s=st(), F=flows(), mode=INP()?'input':'fresh';
   const steps='<div class="fd-flow">'+STEPS[mode].map((t,i)=>'<div><b>'+(i+1)+'</b><span>'+esc(t)+'</span></div>').join('')+'</div>';
   const draft=s.flow&&s.f?'<button class="fd-resume" data-act="fdOpen" data-a="'+s.flow+'">'+ico('log')+'<span><b>Đang nhập dở: '+esc((F.find(x=>x[0]===s.flow)||[,''])[1])+'</b><small>Bấm để nhập tiếp. Bản nháp được giữ trên máy này.</small></span>'+ico('chev')+'</button>':'';
-  return '<div class="fd-hero"><h1>Nhập liệu hiện trường</h1><p>'+esc(BIZ?BIZ.label():'')+'</p></div>'+draft
+  return '<div class="fd-hero"><h1>Nhập liệu hiện trường</h1><p>'+esc(BIZ?BIZ.label():'')+'</p></div>'+draft+(window.SF_PUSH?SF_PUSH.card():'')
     +(F.length?'<div class="fd-tiles">'+F.map(([k,t,d,ic])=>'<button class="fd-tile" data-act="fdNew" data-a="'+k+'"><i>'+ico(ic)+'</i><span><b>'+esc(t)+'</b><small>'+esc(d)+'</small></span></button>').join('')+'</div>'
       :'<div class="alert warn">Tài khoản chưa được cấp quyền tạo phiếu nhập hoặc phiếu xuất. Nhờ quản trị viên cấp quyền.</div>')
     +'<div class="panel fd-p"><div class="ph"><h2>Quy trình '+(mode==='input'?'bán hàng, nhận hàng':'thu mua')+'</h2></div><div class="pb">'+steps+'</div></div>'

@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Salefronts – Quản lý kho",
+  "short_name": "SF Kho",
+  "description": "Quản lý kho FIFO, nhập liệu hiện trường và nhận thông báo phiếu trên điện thoại.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/assets/pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/pwa/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

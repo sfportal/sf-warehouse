@@ -10,6 +10,7 @@ const PUBLIC = [
   /^\/_astro\//,
   /^\/assets\//,
   /^\/favicon\.(ico|svg)$/,
+  /^\/(sw\.js|manifest\.webmanifest)$/,
   /^\/api\/auth\/(login|logout|status|setup)$/,
   /^\/super\/login\/?$/,
   /^\/api\/super\/(login|logout)$/,

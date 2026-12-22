@@ -13,7 +13,9 @@ import { APP_VERSION } from '../lib/version';
   <title>Salefronts – ERP quản lý tồn kho FIFO</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicons/favicon-32.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicons/favicon-180.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/pwa/apple-180.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-title" content="SF Kho" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <meta name="app-version" content={APP_VERSION} />
@@ -40,6 +42,7 @@ import { APP_VERSION } from '../lib/version';
   <script is:inline src={`/app/field.js?v=${APP_VERSION}`}></script>
   <script is:inline src={`/app/scan.js?v=${APP_VERSION}`}></script>
   <script is:inline src={`/app/notify.js?v=${APP_VERSION}`}></script>
+  <script is:inline src={`/app/push.js?v=${APP_VERSION}`}></script>
   <script is:inline type="module" src={`/app/kyso/kyso.js?v=${APP_VERSION}`}></script>
 </body>
 </html>

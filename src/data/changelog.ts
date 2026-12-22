@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.23.0',
+    date: '2026-12-23',
+    title: 'Cài lên điện thoại và nhận thông báo khi khóa màn hình',
+    changes: [
+      'Cài được ứng dụng lên màn hình chính điện thoại (tên SF Kho), mở toàn màn hình như ứng dụng thường.',
+      'Nút "Bật thông báo" ở đầu màn Nhập liệu hiện trường và trong chuông: máy nhận thông báo phiếu gửi duyệt, duyệt, ghi sổ, trả về, đảo kể cả khi ứng dụng đang đóng hoặc điện thoại khóa màn hình. Bấm vào thông báo mở thẳng phiếu.',
+      'Có nút Gửi thử và Tắt trên từng máy. Đăng xuất, đổi mật khẩu hoặc khóa tài khoản thì máy ngừng nhận.',
+      'iPhone, iPad cần iOS 16.4 trở lên và phải thêm ứng dụng vào màn hình chính trước; màn hình có hướng dẫn từng bước.',
+    ],
+  },
+  {
     version: '2.22.0',
     date: '2026-12-22',
     title: 'Thông báo và cập nhật realtime giữa hiện trường và văn phòng',

@@ -105,6 +105,7 @@
 :root .auth-art .brand b{color:#fff}.auth-art .brand small{color:#E4DCFF}
 
 @media (max-width:900px){ :root .top{padding:8px 12px} :root .help-btn span{display:none} :root .qk .lbl{display:none} }
+@media (max-width:480px){ :root .top{gap:6px} } /* chừa chỗ cho chuông thông báo trên điện thoại */
 :root .nav .grp.has:not(.open) .gh{background:var(--blue-50)!important}
 :root .nav .gi>div{border-left:2px solid var(--line)}
 :root .nav .gh .cnt{background:var(--coral-50);color:var(--coral);font-weight:700}
