@@ -26,12 +26,13 @@ jobs:
       - run: npm ci
       - name: Engine FIFO phía máy chủ khớp app.js
         run: node scripts/gen-engine.mjs --check
+      - run: npm test
       - run: npm run build
       - name: Check output
         run: test -f dist/index.html && test -f dist/login/index.html && test -f dist/app/app.js && test -f dist/super/system/index.html && test -f dist/admin/api/index.html
       - name: Syntax check (Functions + app scripts)
         run: |
-          for f in $(find functions -name '*.js') public/app/*.js public/assets/*.js; do node --check "$f" || exit 1; done
+          for f in $(find functions -name '*.js') public/app/*.js public/assets/*.js public/sw.js; do node --check "$f" || exit 1; done
 
   backend-test:
     name: Backend test (mi-backend)

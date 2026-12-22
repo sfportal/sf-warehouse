@@ -55,7 +55,7 @@ export function passwordProblem(pw) {
 export const normEmail = (e) => String(e || '').trim().toLowerCase();
 export const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200;
 
-async function sha256(s) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(s))); }
+export async function sha256(s) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(s))); }
 
 export function getCookie(request, name) {
   const h = request.headers.get('Cookie') || '';

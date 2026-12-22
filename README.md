@@ -140,6 +140,8 @@ npx astro build && npx wrangler pages dev --binding SETUP_KEY=ma-thu
 # mở http://localhost:8788 → /setup để tạo quản trị viên
 ```
 
+**Thông báo đẩy (cài lên điện thoại):** `public/manifest.webmanifest`, `public/sw.js`, `public/app/push.js` (nút bật trên từng máy), `functions/api/push/[action].js`, `functions/_lib/push.js` (chọn người nhận), `functions/_lib/webpush.js` (mã hóa, ký, gửi). Khóa VAPID tự tạo và lưu trong D1 (bảng `push_keys`), không cần đặt biến môi trường. Kiểm thử: `npm test`.
+
 **Phát hành phiên bản mới:** tăng `version` trong `package.json`, thêm mục vào `src/data/changelog.ts`, chạy migration mới (nếu có) trước khi gộp vào `main`.
 
 ---

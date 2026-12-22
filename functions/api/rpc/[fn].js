@@ -6,6 +6,7 @@ import { ensureState, stripSecrets, validState, writeState } from '../../_lib/st
 import { SAMPLES, applySample } from '../../_lib/samples/index.js';
 import { logAccount } from '../../_lib/admin.js';
 import { notifyEvents, saveNotifications } from '../../_lib/notify.js';
+import { pushEvents } from '../../_lib/push.js';
 
 // So sánh hai giá trị JSON không phụ thuộc thứ tự khóa.
 const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
@@ -133,7 +134,11 @@ export async function onRequestPost(context) {
         return json({ ok: false, code: 'CONFLICT', rev: now ? now.rev : null });
       }
       // Thông báo cho người liên quan (lỗi ở đây không làm hỏng việc lưu)
-      try { const who = { id: s.user.id, name: s.user.name, role: s.viaSuper ? 'Superadmin' : s.user.role }; await saveNotifications(db, s.tid, who, notifyEvents(cur.state, next, who)); } catch (e) { console.error('notify', e); }
+      try {
+        const who = { id: s.user.id, name: s.user.name, role: s.viaSuper ? 'Superadmin' : s.user.role }, events = notifyEvents(cur.state, next, who);
+        context.waitUntil(pushEvents(env, s.tid, who, events, next));
+        await saveNotifications(db, s.tid, who, events);
+      } catch (e) { console.error('notify', e); }
       return json({ ok: true, rev, audit: audit.slice(0, 1500) });
     }
     return fail(404, 'Không có hàm ' + params.fn);

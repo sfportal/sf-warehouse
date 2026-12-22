@@ -45,10 +45,15 @@ export async function saveNotifications(db, tid, who, events) {
   await db.batch(events.slice(0, 50).map((e) => stmt.bind(tid, who.id || null, who.name || null, who.role || null, e.event, e.doc_kind, e.doc_id, e.doc_no, e.title.slice(0, 300), e.body || null, e.perm, e.to_name || null)));
 }
 
+/** Người này có được nhận thông báo n không: đích danh hoặc theo quyền, trừ việc chính mình làm. */
+export function isRecipient(n, user, perms) {
+  if ((n.actor_id || '') === (user.id || '')) return false;
+  return n.to_name ? n.to_name === user.name : (perms.includes('*') || String(n.perm || '').split(',').some((p) => perms.includes(p)));
+}
+
 /** Thông báo dành cho một phiên đăng nhập (theo quyền hoặc đích danh), không gồm việc chính người đó làm. */
 export async function listNotifications(db, s, since, limit) {
-  const perms = s.perms || [], all = perms.includes('*');
   const r = await db.prepare('SELECT id, at, actor_id, actor_name, actor_role, event, doc_kind, doc_id, doc_no, title, body, perm, to_name FROM notifications WHERE tenant_id = ? AND id > ? ORDER BY id DESC LIMIT 200').bind(s.tid, since).all();
-  return (r.results || []).filter((n) => (n.actor_id || '') !== (s.user.id || '') && (n.to_name ? n.to_name === s.user.name : (all || String(n.perm || '').split(',').some((p) => perms.includes(p)))))
+  return (r.results || []).filter((n) => isRecipient(n, s.user, s.perms || []))
     .slice(0, limit).map((n) => Object.assign(n, { at: String(n.at).replace(' ', 'T') + 'Z', mine: !!n.to_name }));
 }
