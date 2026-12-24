@@ -6,6 +6,7 @@ import { json } from '../_lib/auth.js';
 import { authenticate, logCall } from '../_lib/apikeys.js';
 import { toolsFor } from '../_lib/mcp-tools.js';
 import { Ctx, ApiErr } from '../_lib/whapi.js';
+import { serverFault, faultText } from '../_lib/syslog.js';
 import pkg from '../../package.json';
 
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -49,6 +50,7 @@ export async function onRequest(context) {
     return reply(rpcErr(null, -32001, body.message, { code: body.code }), r.status, r.status === 401 ? { 'WWW-Authenticate': 'Bearer realm="sf-warehouse", error="invalid_token"' } : {});
   }
   const auth = a.auth;
+  context.data.apiAuth = auth;
   let msg;
   try { msg = JSON.parse(await request.text()); } catch { return reply(rpcErr(null, -32700, 'Parse error: nội dung không phải JSON.'), 400); }
 
@@ -102,9 +104,10 @@ async function handle(context, auth, m) {
         const data = await tool.run(new Ctx(env, auth), (p.arguments && typeof p.arguments === 'object') ? p.arguments : {});
         result = { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data, isError: false };
       } catch (e) {
-        status = e instanceof ApiErr ? e.status : 500; error = e.message;
-        if (!(e instanceof ApiErr)) console.error(e);
-        result = { content: [{ type: 'text', text: 'Lỗi: ' + e.message + (e.extra && e.extra.errors ? '\n- ' + e.extra.errors.join('\n- ') : '') }], isError: true };
+        status = e instanceof ApiErr ? e.status : 500;
+        if (status === 500) serverFault(context, e);
+        error = e instanceof ApiErr ? e.message : faultText(context);
+        result = { content: [{ type: 'text', text: 'Lỗi: ' + error + (e.extra && e.extra.errors ? '\n- ' + e.extra.errors.join('\n- ') : '') }], isError: true };
       }
       context.waitUntil(logCall(env, request, auth, { channel: 'mcp', path: tool.name, status, ms: Date.now() - t0, error }));
       return ok(result);

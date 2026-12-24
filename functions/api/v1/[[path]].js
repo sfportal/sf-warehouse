@@ -22,6 +22,7 @@ import { json, fail, readJson } from '../../_lib/auth.js';
 import { authenticate, needScope, logCall } from '../../_lib/apikeys.js';
 import * as A from '../../_lib/whapi.js';
 import { openapi } from '../../_lib/openapi.js';
+import { serverFault } from '../../_lib/syslog.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -42,11 +43,12 @@ export async function onRequest(context) {
   const a = await authenticate(env, request);
   if (!a.ok) return withCors(a.res);
   const auth = a.auth;
+  context.data.apiAuth = auth;
   let res, err;
   try { res = await route(context, auth, parts, path); }
   catch (e) {
     if (e instanceof A.ApiErr) res = fail(e.status, e.message, e.extra);
-    else { console.error(e); err = e.message; res = fail(500, 'Lỗi hệ thống: ' + e.message); }
+    else res = serverFault(context, e);
   }
   if (res.status >= 400 && !err) { try { err = (await res.clone().json()).message; } catch { /* bỏ qua */ } }
   context.waitUntil(logCall(env, request, auth, { channel: 'rest', path: request.method + ' ' + path + (new URL(request.url).search || ''), status: res.status, ms: Date.now() - t0, error: err }));

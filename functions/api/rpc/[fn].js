@@ -7,6 +7,7 @@ import { SAMPLES, applySample } from '../../_lib/samples/index.js';
 import { logAccount } from '../../_lib/admin.js';
 import { notifyEvents, saveNotifications } from '../../_lib/notify.js';
 import { pushEvents } from '../../_lib/push.js';
+import { serverFault } from '../../_lib/syslog.js';
 
 // So sánh hai giá trị JSON không phụ thuộc thứ tự khóa.
 const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
@@ -143,8 +144,7 @@ export async function onRequestPost(context) {
     }
     return fail(404, 'Không có hàm ' + params.fn);
   } catch (e) {
-    console.error(e);
-    return fail(500, 'Lỗi hệ thống: ' + e.message);
+    return serverFault(context, e);
   }
 }
 

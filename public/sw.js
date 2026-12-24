@@ -19,6 +19,7 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data || {}).url || '/', self.location.origin);
   e.waitUntil((async () => {
+    if (url.pathname.startsWith('/super/')) return self.clients.openWindow(url.href); // cảnh báo lỗi của Superadmin
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const w = wins.find((c) => new URL(c.url).pathname === '/');
     if (w) { w.postMessage({ type: 'sf-open', url: url.pathname + url.search }); try { return await w.focus(); } catch (_) { /* mở cửa sổ mới */ } }
@@ -29,9 +30,10 @@ self.addEventListener('notificationclick', (e) => {
 // Trình duyệt đổi địa chỉ nhận tin: đăng ký lại (nếu phiên đã hết hạn thì lần mở ứng dụng sau sẽ tự đăng ký).
 self.addEventListener('pushsubscriptionchange', (e) => {
   e.waitUntil((async () => {
-    const r = await fetch('/api/push/key', { credentials: 'same-origin' });
+    const sup = new URL(self.registration.scope).pathname.startsWith('/super/'); // bản đăng ký riêng của trang Hệ thống
+    const r = await fetch(sup ? '/api/super/push' : '/api/push/key', { credentials: 'same-origin' });
     if (!r.ok) return;
     const sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: (await r.json()).key });
-    await fetch('/api/push/subscribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub) });
+    await fetch(sup ? '/api/super/push' : '/api/push/subscribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sup ? { action: 'on', ...sub.toJSON() } : sub) });
   })());
 });

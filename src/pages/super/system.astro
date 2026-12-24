@@ -4,7 +4,7 @@ import Logo from '../../components/Logo.astro';
 import { CHANGELOG } from '../../data/changelog';
 import { APP_VERSION, BUILD_TIME } from '../../lib/version';
 ---
-<Base title="Superadmin · Hệ thống">
+<Base title="Superadmin · Hệ thống" manifest="/super.webmanifest" appTitle="Giám sát SF">
   <header class="top">
     <a href="/super" class="brand"><Logo /><div><b>Salefronts</b><small>Superadmin</small></div></a>
     <nav aria-label="Điều hướng"><a href="/super">Doanh nghiệp</a><a href="/super/system" class="on" aria-current="page">Hệ thống &amp; phiên bản</a></nav>
@@ -17,7 +17,7 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
   </header>
   <main class="page">
     <div class="page-h">
-      <div><h1>Hệ thống &amp; phiên bản</h1><p>Lỗi hệ thống khi người dùng sử dụng, CI/CD và lịch sử triển khai, nhật ký thay đổi từng phiên bản. Chỉ Superadmin xem được trang này.</p></div>
+      <div><h1>Hệ thống &amp; phiên bản</h1><p>Lỗi hệ thống khi người dùng sử dụng, log, CI/CD và lịch sử triển khai, nhật ký thay đổi từng phiên bản. Chỉ Superadmin xem được trang này.</p></div>
       <div class="toolbar"><button class="btn" id="reload" type="button">Tải lại</button></div>
     </div>
     <div class="stats" id="stats">
@@ -26,17 +26,22 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
 
     <div class="sys-tabs" role="tablist" aria-label="Mục">
       <button role="tab" class="on" data-tab="err" aria-selected="true">Lỗi hệ thống <span class="cnt" id="errCnt"></span></button>
+      <button role="tab" data-tab="log" aria-selected="false">Log</button>
       <button role="tab" data-tab="ci" aria-selected="false">CI/CD &amp; triển khai</button>
       <button role="tab" data-tab="rel" aria-selected="false">Nhật ký phiên bản</button>
     </div>
 
+    <section class="card" data-pane="err">
+      <div class="card-h"><div><h2>Cảnh báo trên máy này</h2><p class="muted al-txt" id="alTxt">Đang kiểm tra…</p></div><div class="toolbar" id="alBtns"></div></div>
+      <details class="al-h" id="alHist" hidden><summary>Cảnh báo gần đây</summary><ul id="alRows"></ul></details>
+    </section>
     <section class="card" data-pane="err">
       <div class="card-h">
         <h2>Lỗi hệ thống</h2>
         <div class="toolbar">
           <select class="input" id="fStatus" aria-label="Trạng thái"><option value="open">Chưa xử lý</option><option value="resolved">Đã xử lý</option><option value="all">Tất cả</option></select>
           <select class="input" id="fSource" aria-label="Nguồn"><option value="">Mọi nguồn</option><option value="server">Máy chủ</option><option value="client">Trình duyệt</option></select>
-          <input class="input" id="fQ" type="search" placeholder="Tìm thông điệp, doanh nghiệp, trang…" aria-label="Tìm lỗi" />
+          <input class="input" id="fQ" type="search" placeholder="Tìm thông điệp, mã yêu cầu, doanh nghiệp…" aria-label="Tìm lỗi" />
           <button class="btn" id="resolveAll" type="button">Đánh dấu tất cả đã xử lý</button>
         </div>
       </div>
@@ -47,9 +52,25 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
       </table></div>
     </section>
 
+    <section class="card" data-pane="log" hidden>
+      <div class="card-h">
+        <h2>Log</h2>
+        <div class="toolbar">
+          <select class="input" id="lLevel" aria-label="Mức"><option value="">Mọi mức</option><option value="problems">Có vấn đề</option><option value="error">Lỗi</option><option value="warn">Cảnh báo</option><option value="info">Ghi dữ liệu</option></select>
+          <input class="input" id="lQ" type="search" placeholder="Mã yêu cầu, đường dẫn, doanh nghiệp…" aria-label="Tìm log" />
+        </div>
+      </div>
+      <div class="card-b" style="padding-bottom:0"><div class="alert info">Ghi mỗi lần lưu dữ liệu, mọi lỗi, yêu cầu bị chặn, đăng nhập hoặc API key sai, yêu cầu chậm từ 3 giây. Giữ 30 ngày. Không ghi nội dung dữ liệu.</div></div>
+      <div class="tw"><table class="t">
+        <thead><tr><th>Lúc</th><th>Mức</th><th>Yêu cầu</th><th class="n">Mã</th><th class="n">Thời gian</th><th>Doanh nghiệp / tài khoản</th><th>Mã yêu cầu</th></tr></thead>
+        <tbody id="logRows"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody>
+      </table></div>
+      <div class="log-more"><button class="btn" id="lMore" type="button" hidden>Xem cũ hơn</button></div>
+    </section>
+
     <section class="card" data-pane="ci" hidden>
       <div class="card-h"><h2>CI/CD</h2><a class="btn sm" id="ciLink" target="_blank" rel="noopener">Mở GitHub Actions</a></div>
-      <div class="card-b" style="padding-bottom:0"><div class="alert info">Mỗi lần đẩy mã lên nhánh main: GitHub Actions build và chạy kiểm thử, Cloudflare Pages tự triển khai, sau đó bước "Kiểm tra sau triển khai" gọi /api/health để xác nhận bản mới đã chạy và migration database đã áp dụng.</div></div>
+      <div class="card-b" style="padding-bottom:0"><div class="alert info">Mỗi lần đẩy mã lên nhánh main: GitHub Actions build, chạy kiểm thử và quét bảo mật, Cloudflare Pages tự triển khai, sau đó bước "Kiểm tra sau triển khai" gọi /api/health để xác nhận bản mới đã chạy và migration database đã áp dụng.</div></div>
       <div class="tw"><table class="t">
         <thead><tr><th>Kết quả</th><th>Workflow</th><th>Nội dung</th><th>Commit</th><th>Thời gian</th><th></th></tr></thead>
         <tbody id="ciRows"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody>
@@ -102,6 +123,11 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
   .err-msg{max-width:520px;font-size:13px;font-weight:500;word-break:break-word}
   .sys-nw,.sys-nw .pill{white-space:nowrap}
   .err-url{display:block;color:var(--muted);font-size:12px;margin-top:2px;word-break:break-all}
+  .al-txt{margin:4px 0 0;font-size:13px}
+  .al-h{padding:0 18px 14px;font-size:13px} .al-h summary{cursor:pointer;font-weight:600} .al-h ul{margin:8px 0 0;padding-left:18px} .al-h li{margin:4px 0;word-break:break-word}
+  #logRows .err-msg{min-width:200px}
+  .log-more{padding:12px;text-align:center} .log-more:has([hidden]){display:none}
+  .err-dlg h4{margin:14px 0 6px;font-size:13px} .err-dlg .occ{max-height:180px;overflow:auto;font-size:12px;margin:0;padding-left:18px}
   .err-dlg{max-width:820px;width:calc(100vw - 32px)}
   .err-dlg pre{white-space:pre-wrap;word-break:break-word;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;max-height:340px;overflow:auto}
   .err-dlg dl{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:13px;margin:0 0 10px} .err-dlg dt{color:var(--muted)}
@@ -109,9 +135,10 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
 
 <script>
   import { api, esc, fmtTime, toast } from '../../lib/client';
-  type Err = { id: number; source: string; message: string; stack: string | null; url: string | null; method: string | null; status: number | null; tenant_code: string | null; user_email: string | null; ua: string | null; app_version: string | null; commit_sha: string | null; count: number; first_at: string; last_at: string; resolved_at: string | null; resolved_by: string | null };
+  type Err = { id: number; fp: string; source: string; message: string; stack: string | null; url: string | null; method: string | null; status: number | null; tenant_code: string | null; user_email: string | null; ua: string | null; app_version: string | null; commit_sha: string | null; count: number; first_at: string; last_at: string; resolved_at: string | null; resolved_by: string | null };
   type Run = { id: number; name: string; sha: string; branch: string; event: string; status: string; conclusion: string | null; title: string; at: string; url: string };
   type Sys = { app: { version: string; commit: string; branch: string | null }; errors: Err[]; stats: Record<string, number>; deployments: { commit_sha: string; branch: string | null; version: string; first_seen_at: string; last_seen_at: string }[]; migrations: { id: number; name: string; applied_at: string }[]; ci: { repo: string; url: string; runs: Run[]; error: string | null } };
+  type Log = { id: number; at: string; level: string; request_id: string | null; method: string | null; path: string | null; status: number | null; ms: number | null; tenant_code: string | null; user_id: string | null; message: string | null; version: string | null };
   const $ = (id: string) => document.getElementById(id)!;
   let D: Sys | null = null;
   const utc = (s: string) => fmtTime(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
@@ -154,7 +181,7 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
   function renderErrors() {
     if (!D) return;
     const src = ($('fSource') as HTMLSelectElement).value, q = ($('fQ') as HTMLInputElement).value.trim().toLowerCase();
-    const rows = D.errors.filter((e) => (!src || e.source === src) && (!q || (e.message + ' ' + (e.url || '') + ' ' + (e.tenant_code || '') + ' ' + (e.user_email || '')).toLowerCase().includes(q)));
+    const rows = D.errors.filter((e) => (!src || e.source === src) && (!q || (e.message + ' ' + (e.url || '') + ' ' + (e.tenant_code || '') + ' ' + (e.user_email || '') + ' ' + (e.stack || '')).toLowerCase().includes(q)));
     $('errRows').innerHTML = rows.length ? rows.map((e) => `<tr>
       <td class="sys-nw">${e.source === 'server' ? '<span class="pill bad">Máy chủ</span>' : '<span class="pill warn">Trình duyệt</span>'}</td>
       <td><div class="err-msg">${esc(e.message)}</div><span class="err-url">${esc([e.method, e.status, e.url].filter(Boolean).join(' '))}</span></td>
@@ -178,9 +205,98 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
   function show(e: Err) {
     $('dTitle').textContent = (e.source === 'server' ? 'Lỗi máy chủ' : 'Lỗi trình duyệt') + ' #' + e.id;
     const row = (k: string, v: string | number | null) => (v == null || v === '' ? '' : `<dt>${k}</dt><dd>${esc(String(v))}</dd>`);
-    $('dBody').innerHTML = `<dl>${row('Thông điệp', e.message)}${row('Trang / API', [e.method, e.status, e.url].filter(Boolean).join(' '))}${row('Doanh nghiệp', e.tenant_code)}${row('Người dùng', e.user_email)}${row('Số lần', e.count)}${row('Lần đầu', utc(e.first_at))}${row('Lần cuối', utc(e.last_at))}${row('Phiên bản', 'v' + (e.app_version || '?') + ' · ' + (e.commit_sha || ''))}${row('Trình duyệt', e.ua)}${e.resolved_at ? row('Đã xử lý', utc(e.resolved_at) + ' · ' + (e.resolved_by || '')) : ''}</dl>${e.stack ? `<pre>${esc(e.stack)}</pre>` : ''}`;
+    $('dBody').innerHTML = `<dl>${row('Thông điệp', e.message)}${row('Trang / API', [e.method, e.status, e.url].filter(Boolean).join(' '))}${row('Doanh nghiệp', e.tenant_code)}${row('Người dùng', e.user_email)}${row('Số lần', e.count)}${row('Lần đầu', utc(e.first_at))}${row('Lần cuối', utc(e.last_at))}${row('Phiên bản', 'v' + (e.app_version || '?') + ' · ' + (e.commit_sha || ''))}${row('Trình duyệt', e.ua)}${e.resolved_at ? row('Đã xử lý', utc(e.resolved_at) + ' · ' + (e.resolved_by || '')) : ''}</dl>${e.stack ? `<pre>${esc(e.stack)}</pre>` : ''}<div id="dOcc"></div>`;
     ($('dlg') as HTMLDialogElement).showModal();
+    occurrences(e);
   }
+
+  // Từng lần xảy ra của lỗi này, lấy từ log.
+  async function occurrences(e: Err) {
+    const box = $('dOcc');
+    try {
+      const { logs } = await api<{ logs: Log[] }>('/api/super/logs?fp=' + encodeURIComponent(e.fp));
+      if (logs.length && box.isConnected) box.innerHTML = `<h4>Các lần gần nhất (${logs.length === 100 ? '100+' : logs.length})</h4><ul class="occ">${logs.map((l) => `<li>${utc(l.at)} · <code>${esc(l.request_id || '—')}</code> · ${esc([l.path, l.tenant_code, l.user_id && 'tài khoản ' + l.user_id].filter(Boolean).join(' · '))}</li>`).join('')}</ul>`;
+    } catch { /* chi tiết lỗi vẫn xem được */ }
+  }
+
+  /* ---------- Log ---------- */
+  const LV: Record<string, string> = { error: '<span class="pill bad">Lỗi</span>', warn: '<span class="pill warn">Cảnh báo</span>', info: '<span class="pill ok">Ghi</span>' };
+  let logs: Log[] = [], logNext: number | null = null, logSeq = 0;
+  async function loadLogs(more = false) {
+    const seq = ++logSeq;
+    const p = new URLSearchParams({ level: ($('lLevel') as HTMLSelectElement).value, q: ($('lQ') as HTMLInputElement).value.trim() });
+    if (more && logNext) p.set('before', String(logNext));
+    try {
+      const r = await api<{ logs: Log[]; next: number | null }>('/api/super/logs?' + p);
+      if (seq !== logSeq) return; // đã có lần tìm mới hơn
+      logs = more ? logs.concat(r.logs) : r.logs; logNext = r.next;
+    } catch (e) { if (seq === logSeq) toast(e instanceof Error ? e.message : 'Lỗi', true); return; }
+    ($('lMore') as HTMLButtonElement).hidden = !logNext;
+    $('logRows').innerHTML = logs.length ? logs.map((l) => `<tr>
+      <td class="sys-nw">${utc(l.at)}</td><td class="sys-nw">${LV[l.level] || esc(l.level)}</td>
+      <td><div class="err-msg">${esc([l.method, l.path].filter(Boolean).join(' '))}</div>${l.message ? `<span class="err-url">${esc(l.message)}</span>` : ''}</td>
+      <td class="n">${l.status ?? '—'}</td><td class="n sys-nw">${l.ms == null ? '—' : l.ms.toLocaleString('vi-VN') + ' ms'}</td>
+      <td>${esc(l.tenant_code || '—')}<span class="err-url">${esc(l.user_id || '')}</span></td><td><code>${esc(l.request_id || '—')}</code></td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty">Không có log khớp bộ lọc.</td></tr>';
+  }
+  let logTimer = 0;
+  $('lLevel').addEventListener('change', () => loadLogs());
+  $('lQ').addEventListener('input', () => { clearTimeout(logTimer); logTimer = window.setTimeout(() => loadLogs(), 300); });
+  $('lMore').addEventListener('click', () => loadLogs(true));
+
+  /* ---------- Cảnh báo đẩy trên máy này ---------- */
+  const PREF = 'sfw.super.alert';
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const INSTALLED = (navigator as any).standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const CAN_PUSH = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  let pushKey = '', pushOn = false;
+  const keyBytes = (k: string) => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  async function pushReg() {
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/super/' });
+    const sw = reg.active || reg.waiting || reg.installing;
+    if (sw && sw.state !== 'activated') await new Promise<void>((ok) => sw.addEventListener('statechange', () => { if (sw.state === 'activated') ok(); }));
+    return reg;
+  }
+  const curSub = async () => { const reg = await navigator.serviceWorker.getRegistration('/super/'); return reg ? reg.pushManager.getSubscription() : null; };
+  async function subscribe() {
+    const pm = (await pushReg()).pushManager;
+    const sub = (await pm.getSubscription()) || (await pm.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(pushKey) }));
+    await api('/api/super/push', { body: { action: 'on', ...sub.toJSON() } });
+    pushOn = true; localStorage.setItem(PREF, 'on');
+  }
+  function drawAlert() {
+    const b = (k: string, l: string, main = false) => `<button class="btn${main ? ' p' : ''}" type="button" data-al="${k}">${l}</button>`;
+    let t = '', h = '';
+    if (IOS && !INSTALLED) t = 'Trên iPhone (iOS 16.4 trở lên): bấm Chia sẻ → Thêm vào MH chính, mở lại trang từ màn hình chính rồi bật cảnh báo.';
+    else if (!CAN_PUSH) t = 'Trình duyệt này không nhận được thông báo. Hãy dùng Chrome, Edge, Firefox hoặc Safari bản mới.';
+    else if (Notification.permission === 'denied') t = 'Thông báo đang bị chặn. Cho phép thông báo của trang này trong cài đặt trình duyệt rồi tải lại trang.';
+    else if (pushOn) { t = 'Đang bật. Máy này nhận tin khi có lỗi mới, lỗi tái phát, hoặc lỗi lặp 10, 100, 1000 lần. Đăng xuất thì thôi nhận.'; h = b('test', 'Gửi thử') + b('off', 'Tắt'); }
+    else { t = 'Nhận thông báo ngay khi hệ thống có lỗi mới, kể cả khi đã đóng trang.'; h = b('on', 'Bật cảnh báo', true); }
+    $('alTxt').textContent = t; $('alBtns').innerHTML = h;
+  }
+  async function loadAlerts() {
+    try {
+      const r = await api<{ key: string; alerts: { at: string; error_id: number | null; title: string; body: string; sent: number }[] }>('/api/super/push');
+      pushKey = r.key;
+      $('alHist').hidden = !r.alerts.length;
+      $('alRows').innerHTML = r.alerts.map((a) => `<li>${utc(a.at)} · <b>${esc(a.title)}</b> · ${esc(a.body)} <span class="muted">(${a.sent ? 'đã gửi ' + a.sent + ' máy' : 'chưa có máy nào nhận'})</span></li>`).join('');
+      if (CAN_PUSH && Notification.permission === 'granted' && localStorage.getItem(PREF) === 'on') await subscribe();
+    } catch { /* người dùng có thể bấm bật lại */ }
+    drawAlert();
+  }
+  $('alBtns').addEventListener('click', async (ev) => {
+    const btn = (ev.target as HTMLElement).closest('button[data-al]') as HTMLButtonElement | null; if (!btn) return;
+    const k = btn.dataset.al;
+    const ask = k === 'on' ? Notification.requestPermission() : null; // xin quyền ngay trong lần bấm (iPhone bắt buộc)
+    btn.disabled = true;
+    try {
+      if (k === 'on' && (await ask) === 'granted') { await subscribe(); toast('Đã bật cảnh báo trên máy này.'); }
+      const sub = k === 'on' ? null : await curSub();
+      if (k === 'test') { if (!sub) { pushOn = false; throw new Error('Đăng ký trên máy này đã mất. Hãy bật lại.'); } await api('/api/super/push', { body: { action: 'test', endpoint: sub.endpoint } }); toast('Đã gửi. Thông báo sẽ hiện sau vài giây.'); }
+      if (k === 'off') { if (sub) { await api('/api/super/push', { body: { action: 'off', endpoint: sub.endpoint } }); await sub.unsubscribe(); } pushOn = false; localStorage.setItem(PREF, 'off'); toast('Đã tắt cảnh báo trên máy này.'); }
+    } catch (e) { toast(e instanceof Error ? e.message : 'Lỗi', true); }
+    drawAlert();
+  });
 
   async function act(body: object) {
     try { await api('/api/super/system', { body }); await load(); } catch (e) { toast(e instanceof Error ? e.message : 'Lỗi', true); }
@@ -190,6 +306,7 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
     document.querySelectorAll<HTMLButtonElement>('.sys-tabs button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', String(x === b)); });
     document.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
     history.replaceState(null, '', '#' + b.dataset.tab);
+    if (b.dataset.tab === 'log' && !logs.length) loadLogs();
   }));
   const startTab = location.hash.slice(1);
   if (startTab) document.querySelector<HTMLButtonElement>(`.sys-tabs button[data-tab="${CSS.escape(startTab)}"]`)?.click();
@@ -203,8 +320,16 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
   $('fStatus').addEventListener('change', load);
   $('fSource').addEventListener('change', renderErrors);
   $('fQ').addEventListener('input', renderErrors);
-  $('reload').addEventListener('click', load);
+  $('reload').addEventListener('click', () => { load(); loadAlerts(); if (logs.length) loadLogs(); });
   $('logoutBtn').addEventListener('click', async () => { try { await api('/api/super/logout', { method: 'POST' }); } catch (e) {} location.href = '/super/login'; });
   api<{ account: { email: string } }>('/api/super/me').then((r) => { $('whoName').textContent = r.account.email; }).catch(() => {});
-  load();
+  // Mở từ thông báo: hiện ngay chi tiết lỗi, kể cả lỗi đã đánh dấu xử lý.
+  async function openFromAlert() {
+    const id = +(new URLSearchParams(location.search).get('err') || 0); if (!id) return;
+    let e = D?.errors.find((x) => x.id === id);
+    if (!e) { ($('fStatus') as HTMLSelectElement).value = 'all'; await load(); e = D?.errors.find((x) => x.id === id); }
+    if (e) show(e);
+  }
+  load().then(openFromAlert);
+  loadAlerts();
 </script>

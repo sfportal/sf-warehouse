@@ -1,0 +1,27 @@
+# Quy tắc riêng của SF Warehouse, bổ sung cho bộ quy tắc cộng đồng.
+rules:
+  - id: sfw-lo-chi-tiet-loi
+    languages: [javascript]
+    severity: ERROR
+    message: Không trả nguyên văn lỗi nội bộ (câu lệnh SQL, tên bảng) cho người dùng ở mã 5xx. Dùng serverFault(context, e) trong functions/_lib/syslog.js.
+    patterns:
+      - pattern-either:
+          - pattern: fail(500, <... $E.message ...>, ...)
+          - pattern: fail(500, <... $E.stack ...>, ...)
+    paths: { include: [functions/] }
+  - id: sfw-sql-ghep-du-lieu-yeu-cau
+    languages: [javascript]
+    severity: ERROR
+    message: Không ghép dữ liệu từ yêu cầu vào câu lệnh SQL. Dùng dấu ? và .bind(...).
+    mode: taint
+    pattern-sources:
+      - pattern: await readJson(...)
+      - pattern: $X.searchParams.get(...)
+      - pattern: params.$X
+    pattern-sanitizers:
+      - pattern: $X.map(() => '?')
+    pattern-sinks:
+      - patterns:
+          - pattern: $DB.prepare($SQL)
+          - focus-metavariable: $SQL
+    paths: { include: [functions/] }

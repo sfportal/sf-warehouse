@@ -1,0 +1,9 @@
+# Gitleaks: tìm khóa bí mật, mật khẩu, token lỡ đưa vào git (quét cả lịch sử).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Bộ dữ liệu mẫu công khai của RFC 8291 trong kiểm tra thông báo đẩy"
+condition = "AND"
+paths = ['''^test/webpush\.test\.js$''']
+regexes = ['''BTBZMqHH6r4Tts7J_aSIgg''']

@@ -1,5 +1,6 @@
 // Gửi Web Push bằng WebCrypto (Cloudflare Workers): mã hóa nội dung theo RFC 8291 (aes128gcm), ký VAPID theo RFC 8292.
 const enc = new TextEncoder();
+export const SITE = 'https://sf-warehouse.pages.dev'; // địa chỉ liên hệ trong chữ ký VAPID
 const EC = { name: 'ECDH', namedCurve: 'P-256' };
 
 export function b64u(buf) {
@@ -38,6 +39,15 @@ export async function encryptPayload(sub, text, opts = {}) {
 export async function generateVapid() {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   return { publicKey: b64u(await crypto.subtle.exportKey('raw', pair.publicKey)), privateJwk: JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)) };
+}
+
+/** Khóa VAPID của hệ thống: tạo ở lần dùng đầu, lưu trong D1 (bảng push_keys). */
+export async function getVapid(db) {
+  const read = () => db.prepare('SELECT public_key AS publicKey, private_jwk AS privateJwk FROM push_keys WHERE id = 1').first();
+  const v = await read(); if (v) return v;
+  const n = await generateVapid();
+  await db.prepare('INSERT OR IGNORE INTO push_keys (id, public_key, private_jwk) VALUES (1, ?, ?)').bind(n.publicKey, n.privateJwk).run();
+  return read(); // hai yêu cầu cùng lúc: dùng khóa của bên ghi trước
 }
 
 export async function vapidHeader(endpoint, vapid, subject) {

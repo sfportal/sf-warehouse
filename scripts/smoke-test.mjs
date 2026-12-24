@@ -1,0 +1,97 @@
+// Chạy bản đã build bằng wrangler với D1 tạm rồi kiểm tra đầu-cuối:
+// migration, trang đăng nhập, chặn API, header bảo mật, ghi lỗi máy chủ, xem log và cảnh báo, không lộ chi tiết lỗi, không ghi khóa bí mật.
+//   npm run build && npm run test:smoke
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer as tcp } from 'node:net';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const W = 'node_modules/wrangler/bin/wrangler.js';
+const dir = mkdtempSync(join(tmpdir(), 'sfw-smoke-'));
+const env = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' };
+const freePort = () => new Promise((ok) => { const s = tcp().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+const d1 = (...a) => { const r = spawnSync(process.execPath, [W, 'd1', ...a, '--local', '--persist-to', dir], { env, encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout + r.stderr); return r.stdout; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (what, fn, ms = 20000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('Hết thời gian chờ: ' + what); await wait(200); } };
+
+let app, log = '', failed = false;
+try {
+  d1('migrations', 'apply', 'sf-warehouse');
+  d1('execute', 'sf-warehouse', '--command', 'DROP TABLE kyso_documents'); // để tạo một lỗi máy chủ thật khi tra mã ký số
+
+  const port = await freePort(), site = 'http://127.0.0.1:' + port;
+  app = spawn(process.execPath, [W, 'pages', 'dev', '--ip', '127.0.0.1', '--port', String(port), '--persist-to', dir,
+    '--binding', 'SETUP_KEY=ma-thu'], { env, detached: true });
+  for (const s of [app.stdout, app.stderr]) s.on('data', (d) => { log += d; });
+  await until('máy chủ khởi động', () => fetch(site + '/api/health').then((r) => r.ok, () => false), 60000);
+
+  let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('✓ ' + name); };
+  const post = (p, body, headers = {}) => fetch(site + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  let cookie;
+
+  await t('trang đăng nhập mở được, có header bảo mật', async () => {
+    const r = await fetch(site + '/login/'); assert.equal(r.status, 200);
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff'); assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.match(r.headers.get('strict-transport-security'), /max-age/); assert.match(r.headers.get('content-security-policy'), /object-src 'none'/);
+    assert.match(r.headers.get('x-request-id'), /^[0-9a-f]{8}$/); assert.match(await r.text(), /<form/);
+  });
+  await t('API chặn người chưa đăng nhập', async () => {
+    for (const p of ['/api/rpc/mi_get_state', '/api/super/system', '/api/v1/stock']) assert.equal((await fetch(site + p)).status, 401, p);
+    assert.equal((await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/list' })).status, 401);
+    assert.equal((await post('/api/auth/login', {}, { Origin: 'https://evil.example' })).status, 403);
+  });
+  await t('tạo Superadmin và đọc trang Hệ thống', async () => {
+    const r = await post('/api/auth/setup', { setupKey: 'ma-thu', email: 'chu@congty.vn', password: 'matkhau123' }); assert.equal(r.status, 200, await r.clone().text());
+    cookie = r.headers.get('set-cookie').split(';')[0];
+    const s = await (await fetch(site + '/api/super/system', { headers: { cookie } })).json();
+    assert.equal(s.ci.repo, 'sfportal/sf-warehouse');
+  });
+  let id;
+  await t('lỗi máy chủ trả thông báo chung, không lộ chi tiết', async () => {
+    const r = await fetch(site + '/api/kyso/verify/ABCDE-FGH23?bimat=THAMSO', { headers: { cookie: 'x=BANHQUY' } }); assert.equal(r.status, 500);
+    const b = await r.json(); id = r.headers.get('x-request-id');
+    assert.ok(b.message.includes(id)); assert.ok(!/kyso_documents|D1_ERROR|SQLITE/.test(JSON.stringify(b)));
+  });
+  await t('lỗi có trong nhật ký của Superadmin, tìm được bằng mã yêu cầu', async () => {
+    const e = await until('error_logs', async () => (await (await fetch(site + '/api/super/system', { headers: { cookie } })).json()).errors.find((x) => /kyso_documents/.test(x.message)));
+    assert.equal(e.source, 'server'); assert.equal(e.status, 500); assert.ok(e.stack.includes(id)); assert.equal(e.url, '/api/kyso/verify/ABCDE-FGH23');
+  });
+  await t('lỗi trình duyệt được ghi, gửi dồn dập bị chặn', async () => {
+    assert.equal((await post('/api/errors', { message: 'loi-trinh-duyet của ai@congty.vn', stack: 'Error: x\n    at f (https://a.vn/app/app.js:1:2)' }, { cookie })).status, 200);
+    const codes = []; for (let i = 0; i < 25; i++) codes.push((await post('/api/errors', {})).status);
+    assert.ok(codes.includes(429));
+  });
+  const logs = async (q) => (await (await fetch(site + '/api/super/logs?' + new URLSearchParams(q), { headers: { cookie } })).json()).logs;
+  await t('trang Log: tìm theo mã yêu cầu, theo mức, theo từng lỗi', async () => {
+    const [l] = await until('log lỗi', async () => { const x = await logs({ q: id }); return x.length && x; });
+    assert.equal(l.level, 'error'); assert.equal(l.status, 500); assert.match(l.message, /kyso_documents/); assert.equal(typeof l.ms, 'number');
+    await until('log đăng nhập', async () => (await logs({ level: 'info', q: '/api/auth/setup' })).length);
+    assert.equal((await logs({ q: '100%_khong_co' })).length, 0);
+    assert.equal((await fetch(site + '/api/super/logs')).status, 401);
+  });
+  await t('cảnh báo được tạo cho lỗi mới; đăng ký máy nhận bị kiểm tra', async () => {
+    const r = await until('cảnh báo', async () => { const x = await (await fetch(site + '/api/super/push', { headers: { cookie } })).json(); return x.alerts.length && x; });
+    assert.ok(r.key.length > 80); assert.ok(r.alerts.some((a) => /kyso_documents/.test(a.body)));
+    assert.equal((await fetch(site + '/api/super/push')).status, 401);
+    assert.equal((await post('/api/super/push', { action: 'on', endpoint: 'https://evil.example/x', keys: {} }, { cookie })).status, 400);
+    const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const keys = { p256dh: Buffer.from(await crypto.subtle.exportKey('raw', kp.publicKey)).toString('base64url'), auth: Buffer.alloc(16).toString('base64url') };
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/may-thu';
+    for (const action of ['on', 'off']) assert.equal((await post('/api/super/push', { action, endpoint, keys }, { cookie })).status, 200, action);
+    assert.equal((await post('/api/super/push', { action: 'test', endpoint }, { cookie })).status, 404);
+  });
+  await t('API key trong đường dẫn không vào log', async () => {
+    await fetch(site + '/mcp/sfw_12345678_KHOABIMAT', { method: 'POST', body: '{}' });
+    const l = await until('log MCP', async () => (await logs({ level: 'warn', q: '/mcp/' }))[0]);
+    assert.equal(l.path, '/mcp/sfw_[ẩn]'); assert.equal(l.status, 401);
+  });
+  await t('log trên máy chủ không chứa API key', () => { assert.match(log, /"requestId":/); assert.ok(!/"path":"[^"]*KHOABIMAT/.test(log)); });
+  console.log(n + ' kiểm tra đạt');
+} catch (e) { failed = true; console.error(e); console.error('--- log máy chủ ---\n' + log.slice(-4000)); }
+finally {
+  if (app && app.exitCode === null) { const gone = new Promise((ok) => app.once('exit', ok)); try { process.kill(-app.pid, 'SIGTERM'); } catch { /* đã dừng */ } await Promise.race([gone, wait(5000)]); }
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+}
+process.exit(failed ? 1 : 0);

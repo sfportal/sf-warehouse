@@ -1,0 +1,16 @@
+# Tự mở pull request nâng cấp thư viện mỗi tuần. Chờ 7 ngày sau khi phát hành để tránh bản bị cài mã độc.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ['/', '/mi-backend/mi-backend']
+    schedule: { interval: weekly, day: monday, time: '08:30', timezone: Asia/Ho_Chi_Minh }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    groups:
+      ban-va-nho: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: '08:30', timezone: Asia/Ho_Chi_Minh }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ['*'] }

@@ -12,14 +12,14 @@ export async function onRequestGet({ env, request, data }) {
   const st = url.searchParams.get('status') || 'open';
   const where = st === 'resolved' ? 'resolved_at IS NOT NULL' : st === 'all' ? '1=1' : 'resolved_at IS NULL';
   const [errors, stats, deploys, migs] = await Promise.all([
-    db.prepare(`SELECT id, source, message, stack, url, method, status, tenant_code, user_email, ua, app_version, commit_sha, count, first_at, last_at, resolved_at, resolved_by FROM error_logs WHERE ${where} ORDER BY last_at DESC LIMIT 300`).all(),
+    db.prepare(`SELECT id, fp, source, message, stack, url, method, status, tenant_code, user_email, ua, app_version, commit_sha, count, first_at, last_at, resolved_at, resolved_by FROM error_logs WHERE ${where} ORDER BY last_at DESC LIMIT 300`).all(),
     db.prepare("SELECT SUM(resolved_at IS NULL) AS open, SUM(resolved_at IS NULL AND source='server') AS server, SUM(resolved_at IS NULL AND source='client') AS client, SUM(CASE WHEN resolved_at IS NULL AND last_at > datetime('now','-1 day') THEN count ELSE 0 END) AS last24, COUNT(*) AS total FROM error_logs").first(),
     db.prepare('SELECT commit_sha, branch, version, first_seen_at, last_seen_at FROM deployments ORDER BY first_seen_at DESC LIMIT 30').all(),
     db.prepare('SELECT id, name, applied_at FROM d1_migrations ORDER BY id DESC LIMIT 20').all().catch(() => ({ results: [] })),
   ]);
   let ci = { repo: REPO, url: `https://github.com/${REPO}/actions`, runs: [], error: null };
   try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/runs?per_page=15`, { headers: { 'User-Agent': 'sf-warehouse-superadmin', Accept: 'application/vnd.github+json' } });
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/runs?per_page=15`, { headers: { 'User-Agent': 'sf-warehouse-superadmin', Accept: 'application/vnd.github+json', ...(env.GITHUB_TOKEN ? { Authorization: 'Bearer ' + env.GITHUB_TOKEN } : {}) } });
     if (r.ok) {
       const j = await r.json();
       ci.runs = (j.workflow_runs || []).map((w) => ({ id: w.id, name: w.name, sha: w.head_sha, branch: w.head_branch, event: w.event, status: w.status, conclusion: w.conclusion, title: w.display_title, at: w.created_at, url: w.html_url }));

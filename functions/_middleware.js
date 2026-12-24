@@ -1,6 +1,7 @@
 // Chặn mọi trang và API khi chưa đăng nhập (trừ trang đăng nhập, thiết lập lần đầu và file tĩnh công khai).
 import { getSession, getSuperSession, fail } from './_lib/auth.js';
-import { logError, noteDeploy } from './_lib/syslog.js';
+import { logError, logRequest, noteDeploy, serverFault } from './_lib/syslog.js';
+import { logPath, redact } from './_lib/observe.js';
 
 const PUBLIC = [
   /^\/login\/?$/,
@@ -10,7 +11,7 @@ const PUBLIC = [
   /^\/_astro\//,
   /^\/assets\//,
   /^\/favicon\.(ico|svg)$/,
-  /^\/(sw\.js|manifest\.webmanifest)$/,
+  /^\/(sw\.js|(manifest|super)\.webmanifest)$/,
   /^\/api\/auth\/(login|logout|status|setup)$/,
   /^\/super\/login\/?$/,
   /^\/api\/super\/(login|logout)$/,
@@ -22,27 +23,55 @@ const PUBLIC = [
 const KEY_AUTH = /^\/(api\/v1|mcp)(\/|$)/;
 const SUPER = /^\/(super(\/|$)|api\/super\/)/;
 
-// Bọc mọi yêu cầu: ghi lại lỗi máy chủ (ngoại lệ và mã 5xx) vào nhật ký lỗi hệ thống, ghi nhận bản triển khai đang chạy.
+// Header bảo mật cho mọi phản hồi. CSP chỉ gắn vào HTML để không ảnh hưởng trình xem PDF.
+const HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000',
+  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
+};
+const CSP = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'";
+
+// Bọc mọi yêu cầu: gắn mã yêu cầu, ghi log, ghi lại lỗi máy chủ (ngoại lệ và mã 5xx), ghi nhận bản triển khai đang chạy.
 export async function onRequest(context) {
   const { request, env, data } = context;
+  const t0 = Date.now();
+  const requestId = crypto.randomUUID().slice(0, 8);
+  data.requestId = requestId;
   if (env.DB) context.waitUntil(noteDeploy(env));
   let res;
   try { res = await route(context); }
-  catch (e) {
-    context.waitUntil(logError(env, { source: 'server', message: e && e.message, stack: e && e.stack, url: request.url, method: request.method, status: 500, ...who(data) }));
-    return fail(500, 'Lỗi hệ thống. Lỗi đã được ghi lại để xử lý.');
-  }
-  if (res && res.status >= 500 && new URL(request.url).pathname !== '/api/errors') {
+  catch (e) { res = serverFault(context, e); }
+  const ms = Date.now() - t0;
+  const url = new URL(request.url), base = { url: request.url, method: request.method, status: res.status, requestId, ms, ...who(data) };
+  if (data.fault) {
+    const e = data.fault;
+    console.error(redact((e && e.stack) || e));
+    context.waitUntil(logError(env, { ...base, source: 'server', message: (e && e.message) || String(e), stack: e && e.stack, status: 500 }));
+  } else if (res.status >= 500 && url.pathname !== '/api/errors') {
     let msg = 'HTTP ' + res.status;
-    try { const t = await res.clone().text(); const j = JSON.parse(t); msg = (j && (j.error || j.message)) || msg; } catch { /* không phải JSON */ }
-    context.waitUntil(logError(env, { source: 'server', message: msg, url: request.url, method: request.method, status: res.status, ...who(data) }));
+    try { const j = JSON.parse(await res.clone().text()); msg = (j && (j.error || j.message)) || msg; } catch { /* không phải JSON */ }
+    context.waitUntil(logError(env, { ...base, source: 'server', message: msg }));
   }
-  return res;
+  logRequest(context, { ...base, path: logPath(request.url), status: data.fault ? 500 : res.status, ms });
+  return withHeaders(res, requestId);
 }
+
+function withHeaders(res, requestId) {
+  if (res.status === 101) return res;
+  const r = new Response(res.body, res);
+  for (const [k, v] of Object.entries(HEADERS)) r.headers.set(k, v);
+  if ((r.headers.get('Content-Type') || '').includes('text/html')) r.headers.set('Content-Security-Policy', CSP);
+  r.headers.set('X-Request-Id', requestId);
+  return r;
+}
+
 function who(data) {
-  const s = data && data.session;
-  if (s) return { tenantId: s.tid, tenantCode: s.tenant && s.tenant.code, user: s.account && s.account.email };
-  if (data && data.superSession) return { user: 'superadmin:' + ((data.superSession.account && data.superSession.account.email) || '') };
+  const s = data.session, k = data.apiAuth;
+  if (s) return { tenantId: s.tid, tenantCode: s.tenant && s.tenant.code, user: s.account && s.account.email, userId: s.account && s.account.id };
+  if (k) return { tenantId: k.tid, tenantCode: k.tenant && k.tenant.code, user: 'api:' + k.prefix, userId: 'key-' + k.keyId };
+  if (data.superSession) { const a = data.superSession.account || {}; return { user: 'superadmin:' + (a.email || ''), userId: 'super-' + a.id }; }
   return {};
 }
 
