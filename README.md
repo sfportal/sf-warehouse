@@ -144,6 +144,8 @@ npx astro build && npx wrangler pages dev --binding SETUP_KEY=ma-thu
 
 **Phát hành phiên bản mới:** tăng `version` trong `package.json`, thêm mục vào `src/data/changelog.ts`, chạy migration mới (nếu có) trước khi gộp vào `main`.
 
+**Giám sát lỗi, log, quét bảo mật (từ v2.24):** xem [`docs/GIAM-SAT-BAO-MAT.md`](docs/GIAM-SAT-BAO-MAT.md).
+
 ---
 
 ## API mở & MCP cho AI · v2.10

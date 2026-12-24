@@ -90,6 +90,12 @@ export async function createSession(db, request, accountId, kind = 'tenant', opt
   return cookieHeader(request, token, hours * 3600, K.cookie);
 }
 
+/** Mã băm của phiên hiện tại, null nếu không có cookie. */
+export async function sessionHash(request, kind = 'tenant') {
+  const token = getCookie(request, KINDS[kind].cookie);
+  return token ? await sha256(token) : null;
+}
+
 export async function destroySession(db, request, kind = 'tenant') {
   const K = KINDS[kind];
   const token = getCookie(request, K.cookie);

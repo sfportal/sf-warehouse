@@ -17,9 +17,12 @@ jobs:
   site:
     name: Build Astro site
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -27,22 +30,29 @@ jobs:
       - name: Engine FIFO phía máy chủ khớp app.js
         run: node scripts/gen-engine.mjs --check
       - run: npm test
+      - name: Giám sát lỗi (log, gộp lỗi, cảnh báo)
+        run: npm run test:observe
       - run: npm run build
       - name: Check output
         run: test -f dist/index.html && test -f dist/login/index.html && test -f dist/app/app.js && test -f dist/super/system/index.html && test -f dist/admin/api/index.html
       - name: Syntax check (Functions + app scripts)
         run: |
           for f in $(find functions -name '*.js') public/app/*.js public/assets/*.js public/sw.js; do node --check "$f" || exit 1; done
+      - name: Chạy thử đầu-cuối (D1 tạm)
+        run: npm run test:smoke
 
   backend-test:
     name: Backend test (mi-backend)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: mi-backend/mi-backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -59,7 +69,9 @@ jobs:
     env:
       SITE: https://sf-warehouse.pages.dev
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Chờ Cloudflare Pages chạy đúng commit này
         run: |
           for i in $(seq 1 60); do
@@ -86,3 +98,9 @@ jobs:
           code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/v1/stock"); echo "api/v1 không có key → $code"; [ "$code" = "401" ]
           code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$SITE/mcp"); echo "mcp không có key → $code"; [ "$code" = "401" ]
           code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/v1/openapi.json"); echo "openapi.json → $code"; [ "$code" = "200" ]
+      - name: Kiểm tra header bảo mật
+        run: |
+          curl -fsS -o /dev/null -D headers.txt "$SITE/login/"
+          for h in x-content-type-options x-frame-options strict-transport-security referrer-policy content-security-policy x-request-id; do
+            grep -qi "^$h:" headers.txt || { echo "::error::Thiếu header $h trên trang đăng nhập"; exit 1; }
+          done

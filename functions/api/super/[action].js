@@ -1,5 +1,6 @@
 // /api/super/login | logout | me | password — đăng nhập khu vực Superadmin.
-import { json, fail, readJson, hashPassword, verifyPassword, passwordProblem, normEmail, createSession, destroySession, recordFailure } from '../../_lib/auth.js';
+import { dropSuper } from '../../_lib/alerts.js';
+import { json, fail, readJson, sessionHash, hashPassword, verifyPassword, passwordProblem, normEmail, createSession, destroySession, recordFailure } from '../../_lib/auth.js';
 
 export async function onRequest(context) {
   const { request, env, params, data } = context;
@@ -25,6 +26,7 @@ export async function onRequest(context) {
   }
 
   if (a === 'logout' && request.method === 'POST') {
+    await dropSuper(db, { sessionHash: await sessionHash(request, 'super') }); // máy này thôi nhận cảnh báo
     return json({ ok: true }, 200, { 'Set-Cookie': await destroySession(db, request, 'super') });
   }
 
@@ -44,6 +46,7 @@ export async function onRequest(context) {
       db.prepare("UPDATE super_accounts SET pass_hash = ?, must_change = 0, updated_at = datetime('now') WHERE id = ?").bind(await hashPassword(b.newPassword), s.account.id),
       db.prepare('DELETE FROM super_sessions WHERE account_id = ?').bind(s.account.id),
     ]);
+    await dropSuper(db, { accountId: s.account.id });
     return json({ ok: true }, 200, { 'Set-Cookie': await createSession(db, request, s.account.id, 'super') });
   }
 

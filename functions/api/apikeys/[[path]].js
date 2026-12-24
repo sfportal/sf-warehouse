@@ -84,6 +84,8 @@ export const onRequest = handle(async (context) => {
     const cur = await ensureState(db, tid);
     const v = cleanInput(b, (cur.state.warehouses || []).map((w) => w.id), true);
     const keys = Object.keys(v); if (!keys.length) return json({ item: view(row) });
+    // Tên cột do cleanInput đặt sẵn, không lấy từ yêu cầu.
+    // nosemgrep
     await db.prepare(`UPDATE api_keys SET ${keys.map((c) => c + ' = ?').join(', ')} WHERE id = ?`).bind(...keys.map((c) => v[c]), id).run();
     await logAccount(db, tid, actor, row.name, 'Sửa API key', row.prefix + ' · ' + keys.join(', '));
     return json({ item: view(await db.prepare(`SELECT ${cols} FROM api_keys WHERE id = ?`).bind(id).first()) });

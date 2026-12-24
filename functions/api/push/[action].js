@@ -4,8 +4,8 @@
 //   POST /api/push/unsubscribe  {endpoint}
 //   POST /api/push/test         {endpoint}  → gửi thử tới chính máy này
 import { json, fail, readJson, getCookie, sha256, COOKIE } from '../../_lib/auth.js';
-import { deliver, getVapid } from '../../_lib/push.js';
-import { validSubscription } from '../../_lib/webpush.js';
+import { deliver } from '../../_lib/push.js';
+import { getVapid, validSubscription } from '../../_lib/webpush.js';
 
 export async function onRequest({ request, env, params, data }) {
   const s = data.session; if (!s) return fail(401, 'Cần đăng nhập.');

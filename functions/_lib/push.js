@@ -1,19 +1,10 @@
 // Thông báo đẩy: chọn các máy cần nhận sau mỗi lần lưu và gửi. Người nhận theo đúng quy tắc của chuông thông báo.
 import { OWNER_ID, permsOf } from './auth.js';
 import { isRecipient } from './notify.js';
-import { generateVapid, sendPush } from './webpush.js';
+import { getVapid, sendPush, SITE } from './webpush.js';
 import { logError } from './syslog.js';
 
 const MAX_DEVICES = 45; // Cloudflare gói miễn phí cho tối đa 50 lượt gọi ra ngoài mỗi yêu cầu
-const SITE = 'https://sf-warehouse.pages.dev';
-
-export async function getVapid(db) {
-  const read = () => db.prepare('SELECT public_key AS publicKey, private_jwk AS privateJwk FROM push_keys WHERE id = 1').first();
-  const v = await read(); if (v) return v;
-  const n = await generateVapid();
-  await db.prepare('INSERT OR IGNORE INTO push_keys (id, public_key, private_jwk) VALUES (1, ?, ?)').bind(n.publicKey, n.privateJwk).run();
-  return read(); // hai yêu cầu cùng lúc: dùng khóa của bên ghi trước
-}
 
 /** Nội dung gửi tới một máy; nhiều sự kiện trong một lần lưu gộp thành một thông báo. */
 export function payloadFor(events) {

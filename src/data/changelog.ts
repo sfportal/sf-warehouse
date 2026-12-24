@@ -3,6 +3,18 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.24.0',
+    date: '2026-12-24',
+    title: 'Giám sát lỗi, log và quét bảo mật tự động',
+    changes: [
+      'Khi hệ thống gặp lỗi, màn hình hiện mã yêu cầu. Gửi mã này cho Superadmin để tìm đúng lỗi trong trang Hệ thống. Chi tiết kỹ thuật không còn hiện ra cho người dùng.',
+      'Trang Hệ thống có mục Log: xem các lần ghi dữ liệu, lỗi, yêu cầu bị chặn, đăng nhập sai và yêu cầu chậm trong 30 ngày; tìm theo mã yêu cầu, đường dẫn, doanh nghiệp. Mỗi lỗi hiện từng lần xảy ra.',
+      'Superadmin bật cảnh báo trên điện thoại hoặc máy tính để nhận thông báo khi có lỗi mới, lỗi tái phát hoặc lỗi lặp nhiều lần.',
+      'Mỗi thay đổi mã nguồn được quét khóa bí mật, lỗ hổng thư viện và lỗi bảo mật trong mã, kèm một lượt quét định kỳ hằng tuần.',
+      'Vá các thư viện có lỗ hổng đã công bố, thêm header bảo mật cho mọi trang.',
+    ],
+  },
+  {
     version: '2.23.0',
     date: '2026-12-23',
     title: 'Cài lên điện thoại và nhận thông báo khi khóa màn hình',
