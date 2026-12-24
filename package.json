@@ -21,7 +21,7 @@
   "devDependencies": {
     "@zxing/library": "^0.23.0",
     "esbuild": "^0.28.2",
-    "pdfjs-dist": "^4.10.38",
+    "pdfjs-dist": "^6.5.438",
     "wrangler": "^4.177.0"
   },
   "dependencies": {
