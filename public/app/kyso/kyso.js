@@ -168,7 +168,7 @@ async function loadPdfjs() {
 // Vẽ các trang PDF vào container, trả về [{el, w, h}]
 async function renderPdf(container, url, maxW) {
   const pdfjs = await loadPdfjs();
-  const pdf = await pdfjs.getDocument({ url, withCredentials: true }).promise;
+  const pdf = await pdfjs.getDocument({ url, withCredentials: true, wasmUrl: PDFJS + 'wasm/', iccUrl: PDFJS + 'iccs/' }).promise;
   container.innerHTML = '';
   const out = [];
   const width = Math.min(maxW, (container.clientWidth || maxW) - 32);
