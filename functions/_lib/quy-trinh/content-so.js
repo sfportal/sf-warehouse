@@ -43,7 +43,7 @@ export const NXT = {
         paper: [['Ngày', '14/12/2026'], ['Số phiếu nhập', '1'], ['Số phiếu xuất', '1'], ['Đã nhập máy', 'Đủ 2']], eod: 'Đếm số tờ giấy, so với số phiếu trong tab Của tôi. Bằng nhau mới về.' },
       ql: { who: 'Quản lý và kế toán', where: 'Trên máy tính, Chờ duyệt / ghi sổ', scr: desk('Chờ duyệt / ghi sổ', { tb: [['Chứng từ', 'Người lập', 'Trạng thái'], ['XK001', 'Nhân viên giao hàng', '~Chờ duyệt'], ['HH001', 'Thủ kho', '+Đã duyệt']], b: ['*Mở phiếu'] }),
         watch: 'Số phiếu còn treo cuối ngày. Mục tiêu là bằng 0', setup: 'Người duyệt thay khi quản lý đi vắng', care: 'Phiếu đã duyệt mà chưa ghi sổ thì tồn kho vẫn chưa đổi', giay: 'Đặt giờ chốt, ví dụ 17:30, để ai cũng nhập xong trước khi duyệt.' },
-      ext: ['baocao', 'hainguoi'] },
+      ext: ['baocao', 'hainguoi', 'uyquyen'] },
     { t: 'Đối chiếu sổ với kho', pic: ['kiem', 'thung'], d: 'Mỗi tuần chọn vài mặt hàng, đếm rồi so với sổ. Lệch thì dò lại phiếu trước, chưa vội điều chỉnh.',
       dl: [['Dò theo thứ tự', 'Phiếu còn treo, phiếu ghi sai đơn vị thùng và lon, phiếu ghi hai lần, rồi mới đến mất hàng.'], ['Sau khi rõ lý do', 'Lập phiếu điều chỉnh, ghi lý do cụ thể. Không ghi chung chung là “kiểm kê”.']],
       so: ['Đổi khi ghi sổ phiếu điều chỉnh', KHONG, KHONG],
@@ -61,7 +61,7 @@ export const NXT = {
         paper: [['Kỳ', 'Tháng 12/2026'], ['Cuối kỳ trên sổ', '915'], ['Đếm thực tế', '915'], ['Ký tên', 'Thủ kho, kế toán']], eod: 'Ký biên bản kiểm kê xong thì chụp và lưu cùng tệp CSV.' },
       ql: { who: 'Chủ doanh nghiệp', where: 'Trên máy tính, Tuổi tồn kho', scr: desk('Tuổi tồn kho', { tb: [['Nhóm tuổi', 'Giá trị', 'Tỷ lệ'], ['0–30 ngày', '38 tr', '+83%'], ['31–60', '5 tr', '11%'], ['Trên 180', '2,8 tr', '-6%']] }),
         watch: 'Vốn đang nằm trong hàng tồn, phần hàng quá 90 ngày', setup: 'Cách xử lý phiếu lùi ngày: đổi từ cảnh báo sang chặn sau khi chốt kỳ', care: 'Phần mềm chưa có nút khóa kỳ. Phiếu cũ vẫn đảo được nếu có quyền' },
-      ext: ['khoaky', 'baocao'] },
+      ext: ['khoaky', 'baocao', 'ketoan'] },
   ],
 };
 
@@ -101,7 +101,7 @@ export const NO = {
         paper: [['Người trả', 'Khách mẫu B'], ['Số tiền', '15.000.000 đ'], ['Trả cho phiếu', 'Cũ trước'], ['Người thu ký', 'Có']], eod: 'Tiền mặt trong két phải bằng tổng phiếu thu trừ phiếu chi trong ngày.' },
       ql: { who: 'Quản lý, chủ doanh nghiệp', where: 'Trên máy tính, Phiếu thu / chi', scr: desk('Phiếu thu / chi', { tb: [['Số phiếu', 'Đối tượng', 'Số tiền', 'Hình thức'], ['PT0012', 'Khách mẫu B', '+15.000.000', 'Chuyển khoản'], ['PC0031', 'Nhà cung cấp mẫu B', '-40.000.000', 'Chuyển khoản'], ['PC0032', 'Nhà cung cấp mẫu C', '-22.000.000', '~Tiền mặt']] }),
         watch: 'Phiếu chi tiền mặt từ 20 triệu, phiếu bị hủy', setup: 'Chỉ cấp quyền “Công nợ & thu chi” cho người giữ sổ', care: 'Phiếu thu, phiếu chi có hiệu lực ngay khi lưu, chưa qua bước duyệt' },
-      ext: ['duyetchi'] },
+      ext: ['duyetchi', 'uyquyen', 'dongtien'] },
     { t: 'Khớp với tài khoản ngân hàng', pic: ['nganhang'], d: 'Nếu nối SePay, tiền vào ra tài khoản sẽ hiện trong mục Giao dịch ngân hàng. Phần mềm gợi ý khách hoặc nhà cung cấp, kế toán xem rồi bấm tạo phiếu.',
       dl: [['Dựa vào đâu', 'Số chứng từ, mã khách, số tài khoản, tên, hoặc số tiền vừa khớp với một phiếu còn nợ.'], ['Chưa nối SePay', 'Mở sao kê rồi lập phiếu thu, phiếu chi bằng tay như bước trước.']],
       so: [KHONG, 'Giảm khi tạo phiếu chi', 'Giảm khi tạo phiếu thu'],
@@ -119,6 +119,6 @@ export const NO = {
         paper: [['Khách', 'Mẫu B'], ['Sổ của ta', '15.000.000 đ'], ['Sổ của khách', '15.000.000 đ'], ['Hẹn trả', '20/12/2026']], eod: 'Hạn thanh toán không sửa được sau khi ghi sổ, nên giữ ngày hẹn mới trong sổ theo dõi riêng.' },
       ql: { who: 'Chủ doanh nghiệp', where: 'Trên máy tính, Bảng tổng quan', scr: desk('Cảnh báo & phân tích', { al: ['-Khách hàng quá hạn: **5.000.000 đ** (Khách mẫu B)', '!Trong 7 ngày tới: thu **10.000.000 đ**, trả **50.000.000 đ**'] }),
         watch: 'Tiền sắp thu có đủ trả tiền sắp đến hạn', setup: 'Ngày chốt công nợ cố định mỗi tháng', care: 'Phần mềm chưa chia nợ quá hạn theo 30, 60, 90 ngày' },
-      ext: ['tuoino', 'doichieu', 'khoaky'] },
+      ext: ['tuoino', 'doichieu', 'khoaky', 'nhacno'] },
   ],
 };

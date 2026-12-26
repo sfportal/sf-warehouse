@@ -1,7 +1,7 @@
 // Ghép nội dung (content-*.js) vào khung (khung.html) thành một trang HTML. Hàm thuần, không đọc dữ liệu doanh nghiệp.
 import { NGANH } from './content-nganh.js';
 import { NXT, NO } from './content-so.js';
-import { MO_RONG, VAI, NHIP, TU, DA_XONG } from './content-chung.js';
+import { MO_RONG, VAI, NHIP, TU, DA_XONG, THAM_KHAO } from './content-chung.js';
 import { canh, bieuTuong, bia } from './hinh.js';
 
 const UU = { 1: 'Nên làm trước', 2: 'Làm tiếp theo', 3: 'Khi quy mô lớn' };
@@ -82,6 +82,7 @@ function moRong() {
 }
 const roadmap = () => main('roadmap', `<section class="flesh band"><div class="in"><h1>Roadmap sf-warehouse</h1><p class="lead">Phần sắp tới là đề xuất, xếp theo mức cần thiết, chưa chốt ngày. Bấm vào từng mục để xem hôm nay đang làm thế nào và thêm vào thì khác gì.</p></div></section>`
   + `<section class="husk band"><div class="in"><h2>Sắp tới</h2><div class="nh">${[1, 2, 3].map((u) => `<div><b>${UU[u]}</b><ul>${Object.entries(MO_RONG).filter(([, f]) => f.uu === u).map(([k, f]) => `<li><a href="#mo-rong/${k}" style="color:inherit">${x(f.t)}</a></li>`).join('')}</ul></div>`).join('')}</div></div></section>`
+  + `<section class="flesh band"><div class="in"><h2>Học gì từ phần mềm khác</h2><p class="lead">Tra từ trang giới thiệu của từng hãng ngày 26/12/2026, chưa dùng thử từng phần mềm.</p><div class="fs" style="margin-top:24px">${THAM_KHAO.map((p) => `<article><h3>${x(p.ten)}</h3>${dl([['Điểm mạnh', p.manh], ['Không làm theo', p.bo]])}<p><b>Đưa vào roadmap:</b> ${p.hoc.map((k) => `<a href="#mo-rong/${k}" style="color:inherit">${x(MO_RONG[k].t)}</a>`).join(', ')}</p><p>Nguồn: ${p.nguon.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener" style="color:inherit">${x(t)}</a>`).join(', ')}</p></article>`).join('')}</div></div></section>`
   + `<section class="band"><div class="in"><h2>Đã phát hành</h2>${bangTo([['Bản', 'Nội dung', 'Có gì mới'], ...DA_XONG])}</div></section>`);
 const vai = () => main('vai', `<section class="husk band"><div class="in"><h1>Nhịp làm việc của người quản lý</h1><div class="nh">${NHIP.map(([t, l]) => `<div><b>${t}</b><ul>${l.map((v) => `<li>${x(v)}</li>`).join('')}</ul></div>`).join('')}</div></div></section>`
   + `<section class="band"><div class="in"><h2>Ai làm gì</h2><p class="lead">Đây là các vai trò có sẵn. Quản trị viên đổi được quyền của từng vai trò ở mục Phân quyền. Nên giữ người lập, người duyệt và người ghi sổ là ba người khác nhau.</p>${bangTo(VAI)}</div></section>`);
