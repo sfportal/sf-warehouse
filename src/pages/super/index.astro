@@ -16,7 +16,7 @@ import Logo from '../../components/Logo.astro';
   </header>
   <main class="page">
     <div class="page-h">
-      <div><h1>Doanh nghiệp</h1><p>Tạo doanh nghiệp và cấp mã doanh nghiệp, email chủ doanh nghiệp, mật khẩu. Mỗi doanh nghiệp có dữ liệu kho, nhân sự và lịch sử riêng.</p><p>Quyền xuất dữ liệu gồm xuất CSV, Excel, tải bản sao lưu và tạo API key. Doanh nghiệp mới mặc định tắt. Người đang mở phần mềm thấy thay đổi sau khi tải lại trang.</p></div>
+      <div><h1>Doanh nghiệp</h1><p>Tạo doanh nghiệp và cấp mã doanh nghiệp, email chủ doanh nghiệp, mật khẩu. Mỗi doanh nghiệp có dữ liệu kho, nhân sự và lịch sử riêng.</p></div>
       <div class="toolbar"><button class="btn p" id="addBtn" type="button">+ Tạo doanh nghiệp</button></div>
     </div>
     <div class="stats" id="stats"></div>
@@ -25,6 +25,7 @@ import Logo from '../../components/Logo.astro';
         <h2>Danh sách doanh nghiệp</h2>
         <div class="toolbar"><input class="input" id="q" type="search" placeholder="Tìm mã, tên, email…" aria-label="Tìm kiếm" /></div>
       </div>
+      <p class="muted" style="margin:0;padding:0 18px 14px;font-size:13.5px">Quyền xuất dữ liệu gồm xuất CSV, Excel, tải bản sao lưu và tạo API key. Doanh nghiệp mới mặc định tắt. Người đang mở phần mềm thấy thay đổi sau khi tải lại trang.</p>
       <div class="tw"><table class="t">
         <thead><tr><th>Mã</th><th>Doanh nghiệp</th><th>Chủ doanh nghiệp</th><th class="n">Tài khoản</th><th>Dữ liệu cập nhật</th><th>Trạng thái</th><th>Xuất dữ liệu</th><th></th></tr></thead>
         <tbody id="rows"><tr><td colspan="8" class="empty">Đang tải…</td></tr></tbody>
