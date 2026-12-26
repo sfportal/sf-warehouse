@@ -58,7 +58,10 @@ import Portal from '../layouts/Portal.astro';
       await api('/api/auth/password', { body: { oldPassword: v('old'), newPassword: v('n1') } });
       toast('Đã đổi mật khẩu');
       f.reset();
-      if (new URLSearchParams(location.search).get('first')) setTimeout(() => (location.href = '/'), 700);
+      if (new URLSearchParams(location.search).get('first')) {
+        const n = new URLSearchParams(location.search).get('next') || '/';
+        setTimeout(() => (location.href = /^\/(?![\/\\])/.test(n) ? n : '/'), 700);
+      }
       else document.getElementById('first')!.hidden = true;
     } catch (ex) { err.textContent = ex instanceof ApiError ? ex.message : 'Không kết nối được máy chủ.'; }
   });

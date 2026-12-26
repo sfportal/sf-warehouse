@@ -18,6 +18,15 @@ function range(per){
   if(per==='all'){ let mn=to; Object.keys(S.docs).forEach(k=>S.docs[k].forEach(d=>{ if(d.date&&d.date<mn) mn=d.date; })); return [mn,to]; }
   return [addD(to,-29),to];
 }
+/* ---- Chế độ "Gồm chứng từ nháp": trong lúc dựng Tổng quan, S tạm trỏ sang bản mô phỏng (draftsim.js); REAL giữ dữ liệu thật ---- */
+let REAL=null, SIM=null;
+const real=()=>REAL||S;
+const pendingDocs=()=>Object.keys(real().docs).flatMap(k=>real().docs[k].filter(d=>draftSim.PENDING.includes(d.status)).map(d=>({k,d})));
+function withDrafts(fn){
+  const keep=S, sim=draftSim(S,{docPairs,replay,pk});
+  REAL=keep; SIM=sim; S=sim.S;
+  try{ return fn(sim); } finally { S=keep; REAL=SIM=null; }
+}
 function days(a,b){ const r=[]; for(let d=a;d<=b&&r.length<400;d=addD(d,1)) r.push(d); return r; }
 
 function calc(from,to){
@@ -146,8 +155,16 @@ function analyze(from,to){
   const noBk=bk.filter(d=>!d.bkNo), noInv=C.rcs.filter(d=>!isBk(d)&&!d.invoiceNo);
   if(noBk.length) add('warn','acc',noBk.length+' phiếu nhập chưa ghi số bảng kê',lst(noBk.map(d=>d.no)),'list/receipts');
   if(noInv.length) add(inp?'bad':'warn','acc',noInv.length+(inp?' phiếu nhập chưa có số hóa đơn GTGT':' phiếu nhập có hóa đơn nhưng thiếu số hóa đơn'),lst(noInv.map(d=>d.no))+(inp?'. Vật tư nông nghiệp phải có hóa đơn đầu vào để khấu trừ thuế và chứng minh nguồn gốc hàng.':'. Bổ sung để đối chiếu hóa đơn đầu vào.'),'list/receipts');
-  const stale=Object.keys(S.docs).flatMap(k=>S.docs[k].filter(d=>['DRAFT','SUBMITTED','APPROVED'].includes(d.status)&&daysBetween(d.date,today)>2).map(d=>d.no));
-  if(stale.length) add('warn','acc',stale.length+' chứng từ chưa ghi sổ quá 2 ngày',lst(stale)+'. Tồn kho, giá vốn và công nợ chưa phản ánh các chứng từ này.','list/receipts');
+  const stale=pendingDocs().filter(x=>daysBetween(x.d.date,today)>2).map(x=>x.d.no);
+  if(stale.length) add('warn','acc',stale.length+' chứng từ chưa ghi sổ quá 2 ngày',lst(stale)+(SIM?'. Số liệu đang xem đã tạm tính các chứng từ này, nhưng sổ kho và công nợ thật thì chưa.':'. Tồn kho, giá vốn và công nợ chưa phản ánh các chứng từ này.'),'list/receipts');
+  if(SIM){
+    const sh=SIM.shorts, shD=[...new Set(sh.map(e=>e.docNo))], noC=sh.filter(e=>!e.unit);
+    if(sh.length) add('bad','stock',shD.length+' phiếu xuất vượt tồn khi tính cả bản nháp',lst(sh.map(e=>e.docNo+' (thiếu '+fq(e.short)+' '+((prod(e.productId)||{}).unit||'')+' '+((prod(e.productId)||{}).name||'')+')'))+'. Giá vốn các dòng này ước theo giá nhập bình quân'+(noC.length?'; '+noC.length+' dòng chưa có giá nhập nên giá vốn bằng 0, lãi gộp đang cao hơn thực tế':'')+'. Cần bổ sung phiếu nhập trước khi ghi sổ.','list/outbounds');
+    if(SIM.others.length) add('warn','stock',SIM.others.length+' dòng hoàn, hủy, điều chỉnh không khớp tồn',lst([...new Set(SIM.others.map(e=>e.docNo))])+'. Các dòng này chưa được tính vào số tạm tính.','list/disposals');
+    const noBuy=C.rcs.filter(d=>d.lines.some(l=>!(+l.price>0)));
+    if(noBuy.length) add('bad','acc',noBuy.length+' phiếu nhập có dòng chưa có đơn giá mua',lst(noBuy.map(d=>d.no))+'. Giá trị mua vào và giá vốn đang thấp hơn thực tế, lãi gộp cao hơn thực tế.','list/receipts');
+    if(SIM.skipped.length) add('info','acc',SIM.skipped.length+' chứng từ nháp chưa đủ thông tin để tính',lst(SIM.skipped.map(x=>x.d.no))+'. Thiếu ngày, kho, sản phẩm hoặc số lượng.','list/'+SIM.skipped[0].k);
+  }
   const noPrice=C.outs.filter(o=>!C.obAmt(o)), noCont=inp?[]:C.outs.filter(o=>!o.containerNo&&(cus(o.customerId)||{}).kind==='Xuất khẩu');
   if(noPrice.length) add('bad','acc',noPrice.length+' phiếu xuất bán chưa có giá bán',lst(noPrice.map(o=>o.no))+'. Doanh thu và công nợ phải thu đang bị thiếu.','list/outbounds');
   if(noCont.length) add('info','acc',noCont.length+' phiếu xuất khẩu chưa ghi số container',lst(noCont.map(o=>o.no)),'list/outbounds');
@@ -177,10 +194,33 @@ function alertsPanel(list){
     +'<div class="db-acols">'+CATS.map(([c,t,ic])=>{ const its=list.filter(x=>x.cat===c);
       return '<div class="db-acol"><h3>'+ico(ic)+t+(its.length?'<em>'+its.length+'</em>':'')+'</h3>'
         +(its.length?its.map(x=>'<a class="db-al '+x.lvl+'" href="#/'+x.go+'"><span class="lv">'+LV[x.lvl][0]+'</span><b>'+esc(x.t)+'</b><p>'+esc(x.d)+'</p></a>').join(''):'<div class="db-al none">'+ico('check')+'Không có cảnh báo</div>')+'</div>'; }).join('')
-    +'</div><p class="db-anote">Phân tích tự động từ chứng từ đã ghi sổ trong kỳ đang chọn. Cảnh báo thuế mang tính nhắc việc, kế toán cần đối chiếu quy định hiện hành.</p></div>';
+    +'</div><p class="db-anote">Phân tích tự động từ chứng từ '+(SIM?'đã ghi sổ và chưa ghi sổ (tạm tính)':'đã ghi sổ')+' trong kỳ đang chọn. Cảnh báo thuế mang tính nhắc việc, kế toán cần đối chiếu quy định hiện hành.</p></div>';
+}
+
+/* Bảng cân đối: đã ghi sổ, phần chứng từ chưa ghi sổ làm thay đổi, và số tạm tính sau khi cộng cả hai */
+function balancePanel(A,B,from,to){
+  const inp=INP(), inR=x=>x.d.date>=from&&x.d.date<=to, inc=SIM.used.filter(inR), outN=SIM.used.length-inc.length;
+  const sg=(n,f)=>(n>0?'+':n<0?'−':'')+f(Math.abs(n));
+  const mny=n=>'<span class="lg">'+(n<0?'−':'')+fm(Math.abs(n))+' đ</span><span class="sm">'+(n<0?'−':'')+short(Math.abs(n))+'</span>', kg=n=>fq(n)+' kg';
+  const rows=[['Đầu vào: mua hàng',A.vIn,B.vIn,mny],['Đầu ra: doanh thu',A.rev,B.rev,mny],['Doanh thu trừ mua hàng',A.rev-A.vIn,B.rev-B.vIn,mny,'sub'],['Giá vốn FIFO của hàng đã xuất',A.cogs,B.cogs,mny],['Chi phí bán hàng',A.sell,B.sell,mny],['Lãi gộp',A.gp,B.gp,mny,'tot']];
+  if(!inp) rows.splice(3,0,['Khối lượng mua vào',A.qIn,B.qIn,kg],['Khối lượng xuất bán',A.qOut,B.qOut,kg]);
+  const by={}; inc.forEach(x=>{ by[x.k]=(by[x.k]||0)+1; });
+  const mgs=C=>String(pct(C.gp,C.rev)).replace('.',',')+'%';
+  return '<div class="panel db-bal"><div class="ph"><h2>Cân đối đầu vào, đầu ra, lợi nhuận</h2><span class="sp"></span><span class="pill warn">Số tạm tính</span></div><div class="pb">'
+    +'<p class="db-baln">'+(inc.length?'Đang cộng thêm '+inc.length+' chứng từ chưa ghi sổ trong kỳ: '+Object.keys(by).map(k=>'<a href="#/list/'+k+'">'+by[k]+' '+esc(KIND_ROUTE[k].toLowerCase())+'</a>').join(', ')+'.':'Trong kỳ này không có chứng từ chưa ghi sổ nào để cộng thêm.')
+    +(outN?' '+outN+' chứng từ có ngày ngoài kỳ chỉ ảnh hưởng tồn kho, giá vốn và công nợ.':'')+(SIM.skipped.length?' '+SIM.skipped.length+' chứng từ thiếu thông tin, chưa tính được.':'')+' Sổ kho và công nợ thật không thay đổi.</p>'
+    +'<div class="tw"><table class="t"><thead><tr><th>Chỉ tiêu</th><th class="n">Đã ghi sổ</th><th class="n">Chưa ghi sổ</th><th class="n">Tạm tính</th></tr></thead><tbody>'
+    +rows.map(([l,a,b,f,c])=>'<tr class="'+(c||'')+'"><td>'+l+'</td><td class="n">'+f(a)+'</td><td class="n">'+(b===a?'—':sg(b-a,f))+'</td><td class="n'+(b<0?' failc':'')+'"><b>'+f(b)+'</b></td></tr>').join('')
+    +'<tr><td>Biên lãi gộp</td><td class="n">'+mgs(A)+'</td><td class="n">—</td><td class="n"><b>'+mgs(B)+'</b></td></tr></tbody></table></div></div></div>';
 }
 
 function overview(){
+  if(!UI.dash.nhap) return build();
+  const f=UI.dash, [from,to]=f.per==='custom'&&f.from&&f.to?[f.from,f.to]:range(f.per||'30');
+  const base=calc(from,to), canh=analyze(from,to).filter(x=>x.lvl!=='info').length; // tab Cảnh báo vẫn theo số đã ghi sổ
+  return withDrafts(()=>Object.assign(build(base),{canh}));
+}
+function build(base){
   const f=UI.dash; f.per=f.per||'30';
   const [from,to]=f.per==='custom'&&f.from&&f.to?[f.from,f.to]:range(f.per);
   const len=daysBetween(from,to)+1, pFrom=addD(from,-len), pTo=addD(from,-1);
@@ -190,13 +230,14 @@ function overview(){
   const byDay=(list,fn)=>{ const m={}; list.forEach(d=>{ m[d.date]=(m[d.date]||0)+fn(d); }); return ds.map(x=>m[x]||0); };
   const inK=byDay(C.rcs,C.q), outK=byDay(C.outs,C.q), revD=byDay(C.outs,C.obAmt), inV=byDay(C.rcs,C.rcAmt);
   const open=allLayers(S).filter(L=>L.remaining>0), stQ=open.reduce((s,L)=>s+L.remaining,0), stV=open.reduce((s,L)=>s+L.remainingValue,0);
-  const pend=Object.keys(S.docs).flatMap(k=>S.docs[k].filter(d=>['DRAFT','SUBMITTED','APPROVED'].includes(d.status)).map(d=>({k,d})));
+  const pend=pendingDocs();
   const low=S.products.filter(p=>p.status==='Active'&&p.minStock>0).map(p=>({p,q:open.filter(L=>L.productId===p.id).reduce((s,L)=>s+L.remaining,0)})).filter(x=>x.q<=x.p.minStock);
   const old=open.filter(L=>daysBetween(L.receiptDate,todayISO())>S.settings.agingDays);
   const mg=pct(C.gp,C.rev);
   const AL=analyze(from,to);
 
-  const chips='<div class="db-per" role="group" aria-label="Khoảng thời gian">'+PER.map(p=>'<button class="'+(f.per===p[0]?'on':'')+'" data-act="dashPer" data-a="'+p[0]+'">'+p[1]+'</button>').join('')+'</div>';
+  const chips='<div class="db-per" role="group" aria-label="Khoảng thời gian">'+PER.map(p=>'<button class="'+(f.per===p[0]?'on':'')+'" data-act="dashPer" data-a="'+p[0]+'">'+p[1]+'</button>').join('')+'</div>'
+    +'<div class="db-per" role="group" aria-label="Chứng từ được tính">'+[['','Đã ghi sổ'],['1','Gồm chứng từ nháp'+(pend.length?' ('+pend.length+')':'')]].map(([v,l])=>'<button class="'+(!!f.nhap===!!v?'on':'')+'" aria-pressed="'+(!!f.nhap===!!v)+'" data-act="dashDraft" data-a="'+v+'"'+(v?' title="Cộng cả chứng từ nháp, chờ duyệt, đã duyệt chưa ghi sổ"':'')+'>'+l+'</button>').join('')+'</div>';
   const quick=[can('create_receipt')?'<a href="#/doc/receipts/new" class="btn">'+ico('in')+'Mua hàng</a>':'',can('create_outbound')?'<a href="#/doc/outbounds/new" class="btn">'+ico('out')+'Xuất hàng</a>':'',(can('debt')||can('post'))?'<button class="btn" data-act="payNew" data-a="PAY">'+ico('coin')+'Phiếu chi</button>':''].join('');
 
   const inp=INP();
@@ -208,7 +249,7 @@ function overview(){
     +card({ic:'in',l:'Mua vào',v:short(C.vIn)+' đ',s:C.rcs.length+' phiếu nhập',d:delta(C.vIn,P.vIn),sp:spark(inV,'i'),go:'list/receipts'})
     +card({ic:'users',l:'Khách mua hàng',v:String(nCus),s:'Bình quân '+(C.outs.length?short(C.rev/C.outs.length)+' đ/đơn':'—'),d:delta(nCus,pCus),go:'m/customers'})
     +card({ic:'flag',l:'Hàng sắp / đã hết hạn',v:String(soonL.length)+' LOT',s:(expL.length?expL.length+' LOT đã hết hạn · ':'')+short(soonL.reduce((s,L)=>s+L.remainingValue,0))+' đ trong '+wdN+' ngày',cls:expL.length?'neg':soonL.length?'warn':'',go:'layers'})
-    +card({ic:'box',l:'Tồn kho hiện tại',v:short(stV)+' đ',s:open.length+' LOT · '+new Set(open.map(L=>L.productId)).size+' sản phẩm',go:'stock'})
+    +card({ic:'box',l:SIM?'Tồn kho tạm tính':'Tồn kho hiện tại',v:short(stV)+' đ',s:open.length+' LOT · '+new Set(open.map(L=>L.productId)).size+' sản phẩm',go:'stock'})
     +(dd?card({ic:'users',l:'Phải thu khách',v:short(dd.ar.bal)+' đ',s:dd.ar.over>0?'Quá hạn '+short(dd.ar.over)+' đ':'Không có quá hạn',cls:dd.ar.over>0?'warn':'',go:'debt/receivable'})
         +card({ic:'coin',l:'Phải trả NCC',v:short(dd.ap.bal)+' đ',s:dd.ap.over>0?'Quá hạn '+short(dd.ap.over)+' đ':'Không có quá hạn',cls:dd.ap.over>0?'warn':'',go:'debt/payable'}):'')
     +'</div>':'<div class="db-kpis">'
@@ -217,7 +258,7 @@ function overview(){
     +card({ic:'in',l:'Mua vào',v:tons(C.qIn),s:short(C.vIn)+' đ · '+C.rcs.length+' phiếu',d:delta(C.qIn,P.qIn),sp:spark(inK,'i'),go:'list/receipts'})
     +card({ic:'truck',l:'Container xuất',v:String(C.cont.length),s:tons(C.cont.reduce((s,r)=>s+r.qty,0)),d:delta(C.cont.length,P.cont.length),sp:spark(outK,'o'),go:'debt/container'})
     +card({ic:'calc',l:'Giá bán / giá mua BQ',v:(C.qOut?fm(C.rev/C.qOut):'—')+' / '+(C.qIn?fm(C.vIn/C.qIn):'—'),s:'đ/kg · chênh '+(C.qOut&&C.qIn?fm(C.rev/C.qOut-C.vIn/C.qIn):'—')+' đ/kg'})
-    +card({ic:'box',l:'Tồn kho hiện tại',v:tons(stQ),s:short(stV)+' đ · '+open.length+' LOT',go:'stock'})
+    +card({ic:'box',l:SIM?'Tồn kho tạm tính':'Tồn kho hiện tại',v:tons(stQ),s:short(stV)+' đ · '+open.length+' LOT',go:'stock'})
     +(dd?card({ic:'users',l:'Phải thu khách',v:short(dd.ar.bal)+' đ',s:dd.ar.over>0?'Quá hạn '+short(dd.ar.over)+' đ':'Không có quá hạn',cls:dd.ar.over>0?'warn':'',go:'debt/receivable'})
         +card({ic:'coin',l:'Phải trả NCC',v:short(dd.ap.bal)+' đ',s:dd.ap.over>0?'Quá hạn '+short(dd.ap.over)+' đ':'Không có quá hạn',cls:dd.ap.over>0?'warn':'',go:'debt/payable'}):'')
     +'</div>';
@@ -276,12 +317,12 @@ function overview(){
     +(todo.length?todo.map(t=>'<a class="db-todo" href="#/'+t[2]+'"><span class="pill '+t[0]+'">'+(t[0]==='bad'?'Gấp':t[0]==='warn'?'Cần làm':'Ghi chú')+'</span><span>'+t[1]+'</span>'+ico('chev')+'</a>').join(''):'<div class="db-ok">'+ico('check')+'<span>Không có chứng từ đang chờ.</span></div>')
     +'</div></div>';
 
-  const recent=Object.keys(S.docs).flatMap(k=>S.docs[k].map(d=>({k,d}))).sort((a,b)=>{ const x=a.d.postedAt||a.d.createdAt||a.d.date, y=b.d.postedAt||b.d.createdAt||b.d.date; return x<y?1:x>y?-1:0; }).slice(0,7);
+  const recent=Object.keys(real().docs).flatMap(k=>real().docs[k].map(d=>({k,d}))).sort((a,b)=>{ const x=a.d.postedAt||a.d.createdAt||a.d.date, y=b.d.postedAt||b.d.createdAt||b.d.date; return x<y?1:x>y?-1:0; }).slice(0,7);
   const actBox='<div class="panel db-p"><div class="ph"><h2>Hoạt động gần đây</h2></div><div class="pb">'
     +(recent.length?recent.map(x=>{ const who=x.d.postedBy||x.d.createdBy||''; const extra=x.k==='outbounds'&&x.d.containerNo?' · '+x.d.containerNo:x.k==='receipts'?' · '+((sup(x.d.supplierId)||{}).name||''):''; return '<div class="db-act"><span class="dot k-'+x.k+'"></span><div><div>'+docLk(x.k,x.d.id,x.d.no)+' <span class="hint">'+esc(KIND_ROUTE[x.k]||'')+esc(extra)+'</span></div><small>'+fd(x.d.date)+(who?' · '+esc(who):'')+'</small></div>'+pill(x.d.status,x.d)+'</div>'; }).join(''):'<p class="hint">Chưa có chứng từ.</p>')
     +'</div></div>';
 
-  return {chips,quick,from,to,body:kpis
+  return {chips,quick,from,to,body:(base?balancePanel(base,C,from,to):'')+kpis
     +alertsPanel(AL)
     +'<div class="db-g21">'+flow+pl+'</div>'
     +'<div class="db-g3">'+debtBox+(inp?cusBox:contBox)+todoBox+'</div>'
@@ -298,10 +339,11 @@ vDashboard=function(){
   const nav='<div class="tabs" role="tablist">'+tabs.map(t=>'<button role="tab" aria-selected="'+(f.tab===t[0])+'" class="'+(f.tab===t[0]?'on':'')+'" data-act="setui" data-a="dash.tab" data-b="'+t[0]+'">'+t[1]+(t[2]?' <span class="pill bad" style="height:18px;padding:0 6px">'+t[2]+'</span>':'')+'</button>').join('')+'</div>';
   const nm=(me()||{}).name||'';
   const h=new Date().getHours(), hi=h<11?'Chào buổi sáng':h<14?'Chào buổi trưa':h<18?'Chào buổi chiều':'Chào buổi tối';
-  return '<div class="db-head"><div><h1>'+hi+(nm?', '+esc(nm):'')+'</h1><p class="sub">Tình hình kinh doanh từ '+fd(o.from)+' đến '+fd(o.to)+'. Bấm vào thẻ hoặc di chuột lên biểu đồ để xem chi tiết.</p></div></div>'
+  return '<div class="db-head"><div><h1>'+hi+(nm?', '+esc(nm):'')+'</h1><p class="sub">Tình hình kinh doanh từ '+fd(o.from)+' đến '+fd(o.to)+(f.nhap?', gồm cả chứng từ chưa ghi sổ':'')+'. Bấm vào thẻ hoặc di chuột lên biểu đồ để xem chi tiết.</p></div></div>'
     +'<div class="db-bar">'+nav+o.chips+'</div>'+o.body;
 };
 
+ACT.dashDraft=d=>{ UI.dash.nhap=!!d.a; render(); };
 ACT.dashPer=d=>{ UI.dash.per=d.a; const r=range(d.a); UI.dash.from=r[0]; UI.dash.to=r[1]; render(); };
 
 /* Tooltip nhẹ cho biểu đồ */

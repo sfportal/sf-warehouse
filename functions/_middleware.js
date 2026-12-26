@@ -11,7 +11,7 @@ const PUBLIC = [
   /^\/_astro\//,
   /^\/assets\//,
   /^\/favicon\.(ico|svg)$/,
-  /^\/(sw\.js|(manifest|super)\.webmanifest)$/,
+  /^\/(sw\.js|(manifest|super|field)\.webmanifest)$/,
   /^\/api\/auth\/(login|logout|status|setup)$/,
   /^\/super\/login\/?$/,
   /^\/api\/super\/(login|logout)$/,
@@ -114,7 +114,7 @@ async function route(context) {
   // Bắt buộc đổi mật khẩu tạm trước khi dùng hệ thống.
   if (session.account.mustChange && !/^\/(account\/?|api\/auth\/(me|password)|_astro\/.*|app\/.*)$/.test(path)) {
     if (path.startsWith('/api/')) return fail(403, 'Hãy đổi mật khẩu tạm trước khi tiếp tục.', { code: 'MUST_CHANGE' });
-    return Response.redirect(url.origin + '/account?first=1', 302);
+    return Response.redirect(url.origin + '/account?first=1&next=' + encodeURIComponent(path + url.search), 302);
   }
   data.session = session;
   return noStore(await next());

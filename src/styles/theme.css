@@ -121,11 +121,16 @@
 :root .db-qa{display:flex;gap:8px;flex-wrap:wrap}
 :root .db-qa .btn{text-decoration:none}
 :root .db-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
-:root .db-bar .tabs{margin:0;flex:1;min-width:0;overflow-x:auto;flex-wrap:nowrap}
+:root .db-bar .tabs{margin:0;flex:1 1 520px;min-width:0;overflow-x:auto;flex-wrap:nowrap}
 :root .db-bar .tabs button,:root .db-per button{white-space:nowrap}
 :root .db-per{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
 :root .db-per button{border:0;background:none;padding:7px 14px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}
 :root .db-per button.on{background:var(--blue);color:#fff}
+@media (max-width:640px){:root .db-bar .tabs{flex-basis:100%}:root .db-per{max-width:100%;overflow-x:auto}}
+@media (max-width:640px){:root .db-bal .lg{display:none} :root .db-bal table.t :is(th,td){padding-left:6px;padding-right:6px;font-size:13px}}
+@media (min-width:641px){:root .db-bal .sm{display:none}}
+:root .db-bal{margin-bottom:16px} :root .db-baln{margin:0 0 10px;font-size:13.5px;color:var(--muted)}
+:root .db-bal table.t td{font-variant-numeric:tabular-nums} :root .db-bal tr.sub td,:root .db-bal tr.tot td{font-weight:650} :root .db-bal tr.tot td{font-size:15px}
 :root .db-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:16px}
 :root .db-kpi{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;font:inherit;color:var(--ink);cursor:pointer;transition:border-color .15s,box-shadow .15s}
 :root div.db-kpi{cursor:default}
@@ -509,3 +514,6 @@ details.hb .hb-menu{right:0;left:auto;min-width:270px}
 :root .warnc{color:var(--warn);font-weight:650}
 @media (max-width:640px){:root .fd-g{grid-template-columns:1fr}:root .fd-tabs{top:-16px}:root .fd-bar{bottom:-16px}:root .fd-tabs button span{font-size:13px}}
 @media (max-width:640px){:root .fd-tabs button{flex-direction:column;gap:2px;min-height:52px;font-size:12.5px}}
+/* Link riêng /hien-truong: bỏ menu văn phòng, giữ quét mã, chuông, tài khoản */
+:root[data-app="field"] .app{grid-template-columns:minmax(0,1fr)}
+:root[data-app="field"] :is(.side,.burger,.qk,.hb,.help-btn,.sx-btn,#tour-offer){display:none}

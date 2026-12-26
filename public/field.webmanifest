@@ -1,0 +1,17 @@
+{
+  "id": "/hien-truong",
+  "name": "Salefronts – Hiện trường",
+  "short_name": "SF Hiện trường",
+  "description": "Nhập phiếu cân, đơn bán, chụp ảnh chứng từ và tra tồn tại hiện trường.",
+  "lang": "vi",
+  "start_url": "/hien-truong",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/assets/pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/pwa/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

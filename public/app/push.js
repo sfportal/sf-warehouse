@@ -8,6 +8,7 @@ const IOS=/iPad|iPhone|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouch
 const INAPP=/FBAN|FBAV|FB_IAB|Zalo|Instagram|; wv\)/i.test(UA);
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const supported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const APP=(document.querySelector('meta[name="apple-mobile-web-app-title"]')||{}).content||'SF Kho'; // tên biểu tượng trên màn hình chính
 const OFF='sf.push.off'; // người dùng tự tắt trên máy này: không tự bật lại
 let reg=null, sub=null, busy=false, install=null, err='';
 
@@ -27,11 +28,11 @@ function inner(){
   const title='<b>Nhận thông báo trên máy này</b>';
   if(!supported){
     if(IOS&&INAPP) return wrap(title+'<p>Mở trang này bằng Safari để cài ứng dụng và nhận thông báo.</p>');
-    if(IOS&&!standalone()) return wrap(title+'<p>iPhone, iPad cần cài ứng dụng lên màn hình chính trước (iOS 16.4 trở lên):</p><ol><li>Bấm nút Chia sẻ của Safari.</li><li>Chọn "Thêm vào MH chính", bấm Thêm.</li><li>Mở SF Kho từ màn hình chính, đăng nhập lại, bấm "Bật thông báo".</li></ol>');
+    if(IOS&&!standalone()) return wrap(title+'<p>iPhone, iPad cần cài ứng dụng lên màn hình chính trước (iOS 16.4 trở lên):</p><ol><li>Bấm nút Chia sẻ của Safari.</li><li>Chọn "Thêm vào MH chính", bấm Thêm.</li><li>Mở '+APP+' từ màn hình chính, đăng nhập lại, bấm "Bật thông báo".</li></ol>');
     if(IOS) return wrap(title+'<p>Máy cần iOS 16.4 trở lên. Vào Cài đặt → Cài đặt chung → Cập nhật phần mềm.</p>');
     return wrap(title+'<p>Trình duyệt này không nhận được thông báo. Mở trang bằng Chrome.</p>');
   }
-  if(Notification.permission==='denied') return wrap(title+'<p>Thông báo đang bị chặn. '+(IOS?'Vào Cài đặt → Thông báo → SF Kho, bật Cho phép thông báo.':'Bấm biểu tượng bên trái địa chỉ trang (hoặc giữ biểu tượng ứng dụng → Thông tin ứng dụng) → Thông báo → Cho phép.')+' Sau đó mở lại ứng dụng.</p>');
+  if(Notification.permission==='denied') return wrap(title+'<p>Thông báo đang bị chặn. '+(IOS?'Vào Cài đặt → Thông báo → '+APP+', bật Cho phép thông báo.':'Bấm biểu tượng bên trái địa chỉ trang (hoặc giữ biểu tượng ứng dụng → Thông tin ứng dụng) → Thông báo → Cho phép.')+' Sau đó mở lại ứng dụng.</p>');
   return wrap(title+'<p>Báo ngay khi phiếu được gửi, duyệt, ghi sổ hoặc trả về, kể cả khi khóa màn hình.</p><div class="pu-a">'+btn('on',busy?'Đang bật…':'Bật thông báo',1)+(install?btn('install','Cài lên màn hình chính'):'')+'</div>');
 }
 const box=cls=>{ css(); return '<div class="'+cls+'" data-pushbox>'+inner()+'</div>'; };

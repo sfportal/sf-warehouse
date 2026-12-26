@@ -21,7 +21,7 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil((async () => {
     if (url.pathname.startsWith('/super/')) return self.clients.openWindow(url.href); // cảnh báo lỗi của Superadmin
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const w = wins.find((c) => new URL(c.url).pathname === '/');
+    const w = wins.find((c) => /^\/(hien-truong\/?)?$/.test(new URL(c.url).pathname));
     if (w) { w.postMessage({ type: 'sf-open', url: url.pathname + url.search }); try { return await w.focus(); } catch (_) { /* mở cửa sổ mới */ } }
     return self.clients.openWindow(url.href);
   })());
