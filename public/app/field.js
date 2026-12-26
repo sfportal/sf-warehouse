@@ -18,6 +18,8 @@ PERM_GROUPS.forEach(g=>{ if(g[0]==='Tạo chứng từ'&&!g[1].includes('field')
 const isAdm=()=>can('settings');
 const fieldOnly=()=>can('field')&&!isAdm()&&!can('approve')&&!can('post');
 window.SF_FIELD={fieldOnly};
+// Mở từ link riêng /hien-truong: chỉ có màn hiện trường và phiếu đang xem, không có menu văn phòng.
+const SOLO=document.documentElement.dataset.app==='field', LINK=location.origin+'/hien-truong';
 
 /* ---- Menu ---- */
 const g0=NAV.find(g=>g.i.some(x=>x[0]==='dashboard')); if(g0&&!g0.i.some(x=>x[0]==='field')) g0.i.splice(1,0,['field','Nhập liệu hiện trường','phone']);
@@ -90,7 +92,7 @@ function vHome(){
 }
 function adminBox(){
   const rs=roleTpl(), have=rs.filter(r=>S.roles[r[0]]);
-  return '<div class="panel fd-p"><div class="ph"><h2>Dành cho quản trị viên</h2></div><div class="pb"><p class="hint" style="margin:0 0 10px">Tạo vai trò mẫu cho nhân viên hiện trường, sau đó vào Nhân sự & tài khoản để tạo tài khoản và gán vai trò. Nhân viên đăng nhập trên điện thoại sẽ vào thẳng màn này.</p>'
+  return '<div class="panel fd-p"><div class="ph"><h2>Dành cho quản trị viên</h2></div><div class="pb"><div class="fd-role" style="border-top:0"><span><b>Link riêng cho nhân viên thực địa</b><small>Gửi link này để nhân viên mở trên điện thoại: chỉ có màn nhập liệu, không có menu văn phòng.</small><a href="/hien-truong" target="_blank" rel="noopener">'+esc(LINK)+'</a></span><button class="btn sm p" data-act="fdLink">Sao chép</button></div><p class="hint" style="margin:0 0 10px">Tạo vai trò mẫu cho nhân viên hiện trường, sau đó vào Nhân sự & tài khoản để tạo tài khoản và gán vai trò. Nhân viên đăng nhập trên điện thoại sẽ vào thẳng màn này.</p>'
     +rs.map(([n,ps,d])=>'<div class="fd-role"><span><b>'+esc(n)+'</b><small>'+esc(d)+' · Quyền: '+ps.map(p=>PERMS[p]||p).join(', ')+'</small></span>'+(S.roles[n]?'<span class="pill ok">Đã có</span>':'<button class="btn sm p" data-act="fdRole" data-a="'+esc(n)+'">Tạo vai trò</button>')+'</div>').join('')
     +(have.length?'<p style="margin:10px 0 0"><a class="btn sm" href="/admin/accounts">'+ico('users')+'Mở Nhân sự & tài khoản</a></p>':'')+'</div></div>';
 }
@@ -183,9 +185,10 @@ function vField(){
 
 /* ---- Điều hướng ---- */
 const _view=view;
-view=function(r){ if(r[0]==='field') return vField(); if(fieldOnly()&&(!r[0]||r[0]==='dashboard')) return vField(); return _view(r); };
+view=function(r){ if(SOLO) return r[0]==='doc'?_view(r).replace(/<a href="#\/list\/[^"]*">[^<]*<\/a>/,'<a href="#/field">← Về màn hiện trường</a>'):vField();
+  if(r[0]==='field') return vField(); if(fieldOnly()&&(!r[0]||r[0]==='dashboard')) return vField(); return _view(r); };
 const _titleOf=titleOf;
-titleOf=function(){ return ROUTE[0]==='field'||(fieldOnly()&&(!ROUTE[0]||ROUTE[0]==='dashboard'))?'Hiện trường':_titleOf(); };
+titleOf=function(){ return ROUTE[0]==='field'||(SOLO&&ROUTE[0]!=='doc')||(fieldOnly()&&(!ROUTE[0]||ROUTE[0]==='dashboard'))?'Hiện trường':_titleOf(); };
 const _after=typeof afterRender==='function'?afterRender:null;
 afterRender=function(){ if(_after) _after.apply(this,arguments); document.body.classList.toggle('fd-on',!!document.querySelector('#page .fd')); };
 
@@ -271,6 +274,7 @@ async function send(mode){
   s.done={flow,k,id:d.id,no:d.no,sent:sendIt,up,err}; s.flow=null; s.f=null; s.busy=false; s.msgs=[]; keep(); render();
 }
 
+if(SOLO) ACT.logout=async()=>{ try{ await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}); }catch(e){} location.href='/login?next=/hien-truong'; }; // đăng nhập lại vẫn về đúng link này
 Object.assign(ACT,{
   fdTab:d=>{ const s=st(); s.tab=d.a; if(d.a==='new') s.done=null; if(ROUTE[0]!=='field'&&!fieldOnly()) go('field'); else render(); },
   fdHome:()=>{ const s=st(); s.flow=null; s.msgs=[]; render(); },
@@ -283,6 +287,7 @@ Object.assign(ACT,{
   fdWDel:d=>{ const l=st().f.lines[+d.a]; l.weighs.splice(+d.b,1); keep(); render(); },
   fdPhDel:d=>{ const L=PH[d.a]||[]; const x=L.splice(+d.b,1)[0]; if(x&&x.url) URL.revokeObjectURL(x.url); render(); },
   fdSend:d=>send(d.a),
+  fdLink:async()=>{ try{ await navigator.clipboard.writeText(LINK); toast('Đã sao chép link'); }catch(e){ toast('Không sao chép được, hãy giữ vào link để chép.',true); } },
   fdDoc:d=>{ const s=st(); s.open=s.open===d.a?null:d.a; render(); },
   fdSubmit:d=>{ const [k,id]=d.a.split('/'), doc=S.docs[k].find(x=>x.id===id); if(!doc||doc.status!=='DRAFT') return; const ve=validateDoc(S,k,doc); if(ve.length){ toast(ve[0],true); return; }
     const r=changeStatus(S,k,doc,'SUBMITTED',{user:me().name}); if(!r.ok){ toast(r.messages[0],true); return; } aud('Gửi duyệt',doc.no,'Nháp','Chờ duyệt','Hiện trường'); toast('Đã gửi duyệt '+doc.no); commit(); },

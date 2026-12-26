@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.25.0',
+    date: '2026-12-26',
+    title: 'Tổng quan gồm chứng từ nháp và link riêng cho nhân viên thực địa',
+    changes: [
+      'Tổng quan có nút "Gồm chứng từ nháp": cộng cả chứng từ nháp, chờ duyệt, đã duyệt chưa ghi sổ vào doanh thu, giá vốn FIFO, lãi gộp, tồn kho, công nợ và cảnh báo. Sổ kho và công nợ thật không đổi.',
+      'Bảng "Cân đối đầu vào, đầu ra, lợi nhuận" đặt cạnh nhau ba cột: đã ghi sổ, phần chưa ghi sổ, tạm tính.',
+      'Khi tính cả bản nháp, hệ thống báo phiếu xuất vượt tồn (giá vốn ước theo giá nhập bình quân), phiếu chưa có đơn giá và bản nháp thiếu thông tin.',
+      'Link riêng /hien-truong cho nhân viên thực địa: chỉ có màn nhập liệu trên điện thoại, cài được thành ứng dụng SF Hiện trường, đăng nhập xong vào đúng màn này. Quản trị viên sao chép link trong Nhập liệu hiện trường.',
+    ],
+  },
+  {
     version: '2.24.0',
     date: '2026-12-24',
     title: 'Giám sát lỗi, log và quét bảo mật tự động',
