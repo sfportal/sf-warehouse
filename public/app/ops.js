@@ -17,7 +17,7 @@ const INDUSTRIES=[
   ['other','Khác',''],
 ];
 const inds=()=>Array.isArray(S.settings.industries)?S.settings.industries:[];
-const INP=()=>!!(window.BIZ&&BIZ.isInput());
+const INP=()=>!!(window.BIZ&&BIZ.isTrade()); // ngành mua bán có hóa đơn: vật tư nông nghiệp, FMCG
 const hasDurian=()=>!INP()&&inds().includes('durian-cn');
 window.OPS_INDUSTRIES=INDUSTRIES;
 
@@ -274,6 +274,6 @@ window.EXTRA_ALERTS=(window.EXTRA_ALERTS||[]).concat([function(from,to,add){
     if(noMs.length) add('bad','acc',noMs.length+' container có LOT chưa rõ mã số vùng trồng',noMs.slice(0,4).map(x=>x.o.containerNo||x.o.no).join(', ')+'. Hàng không có MSVT được GACC phê duyệt có thể bị trả về.','ops/export');
     if(miss.length) add('warn','acc',miss.length+'/'+ex.length+' đơn xuất khẩu thiếu hồ sơ bắt buộc','Thiếu nhiều nhất: '+Object.entries(miss.flatMap(x=>x.sc.missReq.map(i=>i.label.split(' (')[0].split(':')[0])).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>k+' ('+n+')').join('; ')+'.','ops/export');
     if(!String(S.settings.csdgCode||'').trim()&&!S.suppliers.some(s=>String(s.csdg||'').trim())) add('warn','acc','Chưa khai mã cơ sở đóng gói (CSĐG)','Khai ở Cấu hình → Ngành hàng để hồ sơ xuất khẩu tự kiểm tra.','admin/settings');
-  } else if(!INP()&&!inds().length&&!S.settings.bizType) add('info','biz','Chưa chọn ngành kinh doanh','Chọn ngành ở Cấu hình để bật tính năng phù hợp: trái cây tươi, nông sản (xuất khẩu, hồ sơ sầu riêng) hoặc phân bón, thuốc BVTV, vật tư nông nghiệp.','admin/settings');
+  } else if(!INP()&&!inds().length&&!S.settings.bizType) add('info','biz','Chưa chọn ngành kinh doanh','Chọn ngành ở Cấu hình để bật tính năng phù hợp: trái cây tươi, nông sản (xuất khẩu, hồ sơ sầu riêng) ; phân bón, thuốc BVTV, vật tư nông nghiệp; hoặc hàng tiêu dùng nhanh (FMCG).','admin/settings');
 }]);
 })();

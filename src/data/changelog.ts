@@ -3,6 +3,21 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.27.0',
+    date: '2026-12-26',
+    title: 'Ngành hàng tiêu dùng nhanh (FMCG) và loại hình hợp tác xã',
+    changes: [
+      'Ngành kinh doanh có lựa chọn thứ ba: Hàng tiêu dùng nhanh (FMCG). Menu ẩn Bảng kê 02, Lãi lỗ theo container, Hồ sơ xuất khẩu và thêm trang Hạn dùng theo LOT. Không còn ô số đăng ký, hoạt chất, nhóm độc, giấy phép buôn bán phân bón, thuốc.',
+      'Sản phẩm FMCG có nhãn hàng, nhà sản xuất, số công bố, hạn dùng theo tháng. Nhận hàng trên điện thoại bắt nhập hạn dùng, trừ hàng đánh dấu "Không có hạn dùng".',
+      'Tổng quan FMCG nhắc LOT hết hạn, sắp hết hạn, chưa ghi hạn dùng và hàng tồn trên 90 ngày. Loại nhà cung cấp, khách hàng, gợi ý chứng từ và vai trò hiện trường theo ngành.',
+      'Loại hình đơn vị (cùng chỗ chọn ngành): hợp tác xã sản xuất, hợp tác xã thu mua, hoặc cả hai. Có loại "Thành viên HTX", diện tích và sản lượng đăng ký của thành viên.',
+      'Báo cáo Giao dịch với thành viên: tách mua, bán với thành viên và bên ngoài; sản lượng, giá trị, tỷ trọng, số còn phải trả từng thành viên; xuất CSV.',
+      'Trang quy trình thêm quy trình hợp tác xã, bảng chọn ngành và loại hình, trang Roadmap; cập nhật quy trình FMCG.',
+      'Sửa lỗi các nút Xuất CSV, tải tệp mẫu và sao lưu báo "chưa hỗ trợ tải tệp xuống" thay vì tải tệp về máy.',
+      'REST API và MCP: businessType có giá trị fmcg, thêm orgType và các trường mới của sản phẩm, thành viên. Dữ liệu và giao diện của hai ngành cũ không đổi.',
+    ],
+  },
+  {
     version: '2.26.0',
     date: '2026-12-26',
     title: 'Trang quy trình bằng hình cho bốn loại kho, nhập xuất tồn và công nợ',

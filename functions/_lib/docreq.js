@@ -9,8 +9,9 @@ export const CAT_LABEL = {
 
 const CAT_LABEL_INPUT = { contract: 'Hợp đồng / đơn đặt hàng', delivery: 'Phiếu giao hàng / biên bản giao nhận', invoice: 'Hóa đơn GTGT đầu vào',
   vat: 'Hóa đơn GTGT bán ra', photo: 'Ảnh hàng hóa, nhãn mác', bol: 'Phiếu gửi hàng, vận chuyển' };
+const CAT_LABEL_FMCG = { ...CAT_LABEL_INPUT, cert: 'Chứng nhận chất lượng, công bố sản phẩm' };
 /** Nhãn nhóm tệp theo ngành của doanh nghiệp. */
-export const catLabel = (S, c) => (isInput(S) && CAT_LABEL_INPUT[c]) || CAT_LABEL[c] || c;
+export const catLabel = (S, c) => (isTrade(S) && (bizType(S) === 'fmcg' ? CAT_LABEL_FMCG : CAT_LABEL_INPUT)[c]) || CAT_LABEL[c] || c;
 
 // [khóa, nhãn, bắt buộc]
 export const EXPORT_FIELDS = [
@@ -21,7 +22,7 @@ export const EXPORT_FIELDS = [
 ];
 export const INCOTERMS = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'];
 
-const NO_INVOICE_KINDS = ['Nhà vườn', 'Lái cá nhân'];
+const NO_INVOICE_KINDS = ['Nhà vườn', 'Lái cá nhân', 'Thành viên HTX'];
 const LEGAL_RE = /^(c[oô]ng\s*ty|cty|htx|h[ợo]p\s*t[áa]c\s*x[ãa]|dntn|doanh\s*nghi[ệe]p|chi\s*nh[áa]nh|t[ổo]ng\s*c[ôo]ng\s*ty)(?=\s|$)/i;
 export function supIsPerson(s) {
   if (!s) return false; if (s.kind) return NO_INVOICE_KINDS.includes(s.kind);
@@ -30,9 +31,11 @@ export function supIsPerson(s) {
 const sup = (S, id) => (S.suppliers || []).find((x) => x.id === id);
 const cus = (S, id) => (S.customers || []).find((x) => x.id === id);
 export const isBk = (S, d) => (d.purchaseDoc ? d.purchaseDoc === 'bk02' : supIsPerson(sup(S, d.supplierId)));
-/** Ngành phân bón, thuốc BVTV, vật tư nông nghiệp (S.settings.bizType = 'input'); mặc định là nông sản tươi. */
-export const isInput = (S) => ((S && S.settings) || {}).bizType === 'input';
-export const isExport = (S, o) => !isInput(S) && !!o && o.outType === 'Sales' && ((cus(S, o.customerId) || {}).kind === 'Xuất khẩu' || !!o.containerNo);
+/** Ngành của doanh nghiệp (S.settings.bizType): 'input' vật tư nông nghiệp, 'fmcg' hàng tiêu dùng nhanh, mặc định 'fresh' nông sản tươi. */
+export const bizType = (S) => { const t = ((S && S.settings) || {}).bizType; return t === 'input' || t === 'fmcg' ? t : 'fresh'; };
+/** Ngành mua bán có hóa đơn GTGT (input, fmcg): không Bảng kê 02, không xuất khẩu. */
+export const isTrade = (S) => bizType(S) !== 'fresh';
+export const isExport = (S, o) => !isTrade(S) && !!o && o.outType === 'Sales' && ((cus(S, o.customerId) || {}).kind === 'Xuất khẩu' || !!o.containerNo);
 
 function needCash(S, d) {
   const ps = (S.payments || []).filter((p) => p.type === 'PAY' && p.status !== 'CANCELLED' && (p.docIds || []).includes(d.id));
@@ -42,7 +45,7 @@ function needCash(S, d) {
 /** Nhóm tệp bắt buộc của một chứng từ. */
 export function reqCats(S, kind, d) {
   if (!d || d.status === 'CANCELLED') return [];
-  if (isInput(S)) {
+  if (isTrade(S)) {
     if (kind === 'receipts') { const r = ['invoice', 'delivery']; if (needCash(S, d)) r.push('cash'); return r; }
     if (kind === 'outbounds') return d.outType === 'Sales' ? ['delivery', 'vat'] : [];
     return [];

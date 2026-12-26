@@ -1756,7 +1756,7 @@ function vAudit(){
 const csvCell=v=>{ const s=v==null?'':String(v); return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
 async function saveFile(name,data){
   try{ const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
-    if(!dl){ toast('Môi trường hiện tại chưa hỗ trợ tải tệp xuống.',true); return; }
+    if(!dl){ const a=document.createElement('a'), u=URL.createObjectURL(new Blob([data])); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); toast('Đã tải '+name); return; }
     await dl.save({filename:name,data}); toast('Đã lưu '+name); }catch(e){ if(e&&e.code==='declined') return; toast('Không thể tải tệp: '+((e&&e.message)||e),true); }
 }
 const csvOut=(name,rows)=>saveFile(name+'.csv','\ufeff'+rows.map((r,i)=>(i===0?r.map(c=>typeof c==='string'?trText(c):c):r).map(csvCell).join(',')).join('\n'));

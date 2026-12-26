@@ -1,5 +1,5 @@
 // Tính năng nên có thêm, vai trò, từ lạ. Mỗi khóa trong MO_RONG được các trạm trỏ tới bằng trường ext.
-// uu: 1 nên làm trước, 2 làm tiếp, 3 khi quy mô lớn. ng: ngành cần nhất ('*' là cả bốn). kho: ước lượng công sức.
+// uu: 1 nên làm trước, 2 làm tiếp, 3 khi quy mô lớn. ng: ngành cần nhất ('*' là tất cả). kho: ước lượng công sức.
 export const MO_RONG = {
   /* Nhóm giám sát */
   fefo: { nhom: 'Hàng hóa và hạn dùng', uu: 1, ng: ['fmcg', 'bvtv', 'trai-cay'], t: 'Xuất theo hạn dùng, chặn lô hết hạn', nay: 'Phần mềm lấy lô nhập trước, chỉ cảnh báo khi lô hết hạn.', sau: 'Lô gần hết hạn được lấy trước. Lô đã hết hạn không lên được phiếu bán.', lo: 'Quản lý biết chắc không có hàng hết hạn tới tay khách.' },
@@ -30,10 +30,14 @@ export const MO_RONG = {
   nodichvu: { nhom: 'Bán hàng và công nợ', uu: 2, ng: ['*'], t: 'Công nợ nhà xe, bốc xếp', nay: 'Chi phí thu mua vào giá hàng, nhưng không thành khoản phải trả.', sau: 'Chọn nhà xe trên phiếu chi phí, nợ nhà xe tự xuất hiện trong Phải trả.', lo: 'Không quên và không trả trùng tiền cước.' },
   bangia: { nhom: 'Bán hàng và công nợ', uu: 2, ng: ['*'], t: 'Bảng giá, giá sàn, giá mua tối đa', nay: 'Nhân viên tự gõ giá, máy chỉ nhắc giá lần trước và báo khi bán dưới giá vốn.', sau: 'Giá theo nhóm khách và theo ngày. Ngoài khung thì phải xin duyệt.', lo: 'Giữ được biên lãi khi có nhiều người bán.' },
   tuyen: { nhom: 'Bán hàng và công nợ', uu: 3, ng: ['fmcg'], t: 'Tuyến giao hàng trong ngày', nay: 'Theo dõi từng đơn, chưa gom theo xe.', sau: 'Gom đơn theo xe và tuyến, tài xế thấy thứ tự điểm giao.', lo: 'Biết xe đang ở điểm nào, còn mấy đơn.' },
+  /* Nhóm hợp tác xã */
+  cantru: { nhom: 'Hợp tác xã', uu: 1, ng: ['htx'], t: 'Cấn trừ tiền vật tư vào tiền hàng', nay: 'Một hộ nằm ở hai sổ: Phải trả tiền hàng và Phải thu tiền vật tư. Kế toán lập hai phiếu rồi tự trừ.', sau: 'Nối hai hồ sơ thành một thành viên. Một phiếu quyết toán trừ thẳng tiền vật tư, chỉ chi phần còn lại.', lo: 'Thành viên thấy rõ được nhận bao nhiêu và vì sao.' },
+  kygui: { nhom: 'Hợp tác xã', uu: 2, ng: ['htx'], t: 'Nhận hàng bán hộ thành viên', nay: 'Hàng nhận về được ghi là mua đứt, nợ sinh ra ngay theo đơn giá trên phiếu.', sau: 'Nhận hàng chưa chốt giá. Bán xong mới tính tiền cho hộ, trừ phí dịch vụ của HTX.', lo: 'Đúng cách làm của nhiều HTX, không phải sửa giá về sau.' },
+  kehoachvu: { nhom: 'Hợp tác xã', uu: 2, ng: ['htx'], t: 'Kế hoạch vụ theo thành viên', nay: 'Mỗi thành viên có một số sản lượng đăng ký, vụ mới thì sửa đè.', sau: 'Lưu riêng từng vụ: cây trồng, ngày dự kiến thu, sản lượng. Cộng lại theo tuần để nhận đơn.', lo: 'Biết trước tuần nào thiếu hàng, cần mua ngoài bao nhiêu.' },
+  chiathunhap: { nhom: 'Hợp tác xã', uu: 3, ng: ['htx'], t: 'Bảng chia thu nhập cuối năm', nay: 'Có tỷ trọng giao dịch của từng thành viên, phần chia tính bằng Excel.', sau: 'Nhập số tiền chia và tỷ lệ theo điều lệ: theo giao dịch, công sức, vốn góp. Máy ra số tiền từng người và bảng ký nhận.', lo: 'Số liệu công khai, đại hội thành viên dễ thông qua.' },
   /* Nhóm truy xuất và ngành */
   truyxuat: { nhom: 'Truy xuất và chuẩn ngành', uu: 2, ng: ['*'], t: 'Truy xuất hai chiều và thu hồi', nay: 'Báo cáo FIFO Layer đi từ lô ra phiếu xuất, đọc từng dòng.', sau: 'Nhập mã lô ra ngay danh sách khách đã nhận, số điện thoại, số lượng, và biên bản thu hồi.', lo: 'Có sự cố thì biết phải gọi ai trong vài phút.' },
   tem: { nhom: 'Truy xuất và chuẩn ngành', uu: 2, ng: ['*'], t: 'In tem lô có mã QR', nay: 'Quét được mã có sẵn, chưa in được tem.', sau: 'Ghi sổ phiếu nhập là in tem lô, dán lên thùng hoặc kệ.', lo: 'Quét tem là biết lô, hạn dùng, vị trí.' },
-  fmcg: { nhom: 'Truy xuất và chuẩn ngành', uu: 1, ng: ['fmcg'], t: 'Lựa chọn ngành FMCG riêng', nay: 'Phải mượn chế độ vật tư nông nghiệp.', sau: 'Có ngành FMCG với hạn dùng bắt buộc, chiết khấu, khuyến mãi, và ẩn các ô về thuốc, phân bón.', lo: 'Màn hình gọn, nhân viên mới dễ học.' },
   danhmuc: { nhom: 'Truy xuất và chuẩn ngành', uu: 2, ng: ['bvtv'], t: 'Đối chiếu danh mục thuốc được phép dùng', nay: 'Tự tra danh mục rồi sửa từng sản phẩm.', sau: 'Tải danh mục mới lên, máy đánh dấu thuốc không còn trong danh mục mà kho vẫn còn.', lo: 'Biết ngay phải ngừng bán mặt hàng nào.' },
   nhatkyban: { nhom: 'Truy xuất và chuẩn ngành', uu: 2, ng: ['bvtv'], t: 'Sổ bán thuốc theo người mua', nay: 'Ghi cây trồng, diện tích vào ghi chú.', sau: 'Có ô riêng cho người mua, cây trồng, lời dặn liều lượng, và báo cáo in được.', lo: 'Mở ra là có khi đoàn kiểm tra hỏi.' },
 };
@@ -78,5 +82,18 @@ export const TU = [
   ['Số đăng ký', 'Mã của thuốc bảo vệ thực vật được phép lưu hành.'],
   ['Hoạt chất', 'Thành phần chính tạo tác dụng của thuốc.'],
   ['Nhóm độc', 'Mức độc của thuốc, từ nhóm I nặng nhất tới nhóm IV nhẹ nhất.'],
+  ['Thành viên HTX', 'Người góp vốn, giao hàng hoặc dùng dịch vụ của hợp tác xã. Phần mềm tách riêng phần mua, bán với nhóm này.'],
   ['FMCG', 'Hàng tiêu dùng nhanh, như nước uống, bánh kẹo, giấy vệ sinh.'],
+];
+
+// Roadmap: các mốc đã phát hành (gộp từ src/data/changelog.ts). Phần sắp tới lấy thẳng từ MO_RONG theo uu, nên không khai lại ở đây.
+export const DA_XONG = [
+  ['2.27', 'Ngành FMCG và loại hình hợp tác xã', 'Ngành hàng tiêu dùng nhanh có trang Hạn dùng theo LOT. Hợp tác xã sản xuất, thu mua hoặc cả hai có báo cáo Giao dịch với thành viên.'],
+  ['2.25, 2.26', 'Số tạm tính và trang quy trình', 'Bảng tổng quan tính được cả chứng từ nháp. Nhân viên thực địa có link riêng. Có trang quy trình này.'],
+  ['2.22 đến 2.24', 'Thông báo và giám sát lỗi', 'Điện thoại báo khi có phiếu chờ duyệt. Hệ thống tự ghi lỗi và báo quản trị.'],
+  ['2.21', 'Quét mã vạch', 'Quét bằng camera điện thoại hoặc máy quét cầm tay, đọc được mã GS1.'],
+  ['2.19, 2.20', 'Chọn ngành, nhập liệu hiện trường', 'Thêm ngành phân bón, thuốc BVTV. Lập phiếu và chụp chứng từ trên điện thoại.'],
+  ['2.9 đến 2.18', 'Hồ sơ, ký số, kết nối', 'Tệp đính kèm theo nhóm, Bảng kê 02, in chứng từ, ký số bản dùng thử, API và MCP.'],
+  ['2.3 đến 2.8', 'Công nợ, ngân hàng, xuất khẩu', 'Phải thu, phải trả, đối chiếu ngân hàng, hồ sơ xuất khẩu, cảnh báo tự động.'],
+  ['1.0 đến 2.2', 'Kho theo lô, FIFO', 'Nhập, xuất, tồn theo LOT, giá vốn FIFO, nhiều doanh nghiệp trên một hệ thống.'],
 ];

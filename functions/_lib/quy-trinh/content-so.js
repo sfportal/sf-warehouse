@@ -1,4 +1,4 @@
-// Hai trang sổ sách dùng chung cho cả bốn ngành: nhập xuất tồn, công nợ. Cách tính theo replay() trong app.js và ledgerOf() trong debt.js.
+// Hai trang sổ sách dùng chung cho mọi ngành: nhập xuất tồn, công nợ. Cách tính theo replay() trong app.js và ledgerOf() trong debt.js.
 const desk = (tt, x = {}) => ({ k: 'desk', tt, ...x });
 const phone = (tt, f, x = {}) => ({ k: 'phone', tt, f, ...x });
 const KHONG = 'Không đổi';
@@ -6,7 +6,7 @@ const KHONG = 'Không đổi';
 export const NXT = {
   id: 'nhap-xuat-ton', ten: 'Nhập, xuất, tồn',
   h: 'Nhập, xuất, tồn: chỉ phiếu đã ghi sổ mới làm đổi tồn kho',
-  dan: 'Bốn ngành dùng chung một sổ kho. Phiếu nháp, phiếu chờ duyệt, phiếu đã duyệt đều chưa tính. Bấm vào từng phiếu bên dưới để xem tồn kho đổi ra sao.',
+  dan: 'Mọi ngành dùng chung một sổ kho. Phiếu nháp, phiếu chờ duyệt, phiếu đã duyệt đều chưa tính. Bấm vào từng phiếu bên dưới để xem tồn kho đổi ra sao.',
   // [mã, tên, cột, số lượng]
   thu: [['TDK001', 'Tồn đầu kỳ', 'dau', 500], ['NK001', 'Phiếu nhập', 'nhap', 1000], ['XK001', 'Phiếu xuất', 'xuat', 600], ['HH001', 'Phiếu hoàn', 'hoan', 50], ['HUY001', 'Phiếu hủy', 'huy', 30], ['DC001', 'Điều chỉnh giảm khi kiểm kê', 'xuat', 5]],
   bang: [['Chứng từ', 'Khi nào dùng', 'Tồn kho', 'Ai lập'],

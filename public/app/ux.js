@@ -1,10 +1,11 @@
 /* Bổ sung trải nghiệm: nút "Tạo mới" và "Hướng dẫn" trên thanh trên, lối tắt "Bắt đầu nhanh" trên bảng tổng quan. */
 (function(){
+const FM=()=>!!(window.BIZ&&BIZ.isFmcg());
 const quick=()=>{
   const it=[];
   if(can('create_receipt')) it.push('<a href="#/doc/receipts/new">'+ico('in')+'Phiếu nhập (mua hàng)</a>');
-  if(can('create_cost')) it.push('<a href="#/doc/costs/new">'+ico('coin')+'Chi phí thu mua / bán hàng</a>');
-  if(can('create_outbound')) it.push('<a href="#/doc/outbounds/new">'+ico('out')+'Phiếu xuất (bán, xuất container)</a>');
+  if(can('create_cost')) it.push('<a href="#/doc/costs/new">'+ico('coin')+(FM()?'Chi phí mua hàng / bán hàng':'Chi phí thu mua / bán hàng')+'</a>');
+  if(can('create_outbound')) it.push('<a href="#/doc/outbounds/new">'+ico('out')+(FM()?'Phiếu xuất (bán hàng)':'Phiếu xuất (bán, xuất container)')+'</a>');
   if(can('create_disposal')) it.push('<a href="#/doc/disposals/new">'+ico('trash')+'Phiếu hủy / chênh lệch cân</a>');
   if(can('debt')||can('post')) it.push('<hr><button data-act="payNew" data-a="PAY">'+ico('coin')+'Phiếu chi (trả nhà cung cấp)</button><button data-act="payNew" data-a="RECEIPT">'+ico('coin')+'Phiếu thu (khách trả tiền)</button>');
   return it.length?'<details class="qk"><summary class="btn p">'+ico('plus')+'<span class="lbl">Tạo mới</span></summary><div class="qk-menu" role="menu">'+it.join('')+'</div></details>':'';

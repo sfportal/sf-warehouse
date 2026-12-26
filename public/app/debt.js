@@ -8,7 +8,7 @@
  */
 (function(){
 const SUP_KINDS=['Nhà vườn','Lái cá nhân','Hộ kinh doanh','Lái doanh nghiệp','Doanh nghiệp','Hợp tác xã','Dịch vụ'];
-const NO_INVOICE_KINDS=['Nhà vườn','Lái cá nhân'];
+const NO_INVOICE_KINDS=['Nhà vườn','Lái cá nhân','Thành viên HTX'];
 // Nhà cung cấp là cá nhân (không có hóa đơn) → Bảng kê 02; doanh nghiệp, HTX, hộ kinh doanh có pháp nhân/MST → hóa đơn.
 // Chưa chọn loại thì đoán theo tên và MST.
 const LEGAL_RE=/^(c[oô]ng\s*ty|cty|htx|h[ợo]p\s*t[áa]c\s*x[ãa]|dntn|doanh\s*nghi[ệe]p|chi\s*nh[áa]nh|t[ổo]ng\s*c[ôo]ng\s*ty)(?=\s|$)/i;
@@ -16,8 +16,8 @@ const supIsPerson=s=>{ if(!s) return false; if(s.kind) return NO_INVOICE_KINDS.i
 const CUS_KINDS=['Xuất khẩu','Nội địa'];
 const PAY_METHODS=['Chuyển khoản','Tiền mặt'];
 // Ngành phân bón, thuốc BVTV: loại nhà cung cấp / khách hàng riêng, không dùng Bảng kê 02, không có container.
-const INP=()=>!!(window.BIZ&&BIZ.isInput());
-const supKinds=()=>INP()?BIZ.SUP_KINDS_IN:SUP_KINDS, cusKinds=()=>INP()?BIZ.CUS_KINDS_IN:CUS_KINDS;
+const INP=()=>!!(window.BIZ&&BIZ.isTrade()); // ngành mua bán có hóa đơn: vật tư nông nghiệp, FMCG
+const supKinds=()=>BIZ.withMember(INP()?BIZ.supKinds():SUP_KINDS), cusKinds=()=>BIZ.withMember(INP()?BIZ.cusKinds():CUS_KINDS,true);
 
 /* ---- Quyền ---- */
 PERMS.debt='Công nợ & thu chi';
@@ -35,7 +35,7 @@ const ms=MASTER.suppliers, mc=MASTER.customers;
 ms.f.splice(2,0,{k:'kind',l:'Loại nhà cung cấp',type:'sel',o:()=>supKinds(),req:1});
 ms.f.splice(ms.f.findIndex(f=>f.k==='address')+1,0,{k:'idNo',l:'CCCD (người bán cá nhân)'},{k:'bank',l:'Tài khoản ngân hàng',w:'w2'});
 ms.cols=['code','name','kind','tax','phone','contact','status'];
-const msDef=ms.def; ms.def=()=>Object.assign(msDef(),{kind:'Nhà vườn'});
+const msDef=ms.def; ms.def=()=>Object.assign(msDef(),{kind:BIZ.isFmcg()||(BIZ.isHtx()&&!BIZ.isTrade())?supKinds()[0]:'Nhà vườn'});
 if(mc){ mc.f.splice(2,0,{k:'kind',l:'Loại khách hàng',type:'sel',o:()=>cusKinds()}); mc.f.push({k:'country',l:'Quốc gia'}); mc.cols=['code','name','kind','tax','phone','contact','status']; }
 
 /* ---- Tính toán ---- */
@@ -91,7 +91,7 @@ function vParties(party){
   rows.sort((a,b)=>b.L.bal-a.L.bal);
   const tot=rows.reduce((s,r)=>s+r.L.total,0), paid=rows.reduce((s,r)=>s+r.L.paid,0), od=rows.reduce((s,r)=>s+r.L.overdue,0);
   const kinds=isSup?supKinds():cusKinds();
-  return head(isSup?'Công nợ phải trả nhà cung cấp':'Công nợ phải thu khách hàng',isSup?'Giá trị phiếu nhập đã ghi sổ trừ các phiếu chi đã trả. Chi phí dịch vụ (xe, bốc xếp…) theo dõi ở Chi phí thu mua.':'Doanh thu phiếu xuất bán đã ghi sổ (số lượng × giá bán) trừ các phiếu thu.',
+  return head(isSup?'Công nợ phải trả nhà cung cấp':'Công nợ phải thu khách hàng',isSup?'Giá trị phiếu nhập đã ghi sổ trừ các phiếu chi đã trả. Chi phí dịch vụ (xe, bốc xếp…) theo dõi ở '+KIND_INFO.costs.label+'.':'Doanh thu phiếu xuất bán đã ghi sổ (số lượng × giá bán) trừ các phiếu thu.',
       canDebt()?'<button class="btn p" data-act="payNew" data-a="'+(isSup?'PAY':'RECEIPT')+'">'+ico('plus')+(isSup?'Lập phiếu chi':'Lập phiếu thu')+'</button>':'')
    +kpis([kpi(isSup?'Tổng giá trị mua':'Tổng doanh thu',money(tot)),kpi(isSup?'Đã trả':'Đã thu',money(paid)),kpi(isSup?'Còn phải trả':'Còn phải thu',money(tot-paid)),kpi('Quá hạn',money(od),'',od>0?'bad':'')])
    +'<div class="panel"><div class="ph"><h2>Theo '+(isSup?'nhà cung cấp':'khách hàng')+'</h2><span class="sp"></span>'
