@@ -1,0 +1,106 @@
+---
+import Base from '../../layouts/Base.astro';
+import SuperTop from '../../components/SuperTop.astro';
+---
+<Base title="Superadmin · Nhân sự & quyền">
+  <SuperTop active="staff" />
+  <main class="page">
+    <div class="page-h">
+      <div><h1>Nhân sự &amp; quyền</h1><p>Cấp tài khoản Superadmin cho nhân sự, giao doanh nghiệp và chọn việc họ được làm. Chỉ Owner mở được trang này.</p></div>
+      <div class="toolbar"><button class="btn p" id="addBtn" type="button">+ Tạo tài khoản</button></div>
+    </div>
+    <section class="card">
+      <div class="card-h"><h2>Tài khoản</h2></div>
+      <div class="tw"><table class="t">
+        <thead><tr><th>Nhân sự</th><th>Quyền</th><th>Doanh nghiệp được giao</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Nhật ký thao tác</h2><small class="muted">100 thao tác Superadmin gần nhất</small></div>
+      <div class="tw"><table class="t">
+        <thead><tr><th>Thời điểm</th><th>Người làm</th><th>Việc</th><th>Doanh nghiệp / tài khoản</th><th>Chi tiết</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table></div>
+    </section>
+  </main>
+  <dialog id="dlg">
+    <form id="df" method="dialog" novalidate>
+      <h3 id="dTitle"></h3>
+      <div class="alert bad" id="dErr" role="alert"></div>
+      <div id="dBody"></div>
+      <div class="acts"><button class="btn" type="button" id="dCancel">Hủy</button><button class="btn p" id="dOk" type="submit">Lưu</button></div>
+    </form>
+  </dialog>
+</Base>
+
+<script>
+  import { api, esc, fmtTime, toast, bindPwToggles, genPassword } from '../../lib/client';
+  type Acc = { id: number; email: string; name: string | null; status: string; is_owner: number; perms: string[]; all_tenants: number; tenants: number[]; must_change: number; temp_locked: number; last_login_at: string | null };
+  type Data = { accounts: Acc[]; perms: Record<string, string>; short: Record<string, string>; tenants: { id: number; code: string; name: string }[]; log: { at: string; actor: string; target: string | null; action: string; detail: string | null; code: string | null }[] };
+  let D: Data;
+  const $ = (id: string) => document.getElementById(id)!;
+  const dlg = $('dlg') as HTMLDialogElement, val = (id: string) => ($(id) as HTMLInputElement).value;
+  const checked = (n: string) => [...document.querySelectorAll<HTMLInputElement>(`input[name="${n}"]:checked`)].map((i) => i.value);
+  const API = '/api/super/staff', msg = (e: unknown) => (e instanceof Error ? e.message : 'Lỗi');
+
+  async function load() {
+    D = await api<Data>(API);
+    $('rows').innerHTML = D.accounts.map((a) => `<tr>
+      <td class="wrap-any"><b>${esc(a.name || a.email)}</b>${a.name ? `<br><small class="muted">${esc(a.email)}</small>` : ''}</td>
+      <td class="st-w">${a.is_owner ? '<span class="pill ok">Owner, toàn quyền</span>' : a.perms.map((p) => `<span class="pill">${esc(D.short[p] || p)}</span>`).join('')}</td>
+      <td class="st-w">${a.is_owner || a.all_tenants ? 'Tất cả' : a.tenants.map((t) => `<span class="pill">${esc(D.tenants.find((x) => x.id === t)?.code || '')}</span>`).join('') || '<span class="muted">Chưa giao</span>'}</td>
+      <td class="muted">${a.last_login_at ? fmtTime(a.last_login_at) : 'Chưa đăng nhập'}</td>
+      <td>${a.status !== 'Active' ? '<span class="pill bad">Đã khóa</span>' : a.temp_locked ? '<span class="pill warn">Tạm khóa do nhập sai</span>' : a.must_change ? '<span class="pill warn">Chờ đổi mật khẩu</span>' : '<span class="pill ok">Hoạt động</span>'}</td>
+      <td class="n acts-cell">${a.is_owner ? '' : `<button class="btn sm" data-act="edit" data-id="${a.id}">Sửa quyền</button> <button class="btn sm" data-act="pw" data-id="${a.id}" aria-label="Đặt lại mật khẩu">Mật khẩu</button> <button class="btn sm" data-act="lock" data-id="${a.id}">${a.status === 'Active' ? 'Khóa' : 'Mở khóa'}</button> <button class="btn sm d" data-act="del" data-id="${a.id}">Xóa</button>`}</td></tr>`).join('');
+    $('log').innerHTML = D.log.map((l) => `<tr><td class="muted">${fmtTime(l.at)}</td><td class="wrap-any">${esc(l.actor.replace(/^super:/, ''))}</td><td>${esc(l.action)}</td><td class="wrap-any">${esc(l.code || l.target || '')}</td><td class="st-w">${esc(l.detail || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa có thao tác nào.</td></tr>';
+  }
+
+  let onSubmit: () => Promise<void>;
+  function open(title: string, html: string, ok: string, fn: () => Promise<void>) {
+    $('dTitle').textContent = title; $('dBody').innerHTML = html; $('dErr').textContent = ''; $('dOk').textContent = ok; onSubmit = fn;
+    bindPwToggles($('dBody'));
+    const all = document.getElementById('fAll') as HTMLInputElement | null, sync = () => { $('fTen').hidden = all!.checked; };
+    if (all) { all.addEventListener('change', sync); sync(); }
+    dlg.showModal();
+  }
+  $('dCancel').addEventListener('click', () => dlg.close());
+  $('df').addEventListener('submit', async (e) => {
+    e.preventDefault(); const ok = $('dOk') as HTMLButtonElement; ok.disabled = true;
+    try { await onSubmit(); dlg.close(); await load(); } catch (ex) { $('dErr').textContent = msg(ex); $('dErr').scrollIntoView({ block: 'nearest' }); } finally { ok.disabled = false; }
+  });
+
+  const pw = () => `<div class="field"><label for="fPw">Mật khẩu tạm</label><div class="pw"><input class="input" id="fPw" value="${genPassword()}" autocomplete="new-password" /><button type="button">Ẩn</button></div><small>Nhân sự phải đổi ở lần đăng nhập đầu tại <b>${esc(location.host)}/super</b>. Gửi cho họ qua kênh an toàn.</small></div>`;
+  const rights = (a?: Acc) => `
+    <fieldset class="st-f"><legend>Được làm gì</legend>${Object.entries(D.perms).map(([k, d]) => `<label><input type="checkbox" name="pm" value="${k}"${a?.perms.includes(k) ? ' checked' : ''}><span>${esc(d)}</span></label>`).join('')}</fieldset>
+    <fieldset class="st-f"><legend>Doanh nghiệp được giao</legend>
+      <label><input type="checkbox" id="fAll"${a?.all_tenants ? ' checked' : ''}><span>Tất cả, kể cả doanh nghiệp tạo sau này</span></label>
+      <div id="fTen">${D.tenants.map((t) => `<label><input type="checkbox" name="tn" value="${t.id}"${a?.tenants.includes(t.id) ? ' checked' : ''}><span><b>${esc(t.code)}</b> ${esc(t.name)}</span></label>`).join('')}</div></fieldset>`;
+  const body = () => ({ name: val('fName'), perms: checked('pm'), allTenants: ($('fAll') as HTMLInputElement).checked, tenants: checked('tn').map(Number) });
+  const nameField = (v = '') => `<div class="field"><label for="fName">Tên nhân sự</label><input class="input" id="fName" maxlength="80" value="${esc(v)}" /></div>`;
+
+  $('addBtn').addEventListener('click', () => open('Tạo tài khoản Superadmin', `${nameField()}
+    <div class="field"><label for="fEmail">Email đăng nhập</label><input class="input" id="fEmail" type="email" autocomplete="off" /></div>${pw()}${rights()}`, 'Tạo tài khoản', async () => {
+    await api(API, { body: { ...body(), email: val('fEmail'), password: val('fPw') } }); toast('Đã tạo tài khoản');
+  }));
+  $('rows').addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null; if (!b) return;
+    const a = D.accounts.find((x) => x.id === +b.dataset.id!); if (!a) return;
+    const url = API + '/' + a.id, patch = (d: unknown) => api(url, { method: 'PATCH', body: d }), who = a.name || a.email;
+    if (b.dataset.act === 'edit') return open('Sửa quyền · ' + who, nameField(a.name || '') + rights(a), 'Lưu', async () => { await patch(body()); toast('Đã lưu, có hiệu lực ngay'); });
+    if (b.dataset.act === 'pw') return open('Đặt lại mật khẩu · ' + who, pw(), 'Đặt lại', async () => { await patch({ password: val('fPw') }); toast('Đã đặt lại mật khẩu'); });
+    const lock = a.status === 'Active';
+    if (b.dataset.act === 'del' ? !confirm(`Xóa tài khoản ${a.email}? Người này bị đăng xuất ngay. Nhật ký thao tác vẫn được giữ.`) : lock && !confirm(`Khóa tài khoản ${a.email}? Người này bị đăng xuất ngay.`)) return;
+    b.disabled = true;
+    try { if (b.dataset.act === 'del') await api(url, { method: 'DELETE' }); else await patch({ status: lock ? 'Locked' : 'Active' }); toast(b.dataset.act === 'del' ? 'Đã xóa tài khoản' : lock ? 'Đã khóa tài khoản' : 'Đã mở khóa'); await load(); }
+    catch (ex) { toast(msg(ex), true); b.disabled = false; }
+  });
+  load().catch((e) => toast(msg(e), true));
+</script>
+
+<style is:global>
+  .st-w{white-space:normal;min-width:180px} .st-w .pill{margin:0 5px 5px 0}
+  .st-f{border:1px solid var(--line);border-radius:10px;padding:6px 14px 10px;margin:0 0 14px} .st-f legend{font-weight:600;font-size:13.5px;padding:0 6px}
+  .st-f label{display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:start;padding:6px 0;cursor:pointer;font-size:14px} .st-f input{width:17px;height:17px;margin:2px 0 0}
+  #fTen{max-height:200px;overflow:auto;border-top:1px solid var(--line);margin-top:4px}
+</style>

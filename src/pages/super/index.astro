@@ -1,23 +1,13 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Logo from '../../components/Logo.astro';
+import SuperTop from '../../components/SuperTop.astro';
 ---
 <Base title="Superadmin · Doanh nghiệp">
-  <header class="top">
-    <a href="/super" class="brand"><Logo /><div><b>Salefronts</b><small>Superadmin</small></div></a>
-    <nav aria-label="Điều hướng"><a href="/super" class="on" aria-current="page">Doanh nghiệp</a><a href="/super/system">Hệ thống &amp; phiên bản</a><a href="/super/quy-trinh">Quy trình &amp; roadmap</a></nav>
-    <span class="sp"></span>
-    <div class="who">
-      <span class="av">S</span>
-      <span class="txt"><b id="whoName">Superadmin</b><small>Quản lý hệ thống</small></span>
-      <button class="btn sm" id="pwBtn" type="button">Đổi mật khẩu</button>
-      <button class="btn sm" id="logoutBtn" type="button">Đăng xuất</button>
-    </div>
-  </header>
+  <SuperTop active="tenants"><button class="btn sm" id="pwBtn" type="button">Đổi mật khẩu</button></SuperTop>
   <main class="page">
     <div class="page-h">
       <div><h1>Doanh nghiệp</h1><p>Tạo doanh nghiệp và cấp mã doanh nghiệp, email chủ doanh nghiệp, mật khẩu. Mỗi doanh nghiệp có dữ liệu kho, nhân sự và lịch sử riêng.</p></div>
-      <div class="toolbar"><button class="btn p" id="addBtn" type="button">+ Tạo doanh nghiệp</button></div>
+      <div class="toolbar"><button class="btn p" id="addBtn" type="button" hidden>+ Tạo doanh nghiệp</button></div>
     </div>
     <div class="stats" id="stats"></div>
     <section class="card">
@@ -44,27 +34,20 @@ import Logo from '../../components/Logo.astro';
 </Base>
 
 <script>
-  import { api, esc, fmtTime, toast, bindPwToggles } from '../../lib/client';
+  import { api, esc, fmtTime, toast, bindPwToggles, genPassword, superMe, superCan, type SuperMe } from '../../lib/client';
 
   type T = { id: number; code: string; name: string; status: string; note: string | null; created_at: string; accounts: number; owners: string | null; last_login_at: string | null; rev: number | null; data_updated_at: string | null; bytes: number | null; data_export: number };
-  let LIST: T[] = [];
+  let LIST: T[] = [], ME: SuperMe;
+  const can = (p: string) => superCan(ME, p);
   const $ = (id: string) => document.getElementById(id)!;
   const dlg = $('dlg') as HTMLDialogElement;
   const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
 
-  function genPassword() {
-    const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', d = '23456789';
-    const r = crypto.getRandomValues(new Uint32Array(10));
-    let s = '';
-    for (let i = 0; i < 10; i++) s += (i % 4 === 3 ? d : a)[r[i] % (i % 4 === 3 ? d.length : a.length)];
-    return s;
-  }
   const pwField = (label: string) => `<div class="field"><label for="fPw">${label}</label><div class="pw"><input class="input" id="fPw" value="${genPassword()}" autocomplete="new-password" /><button type="button">Ẩn</button></div><small>Mật khẩu tạm đã tạo sẵn; chủ doanh nghiệp phải đổi ở lần đăng nhập đầu. Gửi cho họ qua kênh an toàn.</small></div>`;
 
   async function load() {
-    const r = await api<{ tenants: T[]; me: { email: string } }>('/api/super/tenants');
+    const r = await api<{ tenants: T[] }>('/api/super/tenants');
     LIST = r.tenants;
-    $('whoName').textContent = r.me.email;
     render();
   }
 
@@ -81,9 +64,9 @@ import Logo from '../../components/Logo.astro';
       <td class="n">${t.accounts}${t.api_keys || t.api_calls ? `<br><small class="muted" title="API key đang hoạt động · số lần gọi API / MCP 30 ngày qua${t.api_last ? ' · dùng gần nhất ' + fmtTime(t.api_last) : ''}">API: ${t.api_keys} key · ${t.api_calls} lần/30 ngày</small>` : ''}</td>
       <td class="muted">${fmtTime(t.data_updated_at)}${t.last_login_at ? `<br><small>Đăng nhập: ${fmtTime(t.last_login_at)}</small>` : ''}</td>
       <td>${t.status === 'Active' ? '<span class="pill ok">Hoạt động</span>' : '<span class="pill bad">Tạm ngừng</span>'}</td>
-      <td><button type="button" class="sw" role="switch" aria-checked="${!!t.data_export}" data-act="export" data-id="${t.id}" aria-label="Quyền xuất dữ liệu của ${esc(t.code)}"><i></i><span>${t.data_export ? 'Bật' : 'Tắt'}</span></button></td>
-      <td class="n acts-cell">${t.status === 'Active' ? `<select class="input enter-sel" data-enter="${t.id}" aria-label="Vào nhanh doanh nghiệp ${esc(t.code)}"><option value="">Vào nhanh…</option><option value="dashboard">Bảng tổng quan</option><option value="receipts">Phiếu nhập</option><option value="outbounds">Phiếu xuất</option><option value="debt">Công nợ</option><option value="container">Lãi lỗ container</option><option value="audit">Nhật ký</option><option value="accounts">Nhân sự & tài khoản</option><option value="versions">Phiên bản dữ liệu</option></select>` : ''} <button class="btn sm" data-act="edit" data-id="${t.id}">Sửa</button> <button class="btn sm" data-act="owner" data-id="${t.id}">Mật khẩu chủ</button> <button class="btn sm" data-act="sample" data-id="${t.id}">Dữ liệu mẫu</button> ${t.status === 'Active' ? `<button class="btn sm d" data-act="suspend" data-id="${t.id}">Tạm ngừng</button>` : `<button class="btn sm" data-act="resume" data-id="${t.id}">Mở lại</button>`}</td>
-    </tr>`).join('') : '<tr><td colspan="8" class="empty">Không có doanh nghiệp nào khớp.</td></tr>';
+      <td><button type="button" class="sw" role="switch"${can('export') ? '' : ' disabled'} aria-checked="${!!t.data_export}" data-act="export" data-id="${t.id}" aria-label="Quyền xuất dữ liệu của ${esc(t.code)}"><i></i><span>${t.data_export ? 'Bật' : 'Tắt'}</span></button></td>
+      <td class="n acts-cell">${t.status === 'Active' && can('enter') ? `<select class="input enter-sel" data-enter="${t.id}" aria-label="Vào nhanh doanh nghiệp ${esc(t.code)}"><option value="">Vào nhanh…</option><option value="dashboard">Bảng tổng quan</option><option value="receipts">Phiếu nhập</option><option value="outbounds">Phiếu xuất</option><option value="debt">Công nợ</option><option value="container">Lãi lỗ container</option><option value="audit">Nhật ký</option><option value="accounts">Nhân sự & tài khoản</option><option value="versions">Phiên bản dữ liệu</option></select>` : ''} ${can('edit') ? `<button class="btn sm" data-act="edit" data-id="${t.id}">Sửa</button>` : ''} ${can('password') ? `<button class="btn sm" data-act="owner" data-id="${t.id}">Mật khẩu chủ</button>` : ''} ${can('sample') ? `<button class="btn sm" data-act="sample" data-id="${t.id}">Dữ liệu mẫu</button>` : ''} ${!can('edit') ? '' : t.status === 'Active' ? `<button class="btn sm d" data-act="suspend" data-id="${t.id}">Tạm ngừng</button>` : `<button class="btn sm" data-act="resume" data-id="${t.id}">Mở lại</button>`}</td>
+    </tr>`).join('') : `<tr><td colspan="8" class="empty">${LIST.length ? 'Không có doanh nghiệp nào khớp.' : 'Bạn chưa được giao doanh nghiệp nào.'}</td></tr>`;
   }
 
   let onSubmit: (() => Promise<void>) | null = null;
@@ -96,7 +79,7 @@ import Logo from '../../components/Logo.astro';
     e.preventDefault();
     if (!onSubmit) return;
     const ok = $('dOk') as HTMLButtonElement; ok.disabled = true;
-    try { await onSubmit(); dlg.close(); await load(); }
+    try { await onSubmit(); if (ME.mustChange) return; dlg.close(); await load(); }
     catch (ex) { $('dErr').textContent = ex instanceof Error ? ex.message : 'Lỗi'; }
     finally { ok.disabled = false; }
   });
@@ -163,14 +146,23 @@ import Logo from '../../components/Logo.astro';
     }
   });
 
-  $('pwBtn').addEventListener('click', () => open('Đổi mật khẩu Superadmin', `
+  const changePw = () => open('Đổi mật khẩu Superadmin', `
     <div class="field"><label for="fOld">Mật khẩu hiện tại</label><div class="pw"><input class="input" id="fOld" type="password" autocomplete="current-password" /><button type="button">Hiện</button></div></div>
     <div class="field"><label for="fNew">Mật khẩu mới</label><div class="pw"><input class="input" id="fNew" type="password" autocomplete="new-password" /><button type="button">Hiện</button></div><small>Tối thiểu 8 ký tự, có cả chữ và số.</small></div>`, 'Đổi mật khẩu', async () => {
     await api('/api/super/password', { body: { oldPassword: val('fOld'), newPassword: val('fNew') } }); toast('Đã đổi mật khẩu');
-  }));
-  $('logoutBtn').addEventListener('click', async () => { try { await api('/api/super/logout', { method: 'POST' }); } catch (e) {} location.href = '/super/login'; });
+    if (ME.mustChange) location.reload();
+  });
+  $('pwBtn').addEventListener('click', changePw);
 
-  load().catch((e) => toast(e instanceof Error ? e.message : 'Lỗi', true));
+  async function start() {
+    ME = await superMe();
+    if (ME.mustChange) { // mật khẩu tạm: phải đổi xong mới dùng được
+      changePw(); $('dTitle').textContent = 'Đặt mật khẩu của bạn trước khi bắt đầu'; $('dCancel').hidden = true; dlg.addEventListener('cancel', (e) => e.preventDefault());
+      $('rows').innerHTML = '<tr><td colspan="8" class="empty">Đổi mật khẩu để tiếp tục.</td></tr>'; return;
+    }
+    $('addBtn').hidden = !can('create'); await load();
+  }
+  start().catch((e) => toast(e instanceof Error ? e.message : 'Lỗi', true));
 </script>
 
 <style is:global>

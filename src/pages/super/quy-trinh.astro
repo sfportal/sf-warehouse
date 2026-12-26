@@ -1,18 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Logo from '../../components/Logo.astro';
+import SuperTop from '../../components/SuperTop.astro';
 ---
 <Base title="Superadmin · Trang quy trình">
-  <header class="top">
-    <a href="/super" class="brand"><Logo /><div><b>Salefronts</b><small>Superadmin</small></div></a>
-    <nav aria-label="Điều hướng"><a href="/super">Doanh nghiệp</a><a href="/super/system">Hệ thống &amp; phiên bản</a><a href="/super/quy-trinh" class="on" aria-current="page">Quy trình &amp; roadmap</a></nav>
-    <span class="sp"></span>
-    <div class="who">
-      <span class="av">S</span>
-      <span class="txt"><b id="whoName">Superadmin</b><small>Quản lý hệ thống</small></span>
-      <button class="btn sm" id="logoutBtn" type="button">Đăng xuất</button>
-    </div>
-  </header>
+  <SuperTop active="guide" />
   <main class="page">
     <div class="page-h">
       <div><h1>Trang quy trình</h1><p>Giải thích bằng hình quy trình nhà máy, kho trái cây tươi, FMCG, thuốc bảo vệ thực vật, hợp tác xã, nhập xuất tồn công nợ. Gửi link kèm mã PIN cho người chưa có tài khoản. Roadmap và Tính năng nên có thêm chỉ Superadmin đăng nhập mới thấy, người xem bằng PIN không thấy.</p></div>
@@ -110,8 +101,6 @@ import Logo from '../../components/Logo.astro';
     try { render(await api<Share>(URL_API, { body: { feedback: +b.dataset.fb!, action: b.dataset.act } })); }
     catch (ex) { toast(msg(ex), true); b.disabled = false; }
   });
-  $('logoutBtn').addEventListener('click', async () => { try { await api('/api/super/logout', { method: 'POST' }); } catch { /* vẫn về trang đăng nhập */ } location.href = '/super/login'; });
 
-  api<{ account: { email: string } }>('/api/super/me').then((r) => { $('whoName').textContent = r.account.email; }).catch(() => {});
   api<Share>(URL_API).then(render).catch((e) => { $('state').textContent = 'Lỗi'; toast(msg(e), true); });
 </script>

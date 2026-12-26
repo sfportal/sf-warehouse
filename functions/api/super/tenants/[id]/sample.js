@@ -1,12 +1,13 @@
 // POST /api/super/tenants/:id/sample {sample, confirm:'NAP-MAU'}
 // Nạp bộ dữ liệu mẫu vào một doanh nghiệp (tự lưu bản sao dữ liệu hiện tại trước khi thay).
 import { json, readJson } from '../../../../_lib/auth.js';
-import { handle, HttpErr, logAccount } from '../../../../_lib/admin.js';
+import { handle, needSuper, HttpErr, logAccount } from '../../../../_lib/admin.js';
 import { SAMPLES, applySample } from '../../../../_lib/samples/index.js';
 
 export const onRequestPost = handle(async (context) => {
   const { env, request, params, data } = context;
   const db = env.DB;
+  needSuper(context, 'sample', params.id);
   const t = await db.prepare('SELECT id, code, name FROM tenants WHERE id = ?').bind(+params.id).first();
   if (!t) throw new HttpErr(404, 'Không tìm thấy doanh nghiệp.');
   const b = (await readJson(request)) || {};

@@ -174,6 +174,30 @@ try {
     const via = (await post('/api/super/tenants/' + id + '/enter', {}, { cookie })).headers.get('set-cookie').split(';')[0];
     assert.equal((await fetch(site + '/api/versions/' + snap, { headers: { cookie: via } })).status, 200, 'Superadmin luôn xuất được');
   });
+  await t('nhân sự Superadmin: chỉ làm được việc và doanh nghiệp được giao, Owner không bị ai đụng tới', async () => {
+    const call = async (method, p, c, body) => { const r = await fetch(site + p, { method, headers: { cookie: c, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), redirect: 'manual' }); return { s: r.status, r, j: await r.clone().json().catch(() => null) }; };
+    const S = '/api/super/staff', T = '/api/super/tenants', base = { name: 'Lan', email: 'lan@congty.vn', password: 'tamthoi123', perms: ['enter', 'edit'], allTenants: false };
+    const list = (await call('GET', T, cookie)).j.tenants, [x, y] = list.filter((t) => t.owners); const { password: _, ...rights } = base;
+    assert.equal((await call('POST', S, cookie, { ...base, tenants: [] })).s, 400); assert.equal((await call('POST', S, cookie, { ...base, tenants: [x.id], perms: ['owner'] })).s, 400);
+    const { s: made, j: { id: sid } } = await call('POST', S, cookie, { ...base, tenants: [x.id] }); assert.equal(made, 201); assert.equal((await call('POST', S, cookie, { ...base, tenants: [x.id] })).s, 409);
+    const login = async (password) => { const r = await post('/api/super/login', { email: base.email, password }); assert.equal(r.status, 200); return r.headers.get('set-cookie').split(';')[0]; };
+    let c = await login('tamthoi123'); assert.equal((await call('GET', T, c)).j.code, 'MUST_CHANGE');
+    const ch = await post('/api/super/password', { oldPassword: 'tamthoi123', newPassword: 'rieng12345' }, { cookie: c }); assert.equal(ch.status, 200); c = ch.headers.get('set-cookie').split(';')[0];
+    assert.deepEqual((await call('GET', T, c)).j.tenants.map((t) => t.id), [x.id]);
+    for (const [m, p, b, want] of [['PATCH', T + '/' + x.id, { note: 'được' }, 200], ['PATCH', T + '/' + y.id, { note: 'x' }, 404], ['PATCH', T + '/' + x.id, { dataExport: true }, 403], ['PATCH', T + '/' + x.id, { ownerEmail: 'a@b.vn', ownerPassword: 'matkhau-123' }, 403],
+      ['POST', T, { code: 'LAU' }, 403], ['POST', T + '/' + x.id + '/sample', { sample: 'durian-30d', confirm: 'NAP-MAU' }, 403], ['POST', T + '/' + y.id + '/enter', {}, 404],
+      ['GET', S, null, 403], ['POST', S, base, 403], ['PATCH', S + '/' + sid, { ...base, perms: ['create'], tenants: [] }, 403], ['GET', '/api/super/system', null, 403], ['GET', '/api/super/logs', null, 403], ['GET', '/api/super/push', null, 403], ['GET', '/api/super/quy-trinh', null, 403], ['GET', '/super/staff/', null, 302]]) assert.equal((await call(m, p, c, b)).s, want, m + ' ' + p + ' ' + JSON.stringify(b));
+    assert.ok(!SECRET.test(await (await guide({ headers: { cookie: c } })).text()), 'không có quyền quy trình thì không xem được');
+    const enter = async () => (await call('POST', T + '/' + x.id + '/enter', c, {})).r.headers.get('set-cookie').split(';')[0], state = (k) => call('POST', '/api/rpc/mi_get_state', k, {});
+    let via = await enter(); const st = await state(via); assert.equal(st.s, 200); assert.equal(st.j.canExport, false, 'nhân sự không có quyền xuất');
+    assert.equal((await call('PATCH', S + '/' + sid, cookie, { ...rights, perms: ['edit'], tenants: [x.id] })).s, 200); assert.equal((await state(via)).s, 401, 'rút quyền vào: phiên đang mở dừng ngay');
+    assert.equal((await call('PATCH', S + '/' + sid, cookie, { ...rights, perms: ['enter', 'create'], tenants: [x.id] })).s, 200); via = await enter();
+    assert.equal((await call('POST', T, c, { code: 'LANTAO', name: 'Lan tạo', ownerEmail: 'l@mau.vn', password: 'matkhau-123' })).s, 201); assert.deepEqual((await call('GET', T, c)).j.tenants.map((t) => t.code).sort(), [x.code, 'LANTAO'].sort());
+    const D = (await call('GET', S, cookie)).j, owner = D.accounts.find((a) => a.is_owner); assert.equal(owner.email, 'chu@congty.vn'); assert.ok(!JSON.stringify(D).includes('pass_hash')); assert.ok(D.log.some((l) => l.actor === 'super:' + base.email && l.code === 'LANTAO'));
+    for (const [m, b] of [['PATCH', { status: 'Locked' }], ['PATCH', { password: 'matkhau-999' }], ['PATCH', { ...rights, tenants: [x.id] }], ['DELETE']]) assert.equal((await call(m, S + '/' + owner.id, cookie, b)).s, 403);
+    assert.equal((await call('PATCH', S + '/' + sid, cookie, { status: 'Locked' })).s, 200); assert.equal((await call('GET', T, c)).s, 401); assert.equal((await state(via)).s, 401); assert.equal((await post('/api/super/login', { email: base.email, password: 'rieng12345' })).status, 403);
+    assert.equal((await call('DELETE', S + '/' + sid, cookie)).s, 200); assert.equal((await call('GET', S, cookie)).j.accounts.length, 1);
+  });
   console.log(n + ' kiểm tra đạt');
 } catch (e) { failed = true; console.error(e); console.error('--- log máy chủ ---\n' + log.slice(-4000)); }
 finally {

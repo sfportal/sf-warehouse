@@ -12,7 +12,7 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('✓ ' +
 
 const sql = new DatabaseSync(':memory:');
 const mig = (f) => readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8');
-sql.exec("CREATE TABLE super_accounts (id INTEGER PRIMARY KEY, status TEXT); CREATE TABLE accounts (id INTEGER PRIMARY KEY); CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER); CREATE TABLE tenants (id INTEGER PRIMARY KEY); INSERT INTO super_accounts VALUES (1, 'Active'), (2, 'Locked');" + mig('0008_system.sql') + mig('0013_push.sql') + mig('0014_observe.sql'));
+sql.exec("CREATE TABLE super_accounts (id INTEGER PRIMARY KEY, status TEXT, is_owner INTEGER DEFAULT 0, perms TEXT DEFAULT '[]'); CREATE TABLE accounts (id INTEGER PRIMARY KEY); CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER); CREATE TABLE tenants (id INTEGER PRIMARY KEY); INSERT INTO super_accounts (id, status, is_owner) VALUES (1, 'Active', 1), (2, 'Locked', 0);" + mig('0008_system.sql') + mig('0013_push.sql') + mig('0014_observe.sql'));
 const db = {
   prepare: (q) => ({ a: [], bind(...a) { this.a = a; return this; }, async first() { return sql.prepare(q).get(...this.a) || null; }, async all() { return { results: sql.prepare(q).all(...this.a) }; }, async run() { return sql.prepare(q).run(...this.a); } }),
   batch: async (l) => { for (const s of l) await s.run(); },

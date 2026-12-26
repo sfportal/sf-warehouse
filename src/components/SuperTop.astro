@@ -1,0 +1,36 @@
+---
+// Thanh trên cùng của khu vực Superadmin. Mục nào tài khoản không có quyền thì không hiện (máy chủ vẫn kiểm tra riêng).
+import Logo from './Logo.astro';
+interface Props { active: 'tenants' | 'staff' | 'system' | 'guide' }
+const { active } = Astro.props;
+const nav = [
+  { href: '/super', label: 'Doanh nghiệp', key: 'tenants' },
+  { href: '/super/staff', label: 'Nhân sự & quyền', key: 'staff', need: 'owner' },
+  { href: '/super/system', label: 'Hệ thống & phiên bản', key: 'system', need: 'system' },
+  { href: '/super/quy-trinh', label: 'Quy trình & roadmap', key: 'guide', need: 'guide' },
+];
+---
+<header class="top">
+  <a href="/super" class="brand"><Logo /><div><b>Salefronts</b><small>Superadmin</small></div></a>
+  <nav aria-label="Điều hướng">
+    {nav.map((n) => <a href={n.href} class={n.key === active ? 'on' : ''} aria-current={n.key === active ? 'page' : undefined} data-need={n.need} hidden={n.need && n.key !== active ? true : undefined}>{n.label}</a>)}
+  </nav>
+  <span class="sp"></span>
+  <div class="who">
+    <span class="av" id="whoAv">S</span>
+    <span class="txt"><b id="whoName">Superadmin</b><small id="whoRole">Quản lý hệ thống</small></span>
+    <slot />
+    <button class="btn sm" id="logoutBtn" type="button">Đăng xuất</button>
+  </div>
+</header>
+<script>
+  import { api, superMe, superCan } from '../lib/client';
+  const $ = (id: string) => document.getElementById(id)!;
+  superMe().then((me) => {
+    $('whoName').textContent = me.name || me.email;
+    $('whoRole').textContent = me.isOwner ? 'Owner' : 'Nhân sự Superadmin';
+    $('whoAv').textContent = (me.name || me.email).trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
+    document.querySelectorAll<HTMLElement>('.top nav [data-need]').forEach((a) => { a.hidden = !superCan(me, a.dataset.need!); });
+  }).catch(() => {});
+  $('logoutBtn').addEventListener('click', async () => { try { await api('/api/super/logout', { method: 'POST' }); } catch { /* vẫn về trang đăng nhập */ } location.href = '/super/login'; });
+</script>

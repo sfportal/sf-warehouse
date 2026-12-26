@@ -1,20 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Logo from '../../components/Logo.astro';
+import SuperTop from '../../components/SuperTop.astro';
 import { CHANGELOG } from '../../data/changelog';
 import { APP_VERSION, BUILD_TIME } from '../../lib/version';
 ---
 <Base title="Superadmin · Hệ thống" manifest="/super.webmanifest" appTitle="Giám sát SF">
-  <header class="top">
-    <a href="/super" class="brand"><Logo /><div><b>Salefronts</b><small>Superadmin</small></div></a>
-    <nav aria-label="Điều hướng"><a href="/super">Doanh nghiệp</a><a href="/super/system" class="on" aria-current="page">Hệ thống &amp; phiên bản</a><a href="/super/quy-trinh">Quy trình &amp; roadmap</a></nav>
-    <span class="sp"></span>
-    <div class="who">
-      <span class="av">S</span>
-      <span class="txt"><b id="whoName">Superadmin</b><small>Quản lý hệ thống</small></span>
-      <button class="btn sm" id="logoutBtn" type="button">Đăng xuất</button>
-    </div>
-  </header>
+  <SuperTop active="system" />
   <main class="page">
     <div class="page-h">
       <div><h1>Hệ thống &amp; phiên bản</h1><p>Lỗi hệ thống khi người dùng sử dụng, log, CI/CD và lịch sử triển khai, nhật ký thay đổi từng phiên bản. Chỉ Superadmin xem được trang này.</p></div>
@@ -321,8 +312,6 @@ import { APP_VERSION, BUILD_TIME } from '../../lib/version';
   $('fSource').addEventListener('change', renderErrors);
   $('fQ').addEventListener('input', renderErrors);
   $('reload').addEventListener('click', () => { load(); loadAlerts(); if (logs.length) loadLogs(); });
-  $('logoutBtn').addEventListener('click', async () => { try { await api('/api/super/logout', { method: 'POST' }); } catch (e) {} location.href = '/super/login'; });
-  api<{ account: { email: string } }>('/api/super/me').then((r) => { $('whoName').textContent = r.account.email; }).catch(() => {});
   // Mở từ thông báo: hiện ngay chi tiết lỗi, kể cả lỗi đã đánh dấu xử lý.
   async function openFromAlert() {
     const id = +(new URLSearchParams(location.search).get('err') || 0); if (!id) return;
