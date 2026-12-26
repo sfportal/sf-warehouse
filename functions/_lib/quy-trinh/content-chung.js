@@ -1,4 +1,4 @@
-// Tính năng nên có thêm, vai trò, từ lạ. Mỗi khóa trong MO_RONG được các trạm trỏ tới bằng trường ext.
+// Tính năng nên có thêm, vai trò, từ lạ. Mỗi khóa trong MO_RONG được các trạm trỏ tới bằng trường ext và chỉ hiện ở trang roadmap của Superadmin.
 // uu: 1 nên làm trước, 2 làm tiếp, 3 khi quy mô lớn. ng: ngành cần nhất ('*' là tất cả). kho: ước lượng công sức.
 export const MO_RONG = {
   /* Nhóm giám sát */
@@ -72,7 +72,7 @@ export const NHIP = [
 export const TU = [
   ['Lô (LOT)', 'Một đợt hàng cùng nguồn, cùng ngày, theo dõi chung bằng một mã.'],
   ['FIFO', 'Hàng vào trước thì xuất trước. Phần mềm tự chọn lô theo cách này.'],
-  ['FEFO', 'Hàng hết hạn trước thì xuất trước. sf-warehouse chưa có, xem trang tính năng nên có thêm.'],
+  ['FEFO', 'Hàng hết hạn trước thì xuất trước. sf-warehouse chưa có.'],
   ['Layer', 'Một lớp hàng trong kho: số lượng, ngày nhập và giá vốn của riêng một lần nhập.'],
   ['Ghi sổ', 'Chốt phiếu. Từ lúc này tồn kho, giá vốn và công nợ mới đổi.'],
   ['Đảo chứng từ', 'Hủy tác dụng của một phiếu đã ghi sổ. Phiếu cũ vẫn còn để tra lại.'],
@@ -98,8 +98,9 @@ export const TU = [
 
 // Roadmap: các mốc đã phát hành (gộp từ src/data/changelog.ts). Phần sắp tới lấy thẳng từ MO_RONG theo uu, nên không khai lại ở đây.
 export const DA_XONG = [
+  ['2.28 đến 2.31', 'An toàn dữ liệu và quản trị', 'Link chứng từ được mã hóa và xem ngay trên trang. Superadmin bật, tắt quyền xuất dữ liệu, cấp tài khoản nhân sự theo quyền. Roadmap có trang riêng.'],
   ['2.27', 'Ngành FMCG và loại hình hợp tác xã', 'Ngành hàng tiêu dùng nhanh có trang Hạn dùng theo LOT. Hợp tác xã sản xuất, thu mua hoặc cả hai có báo cáo Giao dịch với thành viên.'],
-  ['2.25, 2.26', 'Số tạm tính và trang quy trình', 'Bảng tổng quan tính được cả chứng từ nháp. Nhân viên thực địa có link riêng. Có trang quy trình này.'],
+  ['2.25, 2.26', 'Số tạm tính và trang quy trình', 'Bảng tổng quan tính được cả chứng từ nháp. Nhân viên thực địa có link riêng. Có trang quy trình bằng hình.'],
   ['2.22 đến 2.24', 'Thông báo và giám sát lỗi', 'Điện thoại báo khi có phiếu chờ duyệt. Hệ thống tự ghi lỗi và báo quản trị.'],
   ['2.21', 'Quét mã vạch', 'Quét bằng camera điện thoại hoặc máy quét cầm tay, đọc được mã GS1.'],
   ['2.19, 2.20', 'Chọn ngành, nhập liệu hiện trường', 'Thêm ngành phân bón, thuốc BVTV. Lập phiếu và chụp chứng từ trên điện thoại.'],

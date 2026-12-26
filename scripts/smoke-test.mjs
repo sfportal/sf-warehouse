@@ -94,7 +94,10 @@ try {
   const SECRET = /Nhân viên thực địa/; // chữ chỉ có trong nội dung trang quy trình
   await t('trang quy trình: đóng khi chưa đặt PIN, chỉ Superadmin xem và cài đặt được', async () => {
     const r = await guide(); assert.equal(r.status, 404); assert.ok(!SECRET.test(await r.text()));
-    const sup = await (await guide({ headers: { cookie } })).text(); assert.match(sup, SECRET); assert.match(sup, /data-page="roadmap"/);
+    const sup = await (await guide({ headers: { cookie } })).text(); assert.match(sup, SECRET); assert.doesNotMatch(sup, /roadmap|class="ext"/i, 'trang quy trình không có roadmap, kể cả với Superadmin');
+    const rm = (p, c) => fetch(site + p, { redirect: 'manual', headers: c ? { cookie: c } : {} }), RM = /Học gì từ phần mềm khác/;
+    const mo = await rm('/super/roadmap/', cookie); assert.equal(mo.status, 200); assert.equal(mo.headers.get('cache-control'), 'no-store'); assert.match(await mo.text(), RM);
+    assert.equal((await rm('/super/roadmap/')).headers.get('location'), site + '/super/login');
     assert.equal((await fetch(site + '/api/super/quy-trinh')).status, 401); assert.equal((await post('/api/super/quy-trinh', { pin: '204816' })).status, 401);
     assert.equal((await share({ enabled: true })).status, 400);
     for (const pin of ['12345', '123456', '000000', '987654', 'abcdef', 'aaaaaa', 'x'.repeat(51)]) assert.equal((await share({ pin })).status, 400, pin);
@@ -151,6 +154,7 @@ try {
     assert.equal(ok.status, 200); assert.equal(ok.headers.get('cache-control'), 'private, no-store'); assert.deepEqual(Buffer.from(await ok.arrayBuffer()), png);
     assert.equal((await open(f.url)).status, 401, 'chưa đăng nhập'); assert.equal((await open(f.url, B)).status, 404, 'doanh nghiệp khác'); assert.equal((await open(f.url, A2)).status, 404, 'phiên khác');
     assert.equal((await open('/api/files/' + fid, A1)).status, 404, 'số tệp trần'); assert.equal((await open(f.url.slice(0, -2) + (f.url.endsWith('AA') ? 'BB' : 'AA'), A1)).status, 404, 'link bị sửa');
+    for (const p of ['/super/roadmap/', '/%73uper/roadmap/', '//super/roadmap/', '/Super/roadmap/', '/super%2Froadmap/', '/%2573uper/roadmap/']) { const r = await fetch(site + p, { headers: { cookie: B } }); assert.ok(!/Học gì từ phần mềm khác/.test(await r.text()), 'tài khoản doanh nghiệp không xem được roadmap: ' + p); }
     assert.equal((await list(B)).length, 0); assert.equal((await open((await list(A2))[0].url, A2)).status, 200);
     const link = (c) => fetch(site + '/api/files?link=' + fid, { headers: { cookie: c } });
     assert.equal((await open((await J(await link(A1))).url, A1)).status, 200); assert.equal((await link(B)).status, 404, 'xin link tệp của doanh nghiệp khác');
@@ -186,7 +190,7 @@ try {
     assert.deepEqual((await call('GET', T, c)).j.tenants.map((t) => t.id), [x.id]);
     for (const [m, p, b, want] of [['PATCH', T + '/' + x.id, { note: 'được' }, 200], ['PATCH', T + '/' + y.id, { note: 'x' }, 404], ['PATCH', T + '/' + x.id, { dataExport: true }, 403], ['PATCH', T + '/' + x.id, { ownerEmail: 'a@b.vn', ownerPassword: 'matkhau-123' }, 403],
       ['POST', T, { code: 'LAU' }, 403], ['POST', T + '/' + x.id + '/sample', { sample: 'durian-30d', confirm: 'NAP-MAU' }, 403], ['POST', T + '/' + y.id + '/enter', {}, 404],
-      ['GET', S, null, 403], ['POST', S, base, 403], ['PATCH', S + '/' + sid, { ...base, perms: ['create'], tenants: [] }, 403], ['GET', '/api/super/system', null, 403], ['GET', '/api/super/logs', null, 403], ['GET', '/api/super/push', null, 403], ['GET', '/api/super/quy-trinh', null, 403], ['GET', '/super/staff/', null, 302]]) assert.equal((await call(m, p, c, b)).s, want, m + ' ' + p + ' ' + JSON.stringify(b));
+      ['GET', S, null, 403], ['POST', S, base, 403], ['PATCH', S + '/' + sid, { ...base, perms: ['create'], tenants: [] }, 403], ['GET', '/api/super/system', null, 403], ['GET', '/api/super/logs', null, 403], ['GET', '/api/super/push', null, 403], ['GET', '/api/super/quy-trinh', null, 403], ['GET', '/super/staff/', null, 302], ['GET', '/super/roadmap/', null, 302]]) assert.equal((await call(m, p, c, b)).s, want, m + ' ' + p + ' ' + JSON.stringify(b));
     assert.ok(!SECRET.test(await (await guide({ headers: { cookie: c } })).text()), 'không có quyền quy trình thì không xem được');
     const enter = async () => (await call('POST', T + '/' + x.id + '/enter', c, {})).r.headers.get('set-cookie').split(';')[0], state = (k) => call('POST', '/api/rpc/mi_get_state', k, {});
     let via = await enter(); const st = await state(via); assert.equal(st.s, 200); assert.equal(st.j.canExport, false, 'nhân sự không có quyền xuất');

@@ -96,6 +96,9 @@ async function route(context) {
   if (PUBLIC.some((re) => re.test(path))) return next();
   if (!env.DB) return fail(500, 'Chưa gắn database D1 (binding "DB").');
 
+  // Đường dẫn viết khác đi (%73uper, //super) không được lách khỏi kiểm tra của khu vực Superadmin.
+  if (!SUPER.test(path) && SUPER.test(plain(path))) return fail(404, 'Không tìm thấy.');
+
   // Khu vực Superadmin: phiên riêng, cookie riêng.
   if (SUPER.test(path)) {
     const sup = await getSuperSession(env, request);
@@ -125,6 +128,8 @@ async function route(context) {
   data.session = session;
   return noStore(await next());
 }
+
+const plain = (p) => { try { return decodeURIComponent(p).replace(/\/{2,}/g, '/').toLowerCase(); } catch { return p; } };
 
 // Trang HTML không được lưu cache (luôn kiểm tra đăng nhập).
 function noStore(res) {

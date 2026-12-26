@@ -3,6 +3,15 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.31.0',
+    date: '2026-12-26',
+    title: 'Roadmap thành trang riêng trong Superadmin',
+    changes: [
+      'Roadmap và các tính năng đề xuất chuyển sang trang Roadmap trong khu vực Superadmin, có lọc theo loại kho và ghi rõ đề xuất dùng ở bước nào.',
+      'Trang quy trình không còn roadmap và đề xuất, ai mở cũng thấy cùng một nội dung, kể cả Superadmin.',
+    ],
+  },
+  {
     version: '2.30.0',
     date: '2026-12-26',
     title: 'Tài khoản nhân sự và phân quyền cho khu vực Superadmin',
