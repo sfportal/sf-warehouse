@@ -1,4 +1,5 @@
 // Đăng nhập email + mật khẩu: băm mật khẩu (PBKDF2-SHA256), phiên đăng nhập lưu trong D1, cookie HttpOnly.
+import { parsePerms, superCan, superSees } from './super.js';
 import { readState } from './store.js';
 
 export const COOKIE = 'sfw_sess';
@@ -103,16 +104,19 @@ export async function destroySession(db, request, kind = 'tenant') {
   return cookieHeader(request, '', 0, K.cookie);
 }
 
+const SUPER_COLS = "a.id, a.email, a.name, a.status, a.must_change, a.is_owner, a.perms, a.all_tenants, (SELECT group_concat(x.tenant_id) FROM super_tenants x WHERE x.account_id = a.id) AS tenant_ids";
+const superAccount = (r) => ({ id: r.id, email: r.email, name: r.name || '', mustChange: !!r.must_change, isOwner: !!r.is_owner, perms: parsePerms(r.perms), allTenants: !!r.all_tenants, tenants: String(r.tenant_ids || '').split(',').filter(Boolean).map(Number) });
+
 /** Phiên Superadmin hiện tại, hoặc null. */
 export async function getSuperSession(env, request) {
   const token = getCookie(request, SUPER_COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT a.id, a.email, a.status, a.must_change FROM super_sessions s JOIN super_accounts a ON a.id = s.account_id
+    `SELECT ${SUPER_COLS} FROM super_sessions s JOIN super_accounts a ON a.id = s.account_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
   ).bind(await sha256(token)).first();
   if (!row || row.status !== 'Active') return null;
-  return { account: { id: row.id, email: row.email, mustChange: !!row.must_change } };
+  return { account: superAccount(row) };
 }
 
 export const normCode = (c) => String(c || '').trim().toUpperCase();
@@ -153,6 +157,13 @@ export async function getSession(env, request, opts = {}) {
   if (!cur) return null;
   const isOwner = !!row.is_owner;
   const viaSuper = row.via_super || null;
+  // Phiên do Superadmin mở: kiểm tra lại quyền mỗi lần, để khóa hoặc rút quyền là có hiệu lực ngay.
+  let sup = null;
+  if (viaSuper) {
+    const r = await env.DB.prepare(`SELECT ${SUPER_COLS} FROM super_accounts a WHERE a.email = ? AND a.status = 'Active'`).bind(viaSuper).first();
+    sup = r && superAccount(r);
+    if (!superCan(sup, 'enter') || !superSees(sup, row.tenant_id)) return null;
+  }
   const user = viaSuper ? { id: OWNER_ID, name: 'Superadmin', title: 'Superadmin · ' + viaSuper, role: fullRoleName(cur.state), status: 'Active', virtual: true }
     : isOwner ? ownerUser(cur.state, row.email) : (cur.state.users || []).find((u) => u.id === row.user_id);
   if (!user || user.status !== 'Active') return null;
@@ -166,7 +177,7 @@ export async function getSession(env, request, opts = {}) {
     user: Object.assign({ id: user.id, name: user.name, title: user.title || '', role: user.role, status: user.status }, isOwner ? { virtual: true } : {}),
     perms,
     isAdmin: isAdminPerms(perms),
-    canExport: !!viaSuper || !!row.x_export, // xuất CSV, Excel, bản lưu, API key: mặc định tắt, Superadmin bật cho từng doanh nghiệp
+    canExport: !!row.x_export || superCan(sup, 'export'), // xuất CSV, Excel, bản lưu, API key: mặc định tắt, Superadmin bật cho từng doanh nghiệp
     cur,
   };
 }

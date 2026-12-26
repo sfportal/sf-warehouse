@@ -2,7 +2,8 @@
 // POST /api/super/tenants → tạo doanh nghiệp mới: mã, tên, email chủ doanh nghiệp, mật khẩu tạm
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, normCode, validCode, OWNER_ID } from '../../../_lib/auth.js';
 import { ensureState } from '../../../_lib/store.js';
-import { handle, HttpErr, logAccount } from '../../../_lib/admin.js';
+import { superSees } from '../../../_lib/super.js';
+import { handle, needSuper, HttpErr, logAccount } from '../../../_lib/admin.js';
 
 export const onRequestGet = handle(async (context) => {
   const db = context.env.DB;
@@ -18,12 +19,14 @@ export const onRequestGet = handle(async (context) => {
             m.rev, m.updated_at AS data_updated_at, length(m.state) AS bytes
      FROM tenants t LEFT JOIN mi_state m ON m.id = t.id ORDER BY t.id`
   ).all();
-  return json({ tenants: r.results || [], me: context.data.superSession.account });
+  const me = context.data.superSession.account;
+  return json({ tenants: (r.results || []).filter((t) => superSees(me, t.id)), me });
 });
 
 export const onRequestPost = handle(async (context) => {
   const { env, request, data } = context;
   const db = env.DB;
+  needSuper(context, 'create');
   const b = await readJson(request);
   if (!b) throw new HttpErr(400, 'Dữ liệu không hợp lệ.');
   const code = normCode(b.code), name = String(b.name || '').trim(), email = normEmail(b.ownerEmail);
@@ -38,6 +41,8 @@ export const onRequestPost = handle(async (context) => {
   await ensureState(db, tid, name);
   await db.prepare("INSERT INTO accounts (tenant_id, email, pass_hash, user_id, is_owner, must_change, created_by) VALUES (?, ?, ?, ?, 1, ?, ?)")
     .bind(tid, email, await hashPassword(b.password), OWNER_ID, b.mustChange === false ? 0 : 1, by).run();
+  const me = data.superSession.account; // nhân sự tạo doanh nghiệp nào thì được giao doanh nghiệp đó
+  if (!me.isOwner && !me.allTenants) await db.prepare('INSERT OR IGNORE INTO super_tenants (account_id, tenant_id) VALUES (?, ?)').bind(me.id, tid).run();
   await logAccount(db, tid, by, email, 'Tạo doanh nghiệp', code + ' · ' + name);
   return json({ ok: true, id: tid, code }, 201);
 });

@@ -70,7 +70,7 @@ export async function onRequest(context) {
     const email = normEmail(b.email);
     if (!validEmail(email)) return fail(400, 'Email không hợp lệ.');
     const p = passwordProblem(b.password); if (p) return fail(400, p);
-    const r = await db.prepare('INSERT INTO super_accounts (email, pass_hash, created_by) VALUES (?, ?, ?)').bind(email, await hashPassword(b.password), 'setup').run();
+    const r = await db.prepare('INSERT INTO super_accounts (email, pass_hash, created_by, is_owner) VALUES (?, ?, ?, 1)').bind(email, await hashPassword(b.password), 'setup').run();
     const cookie = await createSession(db, request, r.meta.last_row_id, 'super');
     return json({ ok: true }, 200, { 'Set-Cookie': cookie });
   }

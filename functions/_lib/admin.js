@@ -1,5 +1,6 @@
 // Tiện ích cho các API quản trị.
 import { fail } from './auth.js';
+import { SUPER_PERMS, superCan, superSees } from './super.js';
 import { serverFault } from './syslog.js';
 
 export function requireAdmin(context) {
@@ -33,4 +34,11 @@ export async function logAccount(db, tid, actor, target, action, detail) {
 /** Chặn đưa dữ liệu ra ngoài khi Superadmin chưa bật quyền xuất dữ liệu cho doanh nghiệp. */
 export function requireExport(context) {
   return context.data.session.canExport ? null : fail(403, 'Doanh nghiệp chưa được bật quyền xuất dữ liệu. Hãy liên hệ nhà cung cấp phần mềm.', { code: 'NO_EXPORT' });
+}
+
+/** Quyền Superadmin theo việc; có tid thì phải là doanh nghiệp được giao (ngoài phạm vi coi như không tồn tại). */
+export function needSuper(context, perm, tid) {
+  const a = context.data.superSession.account;
+  if (tid !== undefined && !superSees(a, tid)) throw new HttpErr(404, 'Không tìm thấy doanh nghiệp.');
+  if (!superCan(a, perm)) throw new HttpErr(403, 'Tài khoản của bạn chưa được cấp quyền: ' + SUPER_PERMS[perm] + '.');
 }

@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.30.0',
+    date: '2026-12-26',
+    title: 'Tài khoản nhân sự và phân quyền cho khu vực Superadmin',
+    changes: [
+      'Trang Nhân sự & quyền trong Superadmin: Owner tạo tài khoản cho nhân sự, giao từng doanh nghiệp hoặc tất cả, và chọn việc họ được làm.',
+      'Tám quyền tách riêng: vào làm việc, tạo doanh nghiệp, sửa và tạm ngừng, mật khẩu chủ, xuất dữ liệu, dữ liệu mẫu, hệ thống và log, quy trình và roadmap.',
+      'Chỉ có một Owner. Không ai khóa, xóa, hạ quyền hoặc đặt lại mật khẩu của Owner được.',
+      'Khóa hoặc rút quyền có hiệu lực ngay, kể cả khi nhân sự đang mở phần mềm của doanh nghiệp. Có nhật ký 100 thao tác Superadmin gần nhất.',
+    ],
+  },
+  {
     version: '2.29.0',
     date: '2026-12-26',
     title: 'Superadmin bật, tắt quyền xuất dữ liệu của từng doanh nghiệp',

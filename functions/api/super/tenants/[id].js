@@ -1,14 +1,18 @@
 // PATCH /api/super/tenants/:id → đổi tên, ghi chú, tạm ngừng / mở lại, bật / tắt quyền xuất dữ liệu, đặt lại mật khẩu hoặc thêm chủ doanh nghiệp
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, OWNER_ID } from '../../../_lib/auth.js';
-import { handle, HttpErr, logAccount } from '../../../_lib/admin.js';
+import { superSees } from '../../../_lib/super.js';
+import { handle, needSuper, HttpErr, logAccount } from '../../../_lib/admin.js';
 
 export const onRequestPatch = handle(async (context) => {
   const { env, request, params, data } = context;
   const db = env.DB;
   const t = await db.prepare('SELECT id, code, name, status FROM tenants WHERE id = ?').bind(+params.id).first();
-  if (!t) throw new HttpErr(404, 'Không tìm thấy doanh nghiệp.');
+  if (!t || !superSees(data.superSession.account, t.id)) throw new HttpErr(404, 'Không tìm thấy doanh nghiệp.');
   const b = await readJson(request);
   if (!b) throw new HttpErr(400, 'Dữ liệu không hợp lệ.');
+  if (['name', 'note', 'status'].some((k) => b[k] !== undefined)) needSuper(context, 'edit', t.id);
+  if (b.dataExport !== undefined) needSuper(context, 'export', t.id);
+  if (b.ownerEmail !== undefined || b.ownerPassword !== undefined) needSuper(context, 'password', t.id);
   const by = 'super:' + data.superSession.account.email;
   const sets = [], binds = [], notes = [];
   if (b.name !== undefined) {

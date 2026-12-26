@@ -67,3 +67,18 @@ export function bindPwToggles(root: ParentNode = document) {
     });
   });
 }
+
+// Khu vực Superadmin: tài khoản đang đăng nhập và quyền của tài khoản đó.
+export type SuperMe = { id: number; email: string; name: string; isOwner: boolean; mustChange: boolean; perms: string[] };
+let superPromise: Promise<SuperMe> | null = null;
+export const superMe = () => (superPromise ??= api<{ account: SuperMe }>('/api/super/me').then((r) => r.account));
+export const superCan = (me: SuperMe, p: string) => me.isOwner || (p !== 'owner' && me.perms.includes(p));
+
+/** Mật khẩu tạm 10 ký tự, có chữ và số, bỏ các ký tự dễ nhầm. */
+export function genPassword() {
+  const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', d = '23456789';
+  const r = crypto.getRandomValues(new Uint32Array(10));
+  let s = '';
+  for (let i = 0; i < 10; i++) s += (i % 4 === 3 ? d : a)[r[i] % (i % 4 === 3 ? d.length : a.length)];
+  return s;
+}

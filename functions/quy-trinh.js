@@ -4,6 +4,7 @@ import KHUNG from './_lib/quy-trinh/khung.html';
 import { dungTrang } from './_lib/quy-trinh/render.js';
 import pkg from '../package.json';
 import { getSuperSession } from './_lib/auth.js';
+import { superCan } from './_lib/super.js';
 import { PIN_MAX, cleanPin, readShare, tryPin, viewCookie, canView } from './_lib/guide-share.js';
 
 const GUIDE = dungTrang(KHUNG, pkg.version), GUIDE_SUPER = dungTrang(KHUNG, pkg.version, true); // Roadmap và các đề xuất chỉ có trong bản Superadmin
@@ -28,7 +29,8 @@ const form = (err = '') => shell(`<h1>Quy trình quản lý kho</h1><p>Nhập m�
 const CLOSED = shell('<h1>Link đang tắt</h1><p style="margin:0">Trang này hiện không mở cho người xem. Hãy hỏi người đã gửi link cho bạn.</p>');
 
 export async function onRequestGet({ request, env }) {
-  if (await getSuperSession(env, request)) return page(GUIDE_SUPER);
+  const sup = await getSuperSession(env, request);
+  if (sup && !sup.account.mustChange && superCan(sup.account, 'guide')) return page(GUIDE_SUPER);
   const share = await readShare(env.DB);
   if (!share || !share.enabled) return page(CLOSED, 404);
   return (await canView(share, request)) ? page(GUIDE) : page(form());

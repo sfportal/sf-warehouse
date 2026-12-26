@@ -1,5 +1,6 @@
 // Chặn mọi trang và API khi chưa đăng nhập (trừ trang đăng nhập, thiết lập lần đầu và file tĩnh công khai).
 import { getSession, getSuperSession, fail } from './_lib/auth.js';
+import { areaPerm, superCan } from './_lib/super.js';
 import { logError, logRequest, noteDeploy, serverFault } from './_lib/syslog.js';
 import { logPath, redact } from './_lib/observe.js';
 
@@ -103,6 +104,10 @@ async function route(context) {
       return Response.redirect(url.origin + '/super/login', 302);
     }
     data.superSession = sup;
+    const isApi = path.startsWith('/api/'), need = areaPerm(path);
+    // Mật khẩu tạm: chỉ mở được trang chính để đổi mật khẩu
+    if (sup.account.mustChange && !/^\/(super\/?|api\/super\/(me|password))$/.test(path)) return isApi ? fail(403, 'Hãy đổi mật khẩu tạm trước khi tiếp tục.', { code: 'MUST_CHANGE' }) : Response.redirect(url.origin + '/super', 302);
+    if (need && !superCan(sup.account, need)) return isApi ? fail(403, need === 'owner' ? 'Chỉ Owner dùng được chức năng này.' : 'Tài khoản của bạn chưa được cấp quyền này.') : Response.redirect(url.origin + '/super', 302);
     return noStore(await next());
   }
 

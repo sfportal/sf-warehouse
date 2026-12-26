@@ -1,13 +1,14 @@
 // POST /api/super/tenants/:id/enter {to}
 // Superadmin mở một phiên làm việc trong doanh nghiệp (quyền chủ sở hữu, 8 giờ), mọi thao tác ghi tên Superadmin.
 import { json, readJson, createSession } from '../../../../_lib/auth.js';
-import { handle, HttpErr, logAccount } from '../../../../_lib/admin.js';
+import { handle, needSuper, HttpErr, logAccount } from '../../../../_lib/admin.js';
 
 const PAGES = { dashboard: '/#/dashboard', debt: '/#/debt/payable', container: '/#/debt/container', audit: '/#/admin/audit', accounts: '/admin/accounts', versions: '/versions', receipts: '/#/list/receipts', outbounds: '/#/list/outbounds' };
 
 export const onRequestPost = handle(async (context) => {
   const { env, request, params, data } = context;
   const db = env.DB;
+  needSuper(context, 'enter', params.id);
   const t = await db.prepare('SELECT id, code, name, status FROM tenants WHERE id = ?').bind(+params.id).first();
   if (!t) throw new HttpErr(404, 'Không tìm thấy doanh nghiệp.');
   if (t.status !== 'Active') throw new HttpErr(400, 'Doanh nghiệp đang tạm ngừng. Mở lại trước khi vào.');

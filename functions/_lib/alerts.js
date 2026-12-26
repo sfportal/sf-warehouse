@@ -34,7 +34,7 @@ export async function alertError(env, { id, source, message, path, count, known,
 }
 
 async function pushSupers(env, msg) {
-  const { results } = await env.DB.prepare("SELECT s.endpoint, s.p256dh, s.auth FROM super_push_subs s JOIN super_accounts a ON a.id = s.account_id WHERE a.status = 'Active' ORDER BY s.updated_at DESC LIMIT ?").bind(MAX_DEVICES).all();
+  const { results } = await env.DB.prepare("SELECT s.endpoint, s.p256dh, s.auth FROM super_push_subs s JOIN super_accounts a ON a.id = s.account_id WHERE a.status = 'Active' AND (a.is_owner = 1 OR a.perms LIKE '%\"system\"%') ORDER BY s.updated_at DESC LIMIT ?").bind(MAX_DEVICES).all();
   if (!results || !results.length) return 0;
   const vapid = await getVapid(env.DB);
   const sent = await Promise.all(results.map((sub) => pushOne(env, sub, msg, vapid)));
