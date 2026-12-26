@@ -3,6 +3,12 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.27.3',
+    date: '2026-12-26',
+    title: 'Biểu tượng riêng cho từng loại kho và loại hình',
+    changes: ['Trang quy trình: nhà máy có hình nhà xưởng, hợp tác xã có hình nông dân, không còn trùng nhau. Ba loại hợp tác xã trong Cấu hình cũng có biểu tượng riêng.'],
+  },
+  {
     version: '2.27.2',
     date: '2026-12-26',
     title: 'Roadmap và các đề xuất chỉ dành cho Superadmin',
