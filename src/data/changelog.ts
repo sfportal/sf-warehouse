@@ -5,8 +5,8 @@ export const CHANGELOG: Release[] = [
   {
     version: '2.27.2',
     date: '2026-12-26',
-    title: 'Roadmap chỉ dành cho Superadmin',
-    changes: ['Người xem trang quy trình bằng mã PIN không còn thấy trang Roadmap. Superadmin đăng nhập vẫn xem như cũ.'],
+    title: 'Roadmap và các đề xuất chỉ dành cho Superadmin',
+    changes: ['Người xem trang quy trình bằng mã PIN không còn thấy trang Roadmap, trang Tính năng nên có thêm và khung đề xuất ở từng bước. Superadmin đăng nhập vẫn xem như cũ.'],
   },
   {
     version: '2.27.1',

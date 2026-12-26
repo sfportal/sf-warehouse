@@ -268,7 +268,7 @@ if(TRAM.includes(id))setMode(m=='giay');scrollTo(0,0);
 all('.hit').forEach(x=>x.classList.remove('hit'));if(id=='mo-rong'&&m&&E('f-'+m)){loc('*');E('f-'+m).classList.add('hit');E('f-'+m).scrollIntoView({block:'center'})}};
 document.addEventListener('click',e=>{if(!e.target.closest('#menu'))E('menu').open=false});
 /* Lọc tính năng nên có thêm theo ngành */
-const loc=g=>{all('[data-ng]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ng==g)));all('.fs article').forEach(a=>a.hidden=g!='*'&&!a.dataset.n.split(' ').some(x=>x=='*'||x==g));all('.grp').forEach(s=>s.hidden=!s.querySelector('article:not([hidden])'))};
+const loc=g=>{all('[data-ng]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ng==g)));all('.grp article').forEach(a=>a.hidden=g!='*'&&!a.dataset.n.split(' ').some(x=>x=='*'||x==g));all('.grp').forEach(s=>s.hidden=!s.querySelector('article:not([hidden])'))};
 all('[data-ng]').forEach(b=>b.onclick=()=>loc(b.dataset.ng));
 /* Thử nhập xuất tồn: bật tắt ghi sổ từng phiếu. Cuối = đầu + nhập + hoàn − xuất − hủy */
 const ton=()=>{const s={dau:0,nhap:0,xuat:0,hoan:0,huy:0};all('#tg button').forEach((b,i)=>{const on=b.getAttribute('aria-pressed')=='true';b.querySelector('em').textContent=on?'Đã ghi sổ':'Chờ duyệt';if(on)s[THU.nxt[i][2]]+=THU.nxt[i][3]});const c=s.dau+s.nhap+s.hoan-s.xuat-s.huy;

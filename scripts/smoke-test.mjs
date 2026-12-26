@@ -107,7 +107,7 @@ try {
     assert.equal((await enter('204816', { Origin: 'https://evil.example' })).status, 403);
     const ok = await enter('204816'); assert.equal(ok.status, 303); seen = ok.headers.get('set-cookie').split(';')[0];
     assert.match(ok.headers.get('set-cookie'), /HttpOnly/);
-    const v = await guide({ headers: { cookie: seen } }); assert.equal(v.headers.get('cache-control'), 'no-store'); const xem = await v.text(); assert.match(xem, SECRET); assert.doesNotMatch(xem, /roadmap/i, 'người xem bằng PIN không được thấy Roadmap');
+    const v = await guide({ headers: { cookie: seen } }); assert.equal(v.headers.get('cache-control'), 'no-store'); const xem = await v.text(); assert.match(xem, SECRET); assert.doesNotMatch(xem, /roadmap|data-page="mo-rong"|class="ext"/i, 'người xem bằng PIN không được thấy Roadmap và đề xuất');
     const fake = 'sfw_guide=' + (Date.now() + 1e9) + '.' + '0'.repeat(64); assert.ok(!SECRET.test(await (await guide({ headers: { cookie: fake } })).text()));
   });
   await t('góp ý: phải có PIN, đủ bốn ô, giữ xuống dòng; chỉ Superadmin đọc, xử lý, xóa', async () => {

@@ -36,8 +36,10 @@ test('tính năng đề xuất nào cũng được một quy trình nhắc tới
 test('phần học từ phần mềm khác trỏ tới tính năng có thật và có nguồn', () => {
   for (const p of THAM_KHAO) { assert.ok(p.nguon.length && p.nguon.every(([, u]) => u.startsWith('https://')), p.ten); for (const k of p.hoc) assert.ok(MO_RONG[k], p.ten + ': ' + k); }
 });
-test('bản công khai không có Roadmap, không có liên kết hỏng', () => {
-  assert.match(html, /data-page="roadmap"/); assert.doesNotMatch(congKhai, /roadmap|MISA AMIS|FaceFarm|Odoo/i);
+test('bản công khai không có Roadmap, không có đề xuất, không có liên kết hỏng', () => {
+  assert.match(html, /data-page="roadmap"/); assert.match(html, /class="ext"/); assert.doesNotMatch(congKhai, /roadmap|MISA AMIS|FaceFarm|Odoo|data-page="mo-rong"|href="#mo-rong|class="ext"/i);
+  for (const f of Object.values(MO_RONG)) assert.ok(!congKhai.includes(f.sau), f.t);
+  assert.doesNotMatch(congKhai.replace(/<script[\s\S]*?<\/script>/g, ''), /nên có thêm/i);
   const co = new Set([...congKhai.matchAll(/data-page="([^"]+)"/g)].map((m) => m[1]));
-  assert.equal(co.size, TRANG.length - 1); for (const [, h] of congKhai.matchAll(/href="#([^"/]+)/g)) assert.ok(co.has(h), h);
+  assert.equal(co.size, TRANG.length - 2); for (const [, h] of congKhai.matchAll(/href="#([^"/]+)/g)) assert.ok(co.has(h), h);
 });

@@ -6,7 +6,7 @@ import pkg from '../package.json';
 import { getSuperSession } from './_lib/auth.js';
 import { PIN_MAX, cleanPin, readShare, tryPin, viewCookie, canView } from './_lib/guide-share.js';
 
-const GUIDE = dungTrang(KHUNG, pkg.version), GUIDE_SUPER = dungTrang(KHUNG, pkg.version, true); // Roadmap chỉ có trong bản Superadmin
+const GUIDE = dungTrang(KHUNG, pkg.version), GUIDE_SUPER = dungTrang(KHUNG, pkg.version, true); // Roadmap và các đề xuất chỉ có trong bản Superadmin
 
 const page = (body, status = 200, headers = {}) => new Response(body, {
   status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...headers },
