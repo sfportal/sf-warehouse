@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { dungTrang, TRANG } from '../functions/_lib/quy-trinh/render.js';
 import { NGANH } from '../functions/_lib/quy-trinh/content-nganh.js';
 import { NXT, NO } from '../functions/_lib/quy-trinh/content-so.js';
-import { MO_RONG } from '../functions/_lib/quy-trinh/content-chung.js';
+import { MO_RONG, THAM_KHAO } from '../functions/_lib/quy-trinh/content-chung.js';
 
 const html = dungTrang(readFileSync(new URL('../functions/_lib/quy-trinh/khung.html', import.meta.url), 'utf8'), '9.9.9');
 const TRAM = [...NGANH, NXT, NO];
@@ -31,4 +31,7 @@ test('id không trùng, mỗi trạm đủ ba cột và ba dòng sổ sách', ()
 test('tính năng đề xuất nào cũng được một quy trình nhắc tới, và ngược lại', () => {
   const dung = new Set(TRAM.flatMap((n) => n.tram.flatMap((t) => t.ext || [])));
   assert.deepEqual([...dung].filter((k) => !MO_RONG[k]), []); assert.deepEqual(Object.keys(MO_RONG).filter((k) => !dung.has(k)), []);
+});
+test('phần học từ phần mềm khác trỏ tới tính năng có thật và có nguồn', () => {
+  for (const p of THAM_KHAO) { assert.ok(p.nguon.length && p.nguon.every(([, u]) => u.startsWith('https://')), p.ten); for (const k of p.hoc) assert.ok(MO_RONG[k], p.ten + ': ' + k); }
 });

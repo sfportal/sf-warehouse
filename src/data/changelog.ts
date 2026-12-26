@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.27.1',
+    date: '2026-12-26',
+    title: 'Roadmap đối chiếu với MISA, Base, Fast, FaceFarm, Odoo',
+    changes: [
+      'Trang Roadmap có phần Học gì từ phần mềm khác: điểm mạnh, phần không nên làm theo và nguồn của từng phần mềm.',
+      'Thêm mười đề xuất: đọc hóa đơn điện tử, trang truy xuất QR, nối nhật ký canh tác, giữ chỗ tồn kho, hạn duyệt và ủy quyền, nhắc nợ, chuyển số liệu kế toán, vốn góp thành viên, gợi ý vị trí, lịch dòng tiền. Đây là đề xuất, chưa có trong phần mềm.',
+      'Menu Superadmin đổi tên mục Trang quy trình thành Quy trình & roadmap, có nút Mở roadmap.',
+    ],
+  },
+  {
     version: '2.27.0',
     date: '2026-12-26',
     title: 'Ngành hàng tiêu dùng nhanh (FMCG) và loại hình hợp tác xã',
