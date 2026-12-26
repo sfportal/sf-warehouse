@@ -7,7 +7,8 @@ import { NGANH } from '../functions/_lib/quy-trinh/content-nganh.js';
 import { NXT, NO } from '../functions/_lib/quy-trinh/content-so.js';
 import { MO_RONG, THAM_KHAO } from '../functions/_lib/quy-trinh/content-chung.js';
 
-const html = dungTrang(readFileSync(new URL('../functions/_lib/quy-trinh/khung.html', import.meta.url), 'utf8'), '9.9.9');
+const khung = readFileSync(new URL('../functions/_lib/quy-trinh/khung.html', import.meta.url), 'utf8');
+const html = dungTrang(khung, '9.9.9', true), congKhai = dungTrang(khung, '9.9.9');
 const TRAM = [...NGANH, NXT, NO];
 
 test('đủ trang, không còn chỗ trống chưa ghép', () => {
@@ -34,4 +35,9 @@ test('tính năng đề xuất nào cũng được một quy trình nhắc tới
 });
 test('phần học từ phần mềm khác trỏ tới tính năng có thật và có nguồn', () => {
   for (const p of THAM_KHAO) { assert.ok(p.nguon.length && p.nguon.every(([, u]) => u.startsWith('https://')), p.ten); for (const k of p.hoc) assert.ok(MO_RONG[k], p.ten + ': ' + k); }
+});
+test('bản công khai không có Roadmap, không có liên kết hỏng', () => {
+  assert.match(html, /data-page="roadmap"/); assert.doesNotMatch(congKhai, /roadmap|MISA AMIS|FaceFarm|Odoo/i);
+  const co = new Set([...congKhai.matchAll(/data-page="([^"]+)"/g)].map((m) => m[1]));
+  assert.equal(co.size, TRANG.length - 1); for (const [, h] of congKhai.matchAll(/href="#([^"/]+)/g)) assert.ok(co.has(h), h);
 });

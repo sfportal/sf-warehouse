@@ -6,7 +6,7 @@ import pkg from '../package.json';
 import { getSuperSession } from './_lib/auth.js';
 import { PIN_MAX, cleanPin, readShare, tryPin, viewCookie, canView } from './_lib/guide-share.js';
 
-const GUIDE = dungTrang(KHUNG, pkg.version);
+const GUIDE = dungTrang(KHUNG, pkg.version), GUIDE_SUPER = dungTrang(KHUNG, pkg.version, true); // Roadmap chỉ có trong bản Superadmin
 
 const page = (body, status = 200, headers = {}) => new Response(body, {
   status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...headers },
@@ -28,7 +28,7 @@ const form = (err = '') => shell(`<h1>Quy trình quản lý kho</h1><p>Nhập m�
 const CLOSED = shell('<h1>Link đang tắt</h1><p style="margin:0">Trang này hiện không mở cho người xem. Hãy hỏi người đã gửi link cho bạn.</p>');
 
 export async function onRequestGet({ request, env }) {
-  if (await getSuperSession(env, request)) return page(GUIDE);
+  if (await getSuperSession(env, request)) return page(GUIDE_SUPER);
   const share = await readShare(env.DB);
   if (!share || !share.enabled) return page(CLOSED, 404);
   return (await canView(share, request)) ? page(GUIDE) : page(form());

@@ -3,6 +3,12 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.27.2',
+    date: '2026-12-26',
+    title: 'Roadmap chỉ dành cho Superadmin',
+    changes: ['Người xem trang quy trình bằng mã PIN không còn thấy trang Roadmap. Superadmin đăng nhập vẫn xem như cũ.'],
+  },
+  {
     version: '2.27.1',
     date: '2026-12-26',
     title: 'Roadmap đối chiếu với MISA, Base, Fast, FaceFarm, Odoo',

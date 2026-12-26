@@ -94,7 +94,7 @@ try {
   const SECRET = /Nhân viên thực địa/; // chữ chỉ có trong nội dung trang quy trình
   await t('trang quy trình: đóng khi chưa đặt PIN, chỉ Superadmin xem và cài đặt được', async () => {
     const r = await guide(); assert.equal(r.status, 404); assert.ok(!SECRET.test(await r.text()));
-    assert.match(await (await guide({ headers: { cookie } })).text(), SECRET);
+    const sup = await (await guide({ headers: { cookie } })).text(); assert.match(sup, SECRET); assert.match(sup, /data-page="roadmap"/);
     assert.equal((await fetch(site + '/api/super/quy-trinh')).status, 401); assert.equal((await post('/api/super/quy-trinh', { pin: '204816' })).status, 401);
     assert.equal((await share({ enabled: true })).status, 400);
     for (const pin of ['12345', '123456', '000000', '987654', 'abcdef', 'aaaaaa', 'x'.repeat(51)]) assert.equal((await share({ pin })).status, 400, pin);
@@ -107,7 +107,7 @@ try {
     assert.equal((await enter('204816', { Origin: 'https://evil.example' })).status, 403);
     const ok = await enter('204816'); assert.equal(ok.status, 303); seen = ok.headers.get('set-cookie').split(';')[0];
     assert.match(ok.headers.get('set-cookie'), /HttpOnly/);
-    const v = await guide({ headers: { cookie: seen } }); assert.equal(v.headers.get('cache-control'), 'no-store'); assert.match(await v.text(), SECRET);
+    const v = await guide({ headers: { cookie: seen } }); assert.equal(v.headers.get('cache-control'), 'no-store'); const xem = await v.text(); assert.match(xem, SECRET); assert.doesNotMatch(xem, /roadmap/i, 'người xem bằng PIN không được thấy Roadmap');
     const fake = 'sfw_guide=' + (Date.now() + 1e9) + '.' + '0'.repeat(64); assert.ok(!SECRET.test(await (await guide({ headers: { cookie: fake } })).text()));
   });
   await t('góp ý: phải có PIN, đủ bốn ô, giữ xuống dòng; chỉ Superadmin đọc, xử lý, xóa', async () => {
