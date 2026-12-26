@@ -14,6 +14,7 @@ export const onRequestGet = handle(async (context) => {
             (SELECT COUNT(*) FROM api_keys k WHERE k.tenant_id = t.id AND k.status = 'Active') AS api_keys,
             (SELECT MAX(k.last_used_at) FROM api_keys k WHERE k.tenant_id = t.id) AS api_last,
             (SELECT COUNT(*) FROM api_log l WHERE l.tenant_id = t.id AND l.at > datetime('now', '-30 days')) AS api_calls,
+            EXISTS (SELECT 1 FROM tenant_integrations i WHERE i.tenant_id = t.id AND i.kind = 'data_export' AND i.config = 'on') AS data_export,
             m.rev, m.updated_at AS data_updated_at, length(m.state) AS bytes
      FROM tenants t LEFT JOIN mi_state m ON m.id = t.id ORDER BY t.id`
   ).all();

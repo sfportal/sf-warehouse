@@ -143,7 +143,8 @@ export async function getSession(env, request, opts = {}) {
   const token = getCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT s.via_super, a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.tenant_id, t.code AS t_code, t.name AS t_name, t.status AS t_status
+    `SELECT s.via_super, a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.tenant_id, t.code AS t_code, t.name AS t_name, t.status AS t_status,
+            EXISTS (SELECT 1 FROM tenant_integrations i WHERE i.tenant_id = a.tenant_id AND i.kind = 'data_export' AND i.config = 'on') AS x_export
      FROM sessions s JOIN accounts a ON a.id = s.account_id JOIN tenants t ON t.id = a.tenant_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
   ).bind(await sha256(token)).first();
@@ -165,6 +166,7 @@ export async function getSession(env, request, opts = {}) {
     user: Object.assign({ id: user.id, name: user.name, title: user.title || '', role: user.role, status: user.status }, isOwner ? { virtual: true } : {}),
     perms,
     isAdmin: isAdminPerms(perms),
+    canExport: !!viaSuper || !!row.x_export, // xuất CSV, Excel, bản lưu, API key: mặc định tắt, Superadmin bật cho từng doanh nghiệp
     cur,
   };
 }

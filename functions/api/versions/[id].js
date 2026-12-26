@@ -3,12 +3,13 @@
 // DELETE /api/versions/:id  → xóa bản lưu
 import { json, readJson } from '../../_lib/auth.js';
 import { readSnapshot, restoreSnapshot, stripSecrets } from '../../_lib/store.js';
-import { requireAdmin, handle, HttpErr, logAccount } from '../../_lib/admin.js';
+import { requireAdmin, requireExport, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 
 export const onRequestGet = handle(async (context) => {
-  const deny = requireAdmin(context); if (deny) return deny;
+  const deny = requireAdmin(context) || requireExport(context); if (deny) return deny;
   const snap = await readSnapshot(context.env.DB, context.data.session.tid, +context.params.id);
   if (!snap) throw new HttpErr(404, 'Không tìm thấy bản lưu.');
+  await logAccount(context.env.DB, context.data.session.tid, context.data.session.account.email, 'du-lieu', 'Tải bản lưu dữ liệu', 'bản #' + snap.id);
   const name = `sf-warehouse-ban-luu-${snap.id}-${String(snap.created_at).slice(0, 10)}.json`;
   return new Response(JSON.stringify(stripSecrets(snap.state), null, 1), {
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' },

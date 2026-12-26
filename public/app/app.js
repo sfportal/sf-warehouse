@@ -533,10 +533,10 @@ function applyState(o){
   if(!o||o.ver!==3||!o.docs) throw new Error('Dữ liệu máy chủ không hợp lệ.');
   S=o; ensureRoles(S); ensureProducts(S); ensureLocations(S); rebuildAll(S);
 }
-let ACCOUNT=null, TENANT=null, VIA_SUPER=null, ACCLOG=[];
+let ACCOUNT=null, TENANT=null, VIA_SUPER=null, ACCLOG=[], CAN_EXPORT=false; // CAN_EXPORT: Superadmin bật cho từng doanh nghiệp, mặc định tắt
 async function loadStateFromApi(){
   const j=await sbRpc('mi_get_state',{});
-  ACCOUNT=j.account||null; TENANT=j.tenant||null; VIA_SUPER=j.viaSuper||null; ACCLOG=Array.isArray(j.accountLog)?j.accountLog:[];
+  ACCOUNT=j.account||null; TENANT=j.tenant||null; VIA_SUPER=j.viaSuper||null; CAN_EXPORT=j.canExport===true; ACCLOG=Array.isArray(j.accountLog)?j.accountLog:[];
   if(!j||!j.state) throw new Error('Chưa có dữ liệu trên máy chủ.');
   applyState(j.state); API_REV=j.rev; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
 }
@@ -856,7 +856,7 @@ function vMaster(ent){
   const M=MASTER[ent]; if(!M) return empty('Không tìm thấy danh mục');
   const q=(UI.list['m_'+ent]||'').toLowerCase(); const rows=M.list().filter(x=>!q||JSON.stringify(x).toLowerCase().includes(q));
   const lbl=Object.fromEntries(M.f.map(x=>[x.k,x.l])); lbl.conv='Quy đổi';
-  return head(M.t,M.sub,(can('master')?'<button class="btn p" data-act="mfNew" data-a="'+ent+'">'+ico('plus')+'Thêm '+M.t.toLowerCase()+'</button>':'')+'<button class="btn" data-act="exportCsv" data-a="master" data-b="'+ent+'">'+ico('dl')+'Xuất CSV</button>')
+  return head(M.t,M.sub,(can('master')?'<button class="btn p" data-act="mfNew" data-a="'+ent+'">'+ico('plus')+'Thêm '+M.t.toLowerCase()+'</button>':'')+expBtn('master',ent))
    +'<div class="panel"><div class="filters">'+uiIn('list.m_'+ent,'Tìm kiếm',UI.list['m_'+ent]||'','text','s','Mã, tên…')+'</div><div class="tw"><table class="t"><thead><tr>'+M.cols.map(c=>'<th>'+lbl[c]+'</th>').join('')+'<th></th></tr></thead><tbody>'
    +(rows.map(x=>'<tr>'+M.cols.map(c=>'<td>'+(c==='status'?'<span class="pill '+(x[c]==='Active'?'ok':'mute')+'">'+x[c]+'</span>':c==='code'?'<b>'+esc(x[c])+'</b>':c==='warehouseId'?esc(wName(x[c])):c==='conv'?esc(convText(x)):esc(x[c]))+'</td>').join('')+'<td class="n"><button class="btn sm" data-act="mfEdit" data-a="'+ent+'" data-b="'+x.id+'">'+(can('master')?'Sửa':'Xem')+'</button> '+(can('master')?'<button class="btn sm d" data-act="mfDel" data-a="'+ent+'" data-b="'+x.id+'">Xóa</button>':'')+'</td></tr>').join('')||'<tr><td colspan="'+(M.cols.length+1)+'">'+empty('Chưa có dữ liệu','Bấm "Thêm" để tạo bản ghi đầu tiên.')+'</td></tr>')+'</tbody></table></div></div>';
 }
@@ -969,7 +969,7 @@ function vStock(){
     .filter(x=>x.P&&(!f.wh||x.w===f.wh)&&(!f.cat||x.P.category===f.cat)&&(f.zero||x.qty>0)&&(!q||(x.P.code+' '+x.P.name).toLowerCase().includes(q)))
     .sort((a,b)=>a.P.code<b.P.code?-1:a.P.code>b.P.code?1:a.w<b.w?-1:1);
   const tq=rows.reduce((s,x)=>s+x.qty,0), tv=rows.reduce((s,x)=>s+x.val,0);
-  return head('Tồn kho','Tổng tồn lấy từ Sổ kho, tồn theo LOT lấy từ FIFO Layer. Bấm vào một dòng để xem các LOT hợp thành.','<button class="btn" data-act="exportCsv" data-a="stock">'+ico('dl')+'Xuất CSV</button>')
+  return head('Tồn kho','Tổng tồn lấy từ Sổ kho, tồn theo LOT lấy từ FIFO Layer. Bấm vào một dòng để xem các LOT hợp thành.',expBtn('stock'))
    +'<div class="panel"><div class="filters">'+uiSel('stock.wh','Kho',whOpts(f.wh,'Tất cả kho'))+uiSel('stock.cat','Nhóm sản phẩm',opt(S.categories,f.cat,'Tất cả nhóm'))+uiIn('stock.q','Tìm sản phẩm',f.q,'text','s','Mã hoặc tên…')
    +uiSel('stock.zero','Hiển thị',opt([{v:'',l:'Chỉ có tồn'},{v:'1',l:'Cả tồn bằng 0'}],f.zero))+'</div><div class="tw"><table class="t"><thead><tr><th>Mã SP</th><th>Tên sản phẩm</th><th>Nhóm</th><th>Kho</th><th>ĐVT</th><th class="n">Tồn</th><th class="n">Số LOT</th><th class="n">Đơn giá BQ</th><th class="n">Giá trị tồn</th></tr></thead><tbody>'
    +(rows.map(x=>'<tr class="clk" data-act="openProduct" data-a="'+x.p+'" data-b="'+x.w+'"><td><b>'+esc(x.P.code)+'</b></td><td>'+esc(x.P.name)+(x.P.minStock>0&&x.qty<=x.P.minStock?' <span class="pill warn">Sắp hết</span>':'')+'</td><td>'+esc(x.P.category)+'</td><td>'+esc(wName(x.w))+'</td><td>'+esc(x.P.unit)+'</td><td class="n"><b>'+fq(x.qty)+'</b>'+(convOf(x.p)?'<div class="hint">'+esc(altText(x.p,x.qty))+'</div>':'')+'</td><td class="n">'+x.n+'</td><td class="n">'+fm(x.qty?x.val/x.qty:0)+'</td><td class="n">'+fm(x.val)+'</td></tr>').join('')||'<tr><td colspan="9">'+empty('Chưa có tồn kho','Tạo tồn đầu kỳ hoặc ghi sổ phiếu nhập.')+'</td></tr>')
@@ -983,7 +983,7 @@ function filterLayers(f){ const q=(f.q||'').toLowerCase(), l=(f.lot||'').toLower
   return allLayers(S).filter(L=>(!f.wh||L.warehouseId===f.wh)&&(!f.st||L.status===f.st)&&(!q||pName(L.productId).toLowerCase().includes(q))&&(!l||L.lot.toLowerCase().includes(l))&&(!f.loc||String(L.location||'').toLowerCase().includes(String(f.loc).toLowerCase()))).sort((a,b)=>a.productId===b.productId?cmpL(a,b):pName(a.productId)<pName(b.productId)?-1:1); }
 function vLayers(){
   const f=UI.layers, rows=filterLayers(f);
-  return head('LOT / FIFO Layer','Mỗi lần nhập hoặc tồn đầu kỳ tạo một layer. Layer là nguồn dữ liệu duy nhất cho tồn theo LOT và giá trị tồn.','<button class="btn" data-act="exportCsv" data-a="layers">'+ico('dl')+'Xuất CSV</button>')
+  return head('LOT / FIFO Layer','Mỗi lần nhập hoặc tồn đầu kỳ tạo một layer. Layer là nguồn dữ liệu duy nhất cho tồn theo LOT và giá trị tồn.',expBtn('layers'))
    +'<div class="panel"><div class="filters">'+uiSel('layers.wh','Kho',whOpts(f.wh,'Tất cả kho'))+uiIn('layers.q','Sản phẩm',f.q,'text','s','Mã hoặc tên…')+uiIn('layers.lot','LOT',f.lot,'text','','Mã LOT')+uiIn('layers.loc','Vị trí',f.loc,'text','','Kệ, ô, khu…')+uiSel('layers.st','Trạng thái',opt([{v:'',l:'Tất cả'},{v:'Open',l:'Open'},{v:'Exhausted',l:'Exhausted'}],f.st))+'</div>'
    +'<div class="tw"><table class="t"><thead>'+LAYER_HEAD+'</thead><tbody>'+(layerRows(rows)||'<tr><td colspan="14">'+empty('Không có layer phù hợp')+'</td></tr>')+'</tbody></table></div></div>';
 }
@@ -1003,7 +1003,7 @@ function vList(kind){
     adjustments:[['Ngày',d=>fd(d.date)],['Kho',d=>wName(d.warehouseId)],['Nội dung',d=>[...new Set(d.lines.map(l=>ADJ[l.adj]?ADJ[l.adj].l:l.type))].join(', ')],['Số dòng',d=>d.lines.length,1],['Lý do',d=>d.reason]],
     openings:[['Kỳ',d=>fd(d.date)],['Kho',d=>wName(d.warehouseId)],['Số layer',d=>d.lines.length,1],['SL',d=>fq(sumQty(d)),1],['Giá trị',d=>fm(docValue(kind,d)),1]]}[kind];
   const sub={receipts:'Phiếu nhập đã ghi sổ sẽ tạo FIFO layer cho từng dòng.',costs:'Chi phí thu mua được phân bổ vào đơn giá layer của phiếu nhập.',outbounds:'LOT và giá vốn do bộ tính FIFO tự động xác định khi ghi sổ.',returns:'Hoàn hàng luôn quay về layer gốc, giữ nguyên LOT và ngày nhập gốc.',disposals:'Hủy hàng trừ đúng LOT được chọn.',adjustments:'Chứng từ đã ghi sổ không sửa trực tiếp: mọi sai sót xử lý bằng điều chỉnh hoặc đảo.',openings:'Tồn đầu kỳ tạo FIFO layer thực tế với ngày nhập gốc, không chỉ lưu một con số tổng.'}[kind];
-  return head(info.label,sub,(can(CREATE_PERM[kind])?'<button class="btn p" data-act="goto" data-a="doc/'+kind+'/new">'+ico('plus')+'Tạo '+info.label.toLowerCase()+'</button>':'')+'<button class="btn" data-act="exportCsv" data-a="list" data-b="'+kind+'">'+ico('dl')+'Xuất CSV</button>')
+  return head(info.label,sub,(can(CREATE_PERM[kind])?'<button class="btn p" data-act="goto" data-a="doc/'+kind+'/new">'+ico('plus')+'Tạo '+info.label.toLowerCase()+'</button>':'')+expBtn('list',kind))
    +'<div class="panel"><div class="filters">'+uiSel('list.'+kind+'.st','Trạng thái',opt([{v:'',l:'Tất cả'},...Object.entries(STATUS).map(([v,x])=>({v,l:x[0]}))],f.st))+(kind==='costs'?'':uiSel('list.'+kind+'.wh','Kho',whOpts(f.wh,'Tất cả kho')))+uiIn('list.'+kind+'.from','Từ ngày',f.from,'date')+uiIn('list.'+kind+'.to','Đến ngày',f.to,'date')+uiIn('list.'+kind+'.q','Tìm',f.q,'text','s','Số chứng từ, mã SP, LOT…')+'</div>'
    +'<div class="tw"><table class="t"><thead><tr><th>Số chứng từ</th>'+C.map(c=>'<th class="'+(c[2]?'n':'')+'">'+c[0]+'</th>').join('')+'<th>Trạng thái</th><th>Người tạo</th></tr></thead><tbody>'
    +(rows.map(d=>'<tr class="clk" data-act="goDoc" data-a="'+kind+'" data-b="'+d.id+'"><td><b>'+esc(d.no)+'</b></td>'+C.map(c=>'<td class="'+(c[2]?'n':'')+'">'+esc(c[1](d)==null?'':c[1](d))+'</td>').join('')+'<td>'+pill(d.status,d)+'</td><td>'+esc(d.createdBy)+'</td></tr>').join('')||'<tr><td colspan="'+(C.length+3)+'">'+empty('Chưa có chứng từ','Bấm nút tạo mới ở góc trên để bắt đầu.')+'</td></tr>')+'</tbody></table></div></div>';
@@ -1225,7 +1225,7 @@ function vLocRep(){
     body='<div class="tw"><table class="t"><thead><tr><th>Sản phẩm</th><th>LOT</th><th>Ngày nhập</th><th class="n">Còn lại</th><th class="n">Giá trị</th></tr></thead><tbody>'
      +(gs.length?gs.map(x=>'<tr style="background:var(--blue-50)"><td colspan="5"><b>'+esc(wName(x.w))+' › '+esc(x.code?x.code:NOLOC)+'</b>'+(x.zone?' <span class="hint">'+esc(x.zone)+'</span>':'')+(x.name&&x.code&&x.name!==x.code?' <span class="hint">'+esc(x.name)+'</span>':'')+' · '+(x.rows.length?x.skus+' sản phẩm · '+x.rows.length+' LOT · '+fm(x.val)+' đ':'<span class="pill mute">Trống</span>')+'</td></tr>'+x.rows.map(L=>lrow(L)).join('')).join(''):'<tr><td colspan="5">'+empty('Chưa có dữ liệu vị trí','Khai báo ở Kho hàng › Vị trí kho, rồi chọn vị trí khi nhập kho.')+'</td></tr>')+'</tbody></table></div>';
   }
-  return head('Hàng theo vị trí','Kho đang cất hàng gì ở đâu: lấy từ vị trí ghi trên phiếu nhập và tồn đầu kỳ. Chỉ tính layer còn hàng.','<button class="btn" data-act="exportCsv" data-a="loc">'+ico('dl')+'Xuất CSV</button>')
+  return head('Hàng theo vị trí','Kho đang cất hàng gì ở đâu: lấy từ vị trí ghi trên phiếu nhập và tồn đầu kỳ. Chỉ tính layer còn hàng.',expBtn('loc'))
    +kp+'<div class="panel"><div class="filters">'+uiSel('loc.view','Xem theo',opt([{v:'loc',l:'Vị trí'},{v:'prod',l:'Sản phẩm'}],f.view))+uiSel('loc.wh','Kho',whOpts(f.wh,'Tất cả kho'))+uiSel('loc.pid','Sản phẩm',prodOpts(f.pid,'Tất cả sản phẩm'))+uiIn('loc.q','Tìm',f.q,'text','s','Vị trí, sản phẩm, LOT…')+(f.view==='loc'?uiSel('loc.emp','Hiển thị',opt([{v:'',l:'Tất cả vị trí'},{v:'0',l:'Chỉ vị trí có hàng'},{v:'1',l:'Chỉ vị trí trống'}],f.emp)):'')+'</div>'+body+'</div>';
 }
 function vReport(n){ if(['cogs','ending','aging'].includes(n)){ UI.nxt.view=n; n='nxt'; } return {nxt:vNXT,fifo:vFifoRep,loc:vLocRep}[n]?({nxt:vNXT,fifo:vFifoRep,loc:vLocRep})[n]():empty('Không tìm thấy báo cáo'); }
@@ -1252,7 +1252,7 @@ function vNXT(){
   const EXP={detail:'nxt',sum:'nxt',cogs:'cogs',ending:'ending',aging:'aging'};
   const VIEWS=[['detail','Sổ chi tiết giao dịch'],['sum','Tổng hợp theo sản phẩm'],['cogs','Giá vốn'],['ending','Tồn cuối kỳ'],['aging','Tuổi tồn kho']];
   const content=V==='cogs'?cogsPanel():V==='ending'?endingPanel():V==='aging'?agingPanel():'<div class="panel">'+body+'</div>';
-  return head('Sổ nhập xuất tồn',SUB[V]||SUB.detail,'<button class="btn" data-act="exportCsv" data-a="'+(EXP[V]||'nxt')+'">'+ico('dl')+'Xuất CSV</button>')
+  return head('Sổ nhập xuất tồn',SUB[V]||SUB.detail,expBtn(EXP[V]||'nxt'))
    +'<div class="tabs" role="tablist">'+VIEWS.map(t=>'<button role="tab" aria-selected="'+(V===t[0])+'" class="'+(V===t[0]?'on':'')+'" data-act="setui" data-a="nxt.view" data-b="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>'
    +'<div class="panel" style="margin-bottom:14px"><div class="filters">'+filt+'</div></div>'+content;
 }
@@ -1264,7 +1264,7 @@ function vFifoRep(){
   let h='';
   g.forEach((ls,k)=>{ const t=ls.reduce((a,L)=>({q:a.q+L.remaining,v:a.v+L.remainingValue}),{q:0,v:0});
     h+='<tr><td colspan="13" style="background:var(--blue-50)"><b>'+esc(pName(ls[0].productId))+'</b> · '+esc(wName(ls[0].warehouseId))+' · tồn '+fq(t.q)+' · giá trị '+fm(t.v)+' đ</td></tr>'+layerRows(ls); });
-  return head('Báo cáo FIFO Layer','Truy xuất nguồn: LOT → phiếu nhập → chi phí thu mua → phiếu xuất → giá vốn. Bấm một dòng để mở.','<button class="btn" data-act="exportCsv" data-a="layers">'+ico('dl')+'Xuất CSV</button>')
+  return head('Báo cáo FIFO Layer','Truy xuất nguồn: LOT → phiếu nhập → chi phí thu mua → phiếu xuất → giá vốn. Bấm một dòng để mở.',expBtn('layers'))
    +'<div class="panel"><div class="filters">'+uiSel('fifo.wh','Kho',whOpts(f.wh,'Tất cả kho'))+uiIn('fifo.q','Sản phẩm',f.q,'text','s','Mã hoặc tên…')+uiSel('fifo.st','Trạng thái',opt([{v:'',l:'Tất cả'},{v:'Open',l:'Open'},{v:'Exhausted',l:'Exhausted'}],f.st))+'</div><div class="tw"><table class="t"><thead>'+LAYER_HEAD+'</thead><tbody>'+(h||'<tr><td colspan="13">'+empty('Không có layer')+'</td></tr>')+'</tbody></table></div></div>';
 }
 function cogsRows(){ const f=UI.nxt, lot=(f.lot||'').toLowerCase(); return allAllocs(S).filter(a=>(!f.wh||a.warehouseId===f.wh)&&(!f.from||a.date>=f.from)&&(!f.to||a.date<=f.to)&&(!f.pid||a.productId===f.pid)&&(!f.cat||(prod(a.productId)||{}).category===f.cat)&&(!lot||String(a.lot).toLowerCase().includes(lot))).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.outboundNo<b.outboundNo?-1:1); }
@@ -1439,6 +1439,7 @@ function guideAoa(tab){
   spec.cols.forEach((c,i)=>R.push([hd[i],c[2]?g('Có','Yes'):g('Không','No'),g((D[i]||[])[0]||'',(D[i]||[])[1]||''),(D[i]||[])[2]||'']));
   R.push([],[g('3. Quy tắc kiểm tra','3. Validation rules')]); RULES.forEach(x=>R.push(['•',g(x[0],x[1])]));
   R.push([],[g('4. Lỗi thường gặp','4. Common errors')],[g('Lỗi','Error'),g('Cách xử lý','How to fix')]); ERR.forEach(x=>R.push([g(x[0],x[2]),g(x[1],x[3])]));
+  if(!CAN_EXPORT) return R; // tệp mẫu không kèm mã, tên đối tác và sản phẩm khi doanh nghiệp chưa được xuất dữ liệu
   R.push([],[g('5. Danh mục tham chiếu hiện có','5. Existing reference lists')]);
   if(tab!=='product'){
     R.push([g('Kho','Warehouse'),g('Tên','Name')]); S.warehouses.filter(w=>w.status==='Active').forEach(w=>R.push([w.code,w.name]));
@@ -1742,13 +1743,13 @@ function vSettings(){
    +'<div style="display:grid;gap:16px;align-content:start"><div class="panel"><div class="ph"><h2>Nhóm sản phẩm</h2></div><div class="pb">'+S.categories.map(c=>'<span class="pill" style="margin:0 6px 6px 0">'+esc(c)+(catUsed(c)||ro?'':' <button class="lnk" data-act="catDel" data-a="'+esc(c)+'" aria-label="Xóa nhóm '+esc(c)+'">×</button>')+'</span>').join('')
    +(ro?'':'<div style="display:flex;gap:8px;margin-top:8px"><input id="newCat" placeholder="Nhóm mới"><button class="btn" data-act="catAdd">Thêm</button></div>')+'</div></div>'
    +'<div class="panel"><div class="ph"><h2>Đơn vị tính</h2></div><div class="pb">'+S.units.map(c=>'<span class="pill mute" style="margin:0 6px 6px 0">'+esc(c)+'</span>').join('')+(ro?'':'<div style="display:flex;gap:8px;margin-top:8px"><input id="newUnit" placeholder="ĐVT mới"><button class="btn" data-act="unitAdd">Thêm</button></div>')+'</div></div>'
-   +'<div class="panel"><div class="ph"><h2>Dữ liệu</h2></div><div class="pb" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="backup">'+ico('dl')+'Xuất bản sao lưu (JSON)</button>'+(ro?'':'<button class="btn" data-act="sampleData">Nạp dữ liệu mẫu</button><button class="btn d" data-act="resetEmpty">Xóa toàn bộ dữ liệu</button>')+'</div></div></div></div>';
+   +'<div class="panel"><div class="ph"><h2>Dữ liệu</h2></div><div class="pb" style="display:flex;gap:8px;flex-wrap:wrap">'+expBtn('','','backup','Xuất bản sao lưu (JSON)')+(ro?'':'<button class="btn" data-act="sampleData">Nạp dữ liệu mẫu</button><button class="btn d" data-act="resetEmpty">Xóa toàn bộ dữ liệu</button>')+'</div></div></div></div>';
 }
 const auditAll=()=>S.audit.concat(ACCLOG.map(r=>({id:'L'+r.id,ts:String(r.at).replace(' ','T')+'Z',user:String(r.actor||'').replace(/^super:/,'Superadmin · '),role:'Tài khoản',action:r.action,doc:r.target||'',oldValue:'',newValue:r.detail||'',reason:'',session:'máy chủ'}))).sort((a,b)=>a.ts<b.ts?1:a.ts>b.ts?-1:0);
 function vAudit(){
   if(!can('audit')) return head('Nhật ký thay đổi')+'<div class="alert warn">Vai trò '+esc(me().role)+' không có quyền xem Nhật ký thay đổi. Hãy chuyển sang tài khoản có quyền xem Nhật ký thay đổi (ví dụ Quản trị viên hoặc Kiểm toán).</div>';
   const f=UI.audit, q=(f.q||'').toLowerCase(); const ALL=auditAll(); const rows=ALL.filter(a=>(!f.user||a.user===f.user)&&(!q||JSON.stringify(a).toLowerCase().includes(q))).slice(0,300);
-  return head('Nhật ký thay đổi','Mỗi thay đổi lưu người dùng, hành động, chứng từ, giá trị cũ/mới, thời điểm, phiên và lý do. Gồm cả đăng nhập, đăng xuất và thay đổi tài khoản. Máy chủ tự đóng dấu người thao tác và tự ghi khi thiếu.','<button class="btn" data-act="exportCsv" data-a="audit">'+ico('dl')+'Xuất CSV</button>')
+  return head('Nhật ký thay đổi','Mỗi thay đổi lưu người dùng, hành động, chứng từ, giá trị cũ/mới, thời điểm, phiên và lý do. Gồm cả đăng nhập, đăng xuất và thay đổi tài khoản. Máy chủ tự đóng dấu người thao tác và tự ghi khi thiếu.',expBtn('audit'))
    +'<div class="panel"><div class="filters">'+uiSel('audit.user','Người dùng',opt([...new Set(ALL.map(a=>a.user))],f.user,'Tất cả'))+uiIn('audit.q','Tìm',f.q,'text','s','Hành động, chứng từ…')+'</div><div class="tw"><table class="t"><thead><tr><th>Thời điểm</th><th>Người dùng</th><th>Hành động</th><th>Chứng từ</th><th>Giá trị cũ</th><th>Giá trị mới</th><th>Lý do</th><th>Phiên</th></tr></thead><tbody>'
    +(rows.map(a=>'<tr><td>'+new Date(a.ts).toLocaleString(LOC())+'</td><td>'+esc(a.user)+' <span class="hint">'+esc(a.role)+'</span></td><td>'+esc(a.action)+'</td><td>'+esc(a.doc)+'</td><td>'+esc(a.oldValue)+'</td><td>'+esc(a.newValue)+'</td><td>'+esc(a.reason)+'</td><td class="hint">'+esc(a.session)+'</td></tr>').join('')||'<tr><td colspan="8">'+empty('Chưa có bản ghi')+'</td></tr>')+'</tbody></table></div></div>';
 }
@@ -1759,6 +1760,8 @@ async function saveFile(name,data){
     if(!dl){ const a=document.createElement('a'), u=URL.createObjectURL(new Blob([data])); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); toast('Đã tải '+name); return; }
     await dl.save({filename:name,data}); toast('Đã lưu '+name); }catch(e){ if(e&&e.code==='declined') return; toast('Không thể tải tệp: '+((e&&e.message)||e),true); }
 }
+const noExport=()=>{ if(CAN_EXPORT) return false; toast('Doanh nghiệp chưa được bật quyền xuất dữ liệu. Hãy liên hệ nhà cung cấp phần mềm.',true); return true; };
+const expBtn=(a,b,act,label)=>CAN_EXPORT?'<button class="btn" data-act="'+(act||'exportCsv')+'"'+(a?' data-a="'+a+'"':'')+(b?' data-b="'+b+'"':'')+'>'+ico('dl')+(label||'Xuất CSV')+'</button>':'';
 const csvOut=(name,rows)=>saveFile(name+'.csv','\ufeff'+rows.map((r,i)=>(i===0?r.map(c=>typeof c==='string'?trText(c):c):r).map(csvCell).join(',')).join('\n'));
 function exportCsv(a,b){
   const D=todayISO();
@@ -1932,7 +1935,7 @@ const ACT={
   mfDel:d=>{ const M=MASTER[d.a], x=M.list().find(y=>y.id===d.b);
     if(hasTxn(M.txn,d.a==='locations'?x.code:d.b)){ toast('"'+x.code+'" đã phát sinh giao dịch nên không được xóa. Hãy chuyển sang Inactive.',true); return; }
     openModal({title:'Xóa '+M.t.toLowerCase(),html:'<p>Xóa <b>'+esc(x.code)+' – '+esc(x.name)+'</b>?</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Xóa',cls:'d',fn:()=>{ const L=M.list(); L.splice(L.indexOf(x),1); aud('Xóa '+M.t.toLowerCase(),x.code,x.name,''); UI.modal=null; save(); render(); }}]}); },
-  exportCsv:d=>exportCsv(d.a,d.b),
+  exportCsv:d=>{ if(!noExport()) exportCsv(d.a,d.b); },
   lineAdd:()=>{ ED.doc.lines.push(ED.kind==='costs'?newCostLine():blankLine(ED.kind)); render(); },
   costRecDel:d=>{ const D=ED.doc, a=costReceiptIds(D).slice(); a.splice(+d.a,1); D.receiptIds=a; D.receiptId=a[0]||''; D.lines.forEach(cl=>{ cl.params={}; }); render(); },
   lineDel:d=>{ ED.doc.lines.splice(+d.a,1); if(!ED.doc.lines.length&&ED.kind!=='returns') ED.doc.lines.push(ED.kind==='costs'?newCostLine():blankLine(ED.kind)); render(); },
@@ -1940,7 +1943,7 @@ const ACT={
   impClear:()=>{ UI.imp.res=null; UI.imp.file=''; render(); },
   impConfirm:impConfirm,
   impSample:d=>{ UI.modal=null; impLoadAoa(sampleAoa(UI.imp.tab,d.a),'dữ-liệu-mẫu'); },
-  impTemplate:()=>{ const tab=UI.imp.tab, aoa=sampleAoa(tab,'tmpl'), guide=guideAoa(tab), name=(LANG==='en'?'import-template-':'mau-import-')+tab;
+  impTemplate:()=>{ const tab=UI.imp.tab, aoa=CAN_EXPORT?sampleAoa(tab,'tmpl'):[impHdr(tab)], guide=guideAoa(tab), name=(LANG==='en'?'import-template-':'mau-import-')+tab;
     if(typeof XLSX!=='undefined'){ const ws=XLSX.utils.aoa_to_sheet(aoa), wg=XLSX.utils.aoa_to_sheet(guide), wb=XLSX.utils.book_new();
       ws['!cols']=aoa[0].map(()=>({wch:18})); wg['!cols']=[{wch:24},{wch:34},{wch:80},{wch:22}];
       XLSX.utils.book_append_sheet(wb,ws,LANG==='en'?'Data':'Dữ liệu'); XLSX.utils.book_append_sheet(wb,wg,LANG==='en'?'Guide':'Hướng dẫn');
@@ -1968,7 +1971,7 @@ const ACT={
   catAdd:()=>{ const v=(document.getElementById('newCat').value||'').trim(); if(v&&!S.categories.includes(v)){ S.categories.push(v); commit(); } },
   catDel:d=>{ S.categories=S.categories.filter(c=>c!==d.a); commit(); },
   unitAdd:()=>{ const v=(document.getElementById('newUnit').value||'').trim(); if(v&&!S.units.includes(v)){ S.units.push(v); commit(); } },
-  backup:()=>saveFile('management-inventory-backup-'+todayISO()+'.json',JSON.stringify(Object.assign({},S,{derived:{}}),null,1)),
+  backup:()=>noExport()||saveFile('management-inventory-backup-'+todayISO()+'.json',JSON.stringify(Object.assign({},S,{derived:{}}),null,1)),
   resetSeed:()=>openModal({title:'Nạp lại dữ liệu mẫu',html:'<p>Toàn bộ dữ liệu hiện tại sẽ bị thay bằng dữ liệu mẫu. Tiếp tục?</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Nạp lại',cls:'p',fn:()=>{ const n=emptyState(); seed(n); S=n; ED=null; UI.modal=null; commit(); }}]}),
   resetEmpty:()=>openModal({title:'Xóa toàn bộ dữ liệu',html:'<p>Hệ thống sẽ về trạng thái trống (chỉ giữ một tài khoản Quản trị viên). Không thể hoàn tác.</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Xóa tất cả',cls:'d',fn:()=>{ const n=emptyState(); ensureRoles(n); n.categories=['Hàng hóa']; n.users=[{id:'U1',name:'Quản trị viên',role:'Quản trị viên',status:'Active'}]; n.currentUser='U1'; S=n; ED=null; UI.modal=null; commit(); }}]})
 };

@@ -29,3 +29,8 @@ export async function logAccount(db, tid, actor, target, action, detail) {
     await db.prepare('INSERT INTO account_log (tenant_id, actor, target, action, detail) VALUES (?, ?, ?, ?, ?)').bind(tid ?? null, actor || null, target || null, action, detail || null).run();
   } catch (e) { console.error('account_log', e); }
 }
+
+/** Chặn đưa dữ liệu ra ngoài khi Superadmin chưa bật quyền xuất dữ liệu cho doanh nghiệp. */
+export function requireExport(context) {
+  return context.data.session.canExport ? null : fail(403, 'Doanh nghiệp chưa được bật quyền xuất dữ liệu. Hãy liên hệ nhà cung cấp phần mềm.', { code: 'NO_EXPORT' });
+}

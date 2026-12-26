@@ -7,6 +7,7 @@ import Portal from '../../layouts/Portal.astro';
     <div class="toolbar"><a class="btn" href="/developers" target="_blank" rel="noopener">Tài liệu cho đối tác</a><a class="btn" href="/api/v1/openapi.json" target="_blank" rel="noopener">OpenAPI</a><button class="btn p" id="addBtn" type="button">+ Tạo API key</button></div>
   </div>
   <div class="alert bad" id="deny" hidden>Trang này cần quyền Quản trị (Cấu hình).</div>
+  <div class="alert warn" id="noExp" hidden>Doanh nghiệp chưa được bật quyền xuất dữ liệu nên không tạo hoặc sửa được API key. Key đã cấp vẫn hoạt động, bạn vẫn thu hồi được. Cần dùng thêm, hãy liên hệ nhà cung cấp phần mềm.</div>
   <div class="stats" id="stats"></div>
 
   <section class="card">
@@ -82,8 +83,8 @@ import Portal from '../../layouts/Portal.astro';
 
   type Key = { id: number; name: string; prefix: string; scopes: string[]; warehouses: string[] | null; status: string; expires_at: string | null; expired: boolean;
     rate_limit: number; note: string | null; created_by: string; created_at: string; last_used_at: string | null; last_ip: string | null; use_count: number; revoked_at: string | null };
-  type Data = { keys: Key[]; scopes: Record<string, string>; warehouses: { id: string; code: string; name: string }[]; origin: string; last24h: { calls: number; errors: number } };
-  let D: Data = { keys: [], scopes: {}, warehouses: [], origin: location.origin, last24h: { calls: 0, errors: 0 } };
+  type Data = { keys: Key[]; scopes: Record<string, string>; warehouses: { id: string; code: string; name: string }[]; origin: string; canExport: boolean; last24h: { calls: number; errors: number } };
+  let D: Data = { keys: [], scopes: {}, warehouses: [], origin: location.origin, canExport: false, last24h: { calls: 0, errors: 0 } };
   const SHORT: Record<string, string> = { read: 'Đọc dữ liệu kho', 'finance:read': 'Công nợ', 'docs:write': 'Tạo phiếu nháp', 'master:write': 'Sửa danh mục' };
   const $ = (id: string) => document.getElementById(id)!;
   const dlg = $('dlg') as HTMLDialogElement;
@@ -115,6 +116,7 @@ import Portal from '../../layouts/Portal.astro';
       if (e instanceof ApiError && e.status === 403) { $('deny').hidden = false; $('rows').innerHTML = ''; $('log').innerHTML = ''; ($('addBtn') as HTMLButtonElement).disabled = true; return; }
       toast(e instanceof Error ? e.message : 'Lỗi', true); return;
     }
+    $('noExp').hidden = D.canExport; $('addBtn').hidden = !D.canExport;
     const active = D.keys.filter((k) => k.status === 'Active' && !k.expired);
     $('stats').innerHTML = [[active.length, 'Key đang hoạt động'], [D.keys.length - active.length, 'Key đã thu hồi / hết hạn'], [D.last24h.calls, 'Lượt gọi 24 giờ qua'], [D.last24h.errors, 'Lượt lỗi 24 giờ qua']]
       .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
@@ -125,9 +127,9 @@ import Portal from '../../layouts/Portal.astro';
         <td>${whText(k)}</td>
         <td class="muted">${esc(fmtTime(k.last_used_at))}${k.last_ip ? `<br><small>${esc(k.last_ip)}</small>` : ''}</td>
         <td class="n">${k.use_count.toLocaleString('vi-VN')}</td>
-        <td class="n">${k.status === 'Active' ? `<button class="btn sm" data-act="edit" data-id="${k.id}">Sửa</button> <button class="btn sm d" data-act="revoke" data-id="${k.id}">Thu hồi</button>` : `<button class="btn sm d" data-act="del" data-id="${k.id}">Xóa</button>`}
+        <td class="n">${k.status === 'Active' ? `${D.canExport ? `<button class="btn sm" data-act="edit" data-id="${k.id}">Sửa</button> ` : ''}<button class="btn sm d" data-act="revoke" data-id="${k.id}">Thu hồi</button>` : `<button class="btn sm d" data-act="del" data-id="${k.id}">Xóa</button>`}
           <button class="btn sm" data-act="log" data-id="${k.id}">Nhật ký</button></td></tr>`).join('')
-      : '<tr><td colspan="7" class="empty">Chưa có API key nào. Bấm "+ Tạo API key" để cấp quyền cho hệ thống khác hoặc AI.</td></tr>';
+      : '<tr><td colspan="7" class="empty">Chưa có API key nào. ' + (D.canExport ? 'Bấm "+ Tạo API key" để cấp quyền cho hệ thống khác hoặc AI.' : '') + '</td></tr>';
     const sel = $('logKey') as HTMLSelectElement, cur = sel.value;
     sel.innerHTML = '<option value="">Tất cả key</option>' + D.keys.map((k) => `<option value="${k.id}"${String(k.id) === cur ? ' selected' : ''}>${esc(k.name)} (${esc(k.prefix)})</option>`).join('');
     renderHowto();

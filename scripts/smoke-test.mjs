@@ -156,6 +156,24 @@ try {
     assert.equal((await open((await J(await link(A1))).url, A1)).status, 200); assert.equal((await link(B)).status, 404, 'xin link tệp của doanh nghiệp khác');
     await post('/api/auth/logout', {}, { cookie: A1 }); assert.equal((await open(f.url, A1)).status, 401, 'đã đăng xuất');
   });
+  await t('quyền xuất dữ liệu: mặc định tắt, Superadmin bật thì mới tải được', async () => {
+    const mk = await post('/api/super/tenants', { code: 'XUAT', name: 'XUAT', ownerEmail: 'xuat@mau.vn', password: 'matkhau-123', mustChange: false }, { cookie }); assert.equal(mk.status, 201);
+    const { id } = await mk.json();
+    const me = (await post('/api/auth/login', { tenant: 'XUAT', email: 'xuat@mau.vn', password: 'matkhau-123' })).headers.get('set-cookie').split(';')[0];
+    const can = async () => (await (await post('/api/rpc/mi_get_state', {}, { cookie: me })).json()).canExport;
+    const patch = (body, c) => fetch(site + '/api/super/tenants/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json', cookie: c }, body: JSON.stringify(body) });
+    const snap = (await (await post('/api/versions', { label: 'thử' }, { cookie: me })).json()).id, down = () => fetch(site + '/api/versions/' + snap, { headers: { cookie: me } }), key = () => post('/api/apikeys', { name: 'thử' }, { cookie: me });
+    assert.equal(await can(), false); assert.equal((await down()).status, 403); assert.equal((await key()).status, 403);
+    assert.equal((await patch({ dataExport: true }, me)).status, 401, 'doanh nghiệp không tự bật được'); assert.equal((await patch({ dataExport: 'on' }, cookie)).status, 400);
+    assert.equal((await patch({ dataExport: true }, cookie)).status, 200); assert.equal(await can(), true); assert.equal((await down()).status, 200);
+    const made = await key(); assert.equal(made.status, 201); const { key: secret, item } = await made.json();
+    assert.equal((await patch({ dataExport: false }, cookie)).status, 200); assert.equal(await can(), false); assert.equal((await down()).status, 403);
+    assert.equal((await fetch(site + '/api/apikeys/' + item.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json', cookie: me }, body: '{"scopes":["finance:read"]}' })).status, 403);
+    assert.equal((await fetch(site + '/api/v1/stock', { headers: { authorization: 'Bearer ' + secret } })).status, 200, 'key đã cấp vẫn chạy');
+    assert.equal((await post('/api/apikeys/' + item.id + '/revoke', {}, { cookie: me })).status, 200);
+    const via = (await post('/api/super/tenants/' + id + '/enter', {}, { cookie })).headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(site + '/api/versions/' + snap, { headers: { cookie: via } })).status, 200, 'Superadmin luôn xuất được');
+  });
   console.log(n + ' kiểm tra đạt');
 } catch (e) { failed = true; console.error(e); console.error('--- log máy chủ ---\n' + log.slice(-4000)); }
 finally {

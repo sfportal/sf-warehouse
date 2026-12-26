@@ -37,7 +37,7 @@ import { APP_VERSION } from '../lib/version';
   type Snap = { id: number; label: string | null; rev: number | null; kind: string; created_by: string | null; created_at: string; bytes: number };
 
   async function load() {
-    const v = await api<{ app: { version: string; commit: string | null; branch: string | null }; data: { rev: number; updatedAt: string } | null; snapshots: Snap[]; canManage: boolean }>('/api/versions');
+    const v = await api<{ app: { version: string; commit: string | null; branch: string | null }; data: { rev: number; updatedAt: string } | null; snapshots: Snap[]; canManage: boolean; canExport: boolean }>('/api/versions');
     $('sCommit').textContent = v.app.commit ? v.app.commit.slice(0, 7) : 'local';
     $('sRev').textContent = v.data ? '#' + v.data.rev : '—';
     $('sUpd').textContent = v.data ? fmtTime(v.data.updatedAt) : '—';
@@ -47,7 +47,7 @@ import { APP_VERSION } from '../lib/version';
       <td class="muted">${s.id}</td><td><b>${esc(s.label || '—')}</b></td><td>${KIND[s.kind] || esc(s.kind)}</td>
       <td class="n">${s.rev != null ? '#' + s.rev : '—'} · ${(s.bytes / 1024).toFixed(1)} KB</td>
       <td class="muted">${esc(s.created_by || 'hệ thống')}</td><td>${fmtTime(s.created_at)}</td>
-      <td class="n"><a class="btn sm" href="/api/versions/${s.id}">Tải về</a> <button class="btn sm" data-act="restore" data-id="${s.id}">Khôi phục</button> ${s.kind !== 'auto' ? `<button class="btn sm d" data-act="del" data-id="${s.id}">Xóa</button>` : ''}</td></tr>`).join('')
+      <td class="n">${v.canExport ? `<a class="btn sm" href="/api/versions/${s.id}">Tải về</a> ` : ''}<button class="btn sm" data-act="restore" data-id="${s.id}">Khôi phục</button> ${s.kind !== 'auto' ? `<button class="btn sm d" data-act="del" data-id="${s.id}">Xóa</button>` : ''}</td></tr>`).join('')
       : '<tr><td colspan="7" class="empty">Chưa có bản lưu nào. Bản tự động sẽ xuất hiện sau lần lưu dữ liệu đầu tiên.</td></tr>';
   }
 
