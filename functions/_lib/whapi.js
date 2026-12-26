@@ -66,10 +66,11 @@ function findBy(list, ref, label) {
 }
 const prodOut = (p) => p && ({ id: p.id, code: p.code, name: p.name, unit: p.unit, altUnit: p.altUnit || undefined, altFactor: +p.altFactor || undefined,
   category: p.category || '', spec: p.spec || '', kind: p.kind || '', vat: p.vat || '', status: p.status, minStock: +p.minStock || 0, trackLot: !!p.trackLot, weightKg: +p.weightKg || undefined, barcode: p.barcode || undefined, altBarcode: p.altBarcode || undefined,
-  ...(p.ptype || p.regNo ? { productType: p.ptype || undefined, regNo: p.regNo || undefined, regExpiry: p.regExpiry || undefined, ingredient: p.ingredient || undefined, maker: p.maker || undefined, toxicGroup: p.toxic || undefined, shelfMonths: +p.shelfMonths || undefined } : {}) });
+  ...(p.ptype || p.regNo ? { productType: p.ptype || undefined, regNo: p.regNo || undefined, regExpiry: p.regExpiry || undefined, ingredient: p.ingredient || undefined, maker: p.maker || undefined, toxicGroup: p.toxic || undefined, shelfMonths: +p.shelfMonths || undefined } : {}),
+  ...(p.brand || p.declNo || p.noExpiry ? { brand: p.brand || undefined, declNo: p.declNo || undefined, maker: p.maker || undefined, shelfMonths: +p.shelfMonths || undefined, noExpiry: p.noExpiry ? true : undefined } : {}) });
 const whOut = (w) => w && ({ id: w.id, code: w.code, name: w.name, status: w.status, manager: w.manager || '', location: w.location || '' });
 const partyOut = (x) => x && Object.fromEntries(Object.entries({ id: x.id, code: x.code, name: x.name, kind: x.kind, tax: x.tax, phone: x.phone, email: x.email,
-  contact: x.contact, address: x.address, country: x.country, bank: x.bank, idNo: x.idNo, msvt: x.msvt, csdg: x.csdg, status: x.status, note: x.note }).filter(([, v]) => v !== undefined && v !== ''));
+  contact: x.contact, address: x.address, country: x.country, bank: x.bank, idNo: x.idNo, msvt: x.msvt, csdg: x.csdg, area: +x.area || undefined, planQty: +x.planQty || undefined, status: x.status, note: x.note }).filter(([, v]) => v !== undefined && v !== ''));
 
 function names(S) {
   const P = new Map(S.products.map((p) => [p.id, p])), W = new Map(S.warehouses.map((w) => [w.id, w]));
@@ -109,7 +110,7 @@ function docSummary(S, kind, d, N) {
 // ---------- Đọc ----------
 export async function me(ctx) {
   const S = await ctx.state();
-  return { tenant: ctx.auth.tenant, company: (S.settings || {}).company || ctx.auth.tenant.name, businessType: R.isInput(S) ? 'input' : 'fresh', key: { name: ctx.auth.name, prefix: ctx.auth.prefix, scopes: ctx.auth.scopes,
+  return { tenant: ctx.auth.tenant, company: (S.settings || {}).company || ctx.auth.tenant.name, businessType: R.bizType(S), orgType: (S.settings || {}).orgType || undefined, key: { name: ctx.auth.name, prefix: ctx.auth.prefix, scopes: ctx.auth.scopes,
     warehouses: ctx.auth.warehouses ? S.warehouses.filter((w) => ctx.whOk(w.id)).map((w) => w.code) : 'Tất cả kho', rateLimitPerMinute: ctx.auth.rateLimit } };
 }
 
@@ -134,7 +135,7 @@ export async function overview(ctx, a = {}) {
   const old = open.filter((L) => L.receiptDate && L.receiptDate <= addDays(t, -aging)).length;
   const errors = Object.values(S.derived).flatMap((r) => r.errors).filter((e) => ctx.whOk(e.warehouseId)).map((e) => E.errMsg(S, e));
   return {
-    company: (S.settings || {}).company, tenant: ctx.auth.tenant.code, businessType: R.isInput(S) ? 'input' : 'fresh', asOf: t, dataUpdatedAt: ctx._cur.updatedAt,
+    company: (S.settings || {}).company, tenant: ctx.auth.tenant.code, businessType: R.bizType(S), orgType: (S.settings || {}).orgType || undefined, asOf: t, dataUpdatedAt: ctx._cur.updatedAt,
     counts: { products: S.products.length, warehouses: S.warehouses.filter((w) => ctx.whOk(w.id)).length, suppliers: S.suppliers.length, customers: S.customers.length, openLots: open.length },
     stockByWarehouse: [...byWh.values()].map((x) => ({ ...x, qty: r6(x.qty), value: r0(x.value) })),
     totalStockValue: r0(open.reduce((s, L) => s + L.remainingValue, 0)),
@@ -544,9 +545,9 @@ export async function updateExportInfo(ctx, ref, b = {}) {
 }
 
 const MASTER = {
-  products: { label: 'Sản phẩm', prefix: 'P', fields: { name: 300, unit: 30, altUnit: 30, category: 120, spec: 300, kind: 120, vat: 10, alias: 300, barcode: 300, altBarcode: 300, status: 10, ptype: 60, regNo: 120, regExpiry: 10, ingredient: 300, maker: 200, toxic: 5 }, nums: ['altFactor', 'minStock', 'weightKg', 'shelfMonths'], bools: ['trackLot'], required: ['name', 'unit'] },
+  products: { label: 'Sản phẩm', prefix: 'P', fields: { name: 300, unit: 30, altUnit: 30, category: 120, spec: 300, kind: 120, vat: 10, alias: 300, barcode: 300, altBarcode: 300, status: 10, ptype: 60, regNo: 120, regExpiry: 10, ingredient: 300, maker: 200, toxic: 5, brand: 120, declNo: 120 }, nums: ['altFactor', 'minStock', 'weightKg', 'shelfMonths'], bools: ['trackLot', 'noExpiry'], required: ['name', 'unit'] },
   customers: { label: 'Khách hàng', prefix: 'C', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, country: 80, status: 10, note: 1000, bank: 300 }, nums: [], bools: [], required: ['name'] },
-  suppliers: { label: 'Nhà cung cấp', prefix: 'S', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, idNo: 30, bank: 300, msvt: 300, csdg: 120, status: 10, note: 1000 }, nums: [], bools: [], required: ['name'] },
+  suppliers: { label: 'Nhà cung cấp', prefix: 'S', fields: { name: 300, kind: 60, tax: 30, address: 500, phone: 60, email: 200, contact: 200, idNo: 30, bank: 300, msvt: 300, csdg: 120, status: 10, note: 1000 }, nums: ['area', 'planQty'], bools: [], required: ['name'] },
 };
 export const MASTER_ENTITIES = Object.keys(MASTER);
 
@@ -574,7 +575,7 @@ export async function upsertMaster(ctx, ent, b = {}) {
     }
     for (const f of M.required) if (!patch[f]) throw bad('Thiếu ' + f + ' khi tạo ' + M.label.toLowerCase() + ' mới.');
     const base = ent === 'products' ? { trackLot: true, trackFifo: true, status: 'Active', altUnit: '', altFactor: '', minStock: 0, category: '', spec: '', vat: '', kind: '', alias: '', defSupplier: '' }
-      : ent === 'suppliers' ? { kind: 'Nhà vườn', status: 'Active' } : { status: 'Active' };
+      : ent === 'suppliers' ? { kind: R.bizType(S) === 'fmcg' ? 'Nhà phân phối' : 'Nhà vườn', status: 'Active' } : { status: 'Active' };
     const o = Object.assign({ id: E.nextId(S, M.prefix), code }, base, patch, { createdBy: who.name, createdAt: new Date().toISOString() });
     if (ent === 'products' && o.category && Array.isArray(S.categories) && !S.categories.includes(o.category)) S.categories.push(o.category);
     S[ent].push(o);

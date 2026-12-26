@@ -17,11 +17,12 @@ const SYN={'phieu nhap':'nhap kho mua hang pn','phieu xuat':'xuat kho ban hang p
 
 function features(){
   const out=[];
-  for(const g of NAV) for(const [r,l,i] of g.i) out.push({k:'f:'+r,g:'Chức năng',t:l,s:g.h,ic:i||'chev',run:{go:r},hay:fold(l+' '+g.h+' '+(SYN[fold(l)]||''))});
+  const hide=window.BIZ?BIZ.hiddenNav():[];
+  for(const g of NAV) for(const [r,l,i] of g.i) if(!hide.includes(r)) out.push({k:'f:'+r,g:'Chức năng',t:l,s:g.h,ic:i||'chev',run:{go:r},hay:fold(l+' '+g.h+' '+(SYN[fold(l)]||''))});
   const A=[];
   if(can('create_receipt')) A.push(['doc/receipts/new','Tạo phiếu nhập kho','in','mua hang nhap moi']);
   if(can('create_outbound')) A.push(['doc/outbounds/new','Tạo phiếu xuất kho','out','ban hang xuat container moi']);
-  if(can('create_cost')) A.push(['doc/costs/new','Tạo phiếu chi phí thu mua','coin','chi phi moi']);
+  if(can('create_cost')) A.push(['doc/costs/new','Tạo phiếu '+KIND_ROUTE.costs.toLowerCase(),'coin','chi phi moi']);
   if(can('create_disposal')) A.push(['doc/disposals/new','Tạo phiếu hủy hàng','trash','huy hao hut can moi']);
   if(can('debt')||can('post')){ A.push(['act:PAY','Tạo phiếu chi trả nhà cung cấp','coin','tra tien ncc thanh toan']); A.push(['act:RECEIPT','Tạo phiếu thu tiền khách hàng','coin','thu tien khach']); }
   for(const [r,l,i,h] of A) out.push({k:'a:'+r,g:'Thao tác nhanh',t:l,s:'',ic:i,run:r.startsWith('act:')?{pay:r.slice(4)}:{go:r},hay:fold(l+' '+h+' tao them moi')});

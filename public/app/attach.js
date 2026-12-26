@@ -20,7 +20,8 @@ const C={
   other:{l:'Khác',h:'Giấy tờ khác liên quan'},
 };
 // Ngành phân bón, thuốc BVTV, vật tư nông nghiệp: tên nhóm và hồ sơ bắt buộc khác ngành nông sản tươi.
-const INP=()=>!!(window.BIZ&&BIZ.isInput());
+const INP=()=>!!(window.BIZ&&BIZ.isTrade()); // ngành mua bán có hóa đơn: vật tư nông nghiệp, FMCG
+const FM=()=>!!(window.BIZ&&BIZ.isFmcg());
 const CI={
   contract:{l:'Hợp đồng / đơn đặt hàng',h:'Hợp đồng đại lý, đơn đặt hàng, xác nhận đơn của nhà cung cấp hoặc khách hàng'},
   delivery:{l:'Phiếu giao hàng / biên bản giao nhận',h:'Phiếu giao hàng có chữ ký người giao, người nhận; biên bản kiểm đếm'},
@@ -29,7 +30,13 @@ const CI={
   photo:{l:'Ảnh hàng hóa, nhãn mác',h:'Ảnh lô hàng, nhãn có số đăng ký, ngày sản xuất, hạn dùng'},
   bol:{l:'Phiếu gửi hàng, vận chuyển',h:'Phiếu gửi hàng của nhà xe, đơn vị vận chuyển'},
 };
-const CC=k=>(INP()&&CI[k])?Object.assign({},C[k],CI[k]):C[k];
+// FMCG: như trên, chỉ khác gợi ý ở vài nhóm.
+const CF={
+  contract:{h:'Hợp đồng phân phối, đơn đặt hàng, xác nhận đơn của nhà cung cấp hoặc khách hàng'},
+  photo:{h:'Ảnh lô hàng, nhãn có ngày sản xuất, hạn dùng'},
+  cert:{l:'Chứng nhận chất lượng, công bố sản phẩm',h:'CO/CQ của lô hàng, hồ sơ công bố, phiếu kiểm nghiệm'},
+};
+const CC=k=>INP()?Object.assign({},C[k],CI[k],FM()?CF[k]:null):C[k];
 // Nhóm tệp theo loại chứng từ; nhóm cuối luôn là "Khác".
 const KIND_CATS={
   receipts:['contract','cash','delivery','invoice','photo','other'],

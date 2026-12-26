@@ -7,7 +7,8 @@ const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); if(v===
 const who=()=>((typeof TENANT!=='undefined'&&TENANT&&TENANT.code)||'')+'.'+((typeof ACCOUNT!=='undefined'&&ACCOUNT&&ACCOUNT.email)||me().name||'');
 const st=()=>(S.settings.setup=S.settings.setup&&typeof S.settings.setup==='object'?S.settings.setup:{});
 const pi=()=>S.settings.printInfo||{};
-const INP=()=>!!(window.BIZ&&BIZ.isInput());
+const INP=()=>!!(window.BIZ&&BIZ.isTrade()); // ngành mua bán có hóa đơn: vật tư nông nghiệp, FMCG
+const FM=()=>!!(window.BIZ&&BIZ.isFmcg());
 const hasDur=()=>!INP()&&Array.isArray(S.settings.industries)&&S.settings.industries.includes('durian-cn');
 const act=a=>(a||[]).filter(x=>x.status!=='Inactive');
 
@@ -16,18 +17,19 @@ const act=a=>(a||[]).filter(x=>x.status!=='Inactive');
 function items(){
   const s=st(), skip=s.skip||{};
   const L=[
-    ['company',1,'Thông tin doanh nghiệp / HTX','Tên, mã số thuế, địa chỉ, điện thoại. In ở góc trái các phiếu nhập, phiếu xuất, vận đơn, biên bản giao nhận, Bảng kê 02.',
+    ['company',1,'Thông tin doanh nghiệp / HTX','Tên, mã số thuế, địa chỉ, điện thoại. In ở góc trái các phiếu nhập, phiếu xuất, vận đơn, biên bản giao nhận'+(INP()?'':', Bảng kê 02')+'.',
       ()=>!!(String(pi().name||S.settings.company||'').trim()&&String(pi().tax||'').trim()&&String(pi().address||'').trim()),['Điền ngay bên dưới','#setup-company']],
-    ['industry',1,'Ngành kinh doanh','Trái cây tươi, nông sản sau chế biến hoặc phân bón, thuốc BVTV, vật tư nông nghiệp. Chứng từ, cảnh báo, bảng tổng quan theo ngành.',()=>!!S.settings.bizType||(Array.isArray(S.settings.industries)&&S.settings.industries.length>0),['Chọn ngay bên dưới','#setup-biz']],
+    ['industry',1,'Ngành kinh doanh','Trái cây tươi, nông sản; phân bón, thuốc BVTV, vật tư nông nghiệp; hoặc hàng tiêu dùng nhanh (FMCG). Menu, chứng từ, cảnh báo, bảng tổng quan theo ngành.',()=>!!S.settings.bizType||(Array.isArray(S.settings.industries)&&S.settings.industries.length>0),['Chọn ngay bên dưới','#setup-biz']],
+    ['org',0,'Loại hình đơn vị','Doanh nghiệp, hoặc hợp tác xã sản xuất, thu mua, cả hai. Hợp tác xã có thêm báo cáo giao dịch với thành viên.',()=>S.settings.orgType!==undefined,['Chọn ngay bên dưới','#setup-biz']],
     ['approval',1,'Quy trình duyệt chứng từ','Có bước phê duyệt (Nháp → Gửi duyệt → Duyệt → Ghi sổ) hay ghi sổ thẳng từ bản nháp.',()=>!!s.approval,['Chọn ngay bên dưới','#setup-approval']],
     ['warehouses',1,'Kho hàng và địa chỉ kho','Mỗi kho chạy FIFO riêng. Địa chỉ kho in ở góc phải chứng từ.',()=>act(S.warehouses).length>0&&act(S.warehouses).every(w=>String(w.location||'').trim()),['Mở danh mục Kho','#/m/warehouses']],
     ['products',1,'Sản phẩm','Mã, tên, đơn vị tính, nhóm. Có thể tải lên hàng loạt từ Excel.',()=>act(S.products).length>0,['Mở danh mục Sản phẩm','#/m/products']],
-    ['suppliers',1,'Nhà cung cấp',INP()?'Công ty sản xuất, nhà nhập khẩu, nhà phân phối; mã số thuế để đối chiếu hóa đơn GTGT đầu vào.':'Loại (nhà vườn, lái cá nhân, doanh nghiệp, HTX…) để tự chọn Bảng kê 02 hay hóa đơn; CCCD với người bán cá nhân.',()=>act(S.suppliers).length>0,['Mở danh mục Nhà cung cấp','#/m/suppliers']],
-    ['customers',1,'Khách hàng',INP()?'Đại lý cấp 2, cửa hàng, nông dân, HTX, trang trại; hạn mức và hạn thanh toán để theo dõi công nợ.':'Loại Xuất khẩu hoặc Nội địa; khách xuất khẩu bật khung thông tin xuất khẩu trên phiếu xuất.',()=>act(S.customers).length>0,['Mở danh mục Khách hàng','#/m/customers']],
+    ['suppliers',1,'Nhà cung cấp',FM()?'Nhà sản xuất, nhà phân phối, nhà nhập khẩu; mã số thuế để đối chiếu hóa đơn GTGT đầu vào.':BIZ.isHtx()&&!INP()?'Thành viên HTX và người bán bên ngoài; CCCD, địa chỉ để lập Bảng kê 02'+(BIZ.htxGrows()?'; diện tích, sản lượng đăng ký.':'.'):INP()?'Công ty sản xuất, nhà nhập khẩu, nhà phân phối; mã số thuế để đối chiếu hóa đơn GTGT đầu vào.':'Loại (nhà vườn, lái cá nhân, doanh nghiệp, HTX…) để tự chọn Bảng kê 02 hay hóa đơn; CCCD với người bán cá nhân.',()=>act(S.suppliers).length>0,['Mở danh mục Nhà cung cấp','#/m/suppliers']],
+    ['customers',1,'Khách hàng',FM()?'Cửa hàng tạp hóa, siêu thị, đại lý, nhà hàng; hạn thanh toán để theo dõi công nợ.':INP()?'Đại lý cấp 2, cửa hàng, nông dân, HTX, trang trại; hạn mức và hạn thanh toán để theo dõi công nợ.':'Loại Xuất khẩu hoặc Nội địa; khách xuất khẩu bật khung thông tin xuất khẩu trên phiếu xuất.',()=>act(S.customers).length>0,['Mở danh mục Khách hàng','#/m/customers']],
     ['accounts',0,'Tài khoản nhân sự và phân quyền','Tạo tài khoản cho thu mua, thủ kho, kế toán… và gán vai trò.',()=>S.users.filter(u=>!u.virtual).length>1,['Mở Nhân sự & tài khoản','/admin/accounts']],
     ['locations',0,'Vị trí trong kho','Kệ, khu, phòng lạnh để biết lô hàng đang cất ở đâu.',()=>(S.locations||[]).length>0,['Mở Vị trí kho','#/m/locations']],
     ['openings',0,'Tồn đầu kỳ','Nhập tồn thực tế theo LOT khi bắt đầu dùng hệ thống giữa chừng.',()=>(S.docs.openings||[]).length>0,['Mở Tồn đầu kỳ','#/list/openings']],
-    ['license',0,'Giấy chứng nhận đủ điều kiện buôn bán','Số và hạn giấy chứng nhận buôn bán phân bón, thuốc BVTV để được nhắc trước khi hết hạn.',()=>!!(String(S.settings.licFert||'').trim()||String(S.settings.licPest||'').trim()),['Mở Cấu hình','#/admin/settings'],INP],
+    ['license',0,'Giấy chứng nhận đủ điều kiện buôn bán','Số và hạn giấy chứng nhận buôn bán phân bón, thuốc BVTV để được nhắc trước khi hết hạn.',()=>!!(String(S.settings.licFert||'').trim()||String(S.settings.licPest||'').trim()),['Mở Cấu hình','#/admin/settings'],()=>INP()&&!FM()],
     ['csdg',0,'Mã cơ sở đóng gói (CSĐG) và mã vùng trồng (MSVT)','Khai CSĐG ở Cấu hình, MSVT ở từng nhà cung cấp để phiếu xuất khẩu tự điền.',()=>!!String(S.settings.csdgCode||'').trim()&&S.suppliers.some(x=>String(x.msvt||'').trim()),['Mở Cấu hình','#/admin/settings'],hasDur],
     ['print',0,'Người ký trên chứng từ','Giám đốc, kế toán trưởng in ở phần chữ ký.',()=>!!(String(pi().director||'').trim()&&String(pi().accountant||'').trim()),['Điền ngay bên dưới','#setup-company']],
     ['bank',0,'Kết nối ngân hàng (SePay)','Đối chiếu giao dịch chuyển khoản với phiếu thu, phiếu chi.',()=>!!skip.bank,['Mở Ngân hàng','#/debt/bank']],
@@ -144,7 +146,14 @@ const TOUR_IN={
     :x.t==='Container, seal, hạn thanh toán'?Object.assign({},x,{el:()=>byLabel('Số hóa đơn GTGT'),t:'Hóa đơn GTGT, hạn thanh toán',d:'Ghi số hóa đơn GTGT xuất cho khách và hạn thanh toán để theo dõi công nợ phải thu.'})
     :x.t==='Lưu nháp'?Object.assign({},x,{d:'Bấm "Lưu nháp". Phiếu đã lưu có khung In chứng từ (phiếu xuất kho, biên bản giao nhận) và khung Tệp đính kèm.'}):x),
 };
-function tourSync(){ const i=INP(); TOURS.receipt.steps=i?TOUR_IN.receipt:TOUR_BASE.receipt; TOURS.outbound.steps=i?TOUR_IN.outbound:TOUR_BASE.outbound; }
+// FMCG: như ngành vật tư, chỉ khác lời ở vài bước.
+const TOUR_FM={
+  receipt:TOUR_IN.receipt.map(x=>x.t==='Chọn nhà cung cấp'?Object.assign({},x,{d:'Chọn nhà sản xuất, nhà phân phối hoặc nhà nhập khẩu bán hàng.'})
+    :x.t==='Hóa đơn GTGT'?Object.assign({},x,{d:'Ghi số và ngày hóa đơn GTGT của nhà cung cấp.'})
+    :x.t==='Tệp đính kèm'?Object.assign({},x,{d:'Chụp hóa đơn GTGT, phiếu giao hàng; ảnh nhãn có hạn dùng nếu cần. Nhóm bắt buộc còn thiếu được tô màu.'}):x),
+  outbound:TOUR_IN.outbound.map(x=>x.t==='Chọn khách hàng'?Object.assign({},x,{d:'Chọn cửa hàng, siêu thị, đại lý hoặc nhà hàng mua hàng.'}):x),
+};
+function tourSync(){ const L=FM()?TOUR_FM:INP()?TOUR_IN:TOUR_BASE; TOURS.receipt.steps=L.receipt; TOURS.outbound.steps=L.outbound; }
 let T=null; // {id, i, timer}
 function tourStart(id){
   if(!DESK()){ toast('Hướng dẫn thao tác chỉ dùng trên laptop / máy tính (màn hình rộng từ 1024px).',true); return; }

@@ -2,7 +2,7 @@
  * Tài khoản hiện trường (quyền "field") mở app là vào thẳng màn này: chọn việc, nhập ít ô, chụp ảnh chứng từ, gửi về văn phòng.
  * Quy trình theo ngành (window.BIZ):
  *  - Trái cây tươi, nông sản: Phiếu cân thu mua tại vườn (nhiều lần cân, trừ bì) → ảnh phiếu cân, CCCD, biên bản → gửi về → thủ kho / kế toán duyệt, ghi sổ, trả tiền.
- *  - Phân bón, thuốc BVTV: Đơn bán / giao hàng cho đại lý, nông dân (xem tồn, hạn dùng) → ảnh phiếu giao có chữ ký → gửi về;
+ *  - Phân bón, thuốc BVTV; hàng tiêu dùng nhanh (FMCG): Đơn bán / giao hàng cho đại lý, nông dân (xem tồn, hạn dùng) → ảnh phiếu giao có chữ ký → gửi về;
  *    Nhận hàng nhập kho (số hóa đơn GTGT, LOT, ngày SX, hạn dùng) → ảnh hóa đơn, phiếu giao, nhãn → gửi về.
  * Phiếu tạo ra là chứng từ thường (nháp hoặc chờ duyệt), văn phòng xử lý tiếp như mọi phiếu khác.
  * Bản đang nhập được lưu tạm trên máy (localStorage) nên tải lại trang, mất sóng không mất dữ liệu; ảnh chờ giữ trong bộ nhớ tới khi gửi. */
@@ -24,7 +24,8 @@ const SOLO=document.documentElement.dataset.app==='field', LINK=location.origin+
 /* ---- Menu ---- */
 const g0=NAV.find(g=>g.i.some(x=>x[0]==='dashboard')); if(g0&&!g0.i.some(x=>x[0]==='field')) g0.i.splice(1,0,['field','Nhập liệu hiện trường','phone']);
 
-const INP=()=>!!(window.BIZ&&BIZ.isInput());
+const INP=()=>!!(window.BIZ&&BIZ.isTrade()); // ngành mua bán có hóa đơn: vật tư nông nghiệp, FMCG
+const FM=()=>!!(window.BIZ&&BIZ.isFmcg());
 const num=v=>{ const s=String(v==null?'':v).trim().replace(/\s/g,''); if(!s) return 0; return +(s.includes(',')&&!s.includes('.')?s.replace(',','.'):s.replace(/,/g,''))||0; };
 const int=v=>+String(v==null?'':v).replace(/[^\d]/g,'')||0;
 const r3=n=>Math.round(n*1000)/1000;
@@ -32,10 +33,10 @@ const r3=n=>Math.round(n*1000)/1000;
 /* ---- Quy trình theo ngành ---- */
 function flows(){
   const F=INP()?[
-    ['sell','Đơn bán, giao hàng','Bán cho đại lý, cửa hàng, nông dân. Xem tồn và hạn dùng, chụp phiếu giao có chữ ký khách.','out','create_outbound'],
-    ['recv','Nhận hàng nhập kho','Nhận hàng từ công ty, nhà phân phối: số hóa đơn GTGT, LOT, ngày SX, hạn dùng, ảnh hóa đơn và nhãn.','in','create_receipt'],
+    ['sell','Đơn bán, giao hàng','Bán cho '+(FM()?'cửa hàng, siêu thị, đại lý':'đại lý, cửa hàng, nông dân')+'. Xem tồn và hạn dùng, chụp phiếu giao có chữ ký khách.','out','create_outbound'],
+    ['recv','Nhận hàng nhập kho','Nhận hàng từ '+(FM()?'nhà sản xuất':'công ty')+', nhà phân phối: số hóa đơn GTGT, LOT, ngày SX, hạn dùng, ảnh hóa đơn và nhãn.','in','create_receipt'],
   ]:[
-    ['buy','Phiếu cân thu mua','Cân hàng tại vườn, cộng nhiều lần cân, trừ bì; chụp phiếu cân, CCCD người bán.','in','create_receipt'],
+    ['buy',BIZ.htxOnlyGrows()?'Phiếu cân nhận hàng thành viên':'Phiếu cân thu mua','Cân hàng tại vườn'+(BIZ.htxOnlyGrows()?' hoặc tại kho HTX':'')+', cộng nhiều lần cân, trừ bì; chụp phiếu cân, CCCD người bán.','in','create_receipt'],
     ['sell','Phiếu xuất, giao hàng','Xuất bán nội địa hoặc giao cho khách, chụp biên bản giao nhận.','out','create_outbound'],
   ];
   return F.filter(f=>can(f[4]));
@@ -43,6 +44,7 @@ function flows(){
 const STEPS={
   fresh:['Cân hàng tại vườn, ghi từng lần cân','Chụp phiếu cân, CCCD người bán, biên bản','Gửi về văn phòng','Thủ kho nhận hàng, kế toán duyệt, ghi sổ, thanh toán'],
   input:['Nhận đơn của đại lý, nông dân','Kiểm tồn, hạn dùng trước khi giao','Giao hàng, chụp phiếu giao có chữ ký','Gửi về: kế toán xuất hóa đơn, ghi sổ, theo dõi công nợ'],
+  fmcg:['Nhận đơn của cửa hàng, đại lý','Quét mã, kiểm tồn và hạn dùng','Giao hàng, chụp phiếu giao có chữ ký','Gửi về: kế toán xuất hóa đơn, ghi sổ, theo dõi công nợ'],
 };
 const PHOTO={
   buy:[['photo','Ảnh phiếu cân, lô hàng',1],['delivery','Biên bản giao nhận, CCCD người bán',1],['contract','Giấy bán hàng / hợp đồng',0]],
@@ -81,13 +83,13 @@ const inp=(k,v,o)=>{ o=o||{}; return '<input data-fd="'+k+'" value="'+esc(v==nul
 const fld=(l,html,req,w)=>'<label class="fd-f'+(w?' '+w:'')+'"><span>'+l+(req?' <em>*</em>':'')+'</span>'+html+'</label>';
 
 function vHome(){
-  const s=st(), F=flows(), mode=INP()?'input':'fresh';
+  const s=st(), F=flows(), mode=BIZ.type();
   const steps='<div class="fd-flow">'+STEPS[mode].map((t,i)=>'<div><b>'+(i+1)+'</b><span>'+esc(t)+'</span></div>').join('')+'</div>';
   const draft=s.flow&&s.f?'<button class="fd-resume" data-act="fdOpen" data-a="'+s.flow+'">'+ico('log')+'<span><b>Đang nhập dở: '+esc((F.find(x=>x[0]===s.flow)||[,''])[1])+'</b><small>Bấm để nhập tiếp. Bản nháp được giữ trên máy này.</small></span>'+ico('chev')+'</button>':'';
   return '<div class="fd-hero"><h1>Nhập liệu hiện trường</h1><p>'+esc(BIZ?BIZ.label():'')+'</p></div>'+draft+(window.SF_PUSH?SF_PUSH.card():'')
     +(F.length?'<div class="fd-tiles">'+F.map(([k,t,d,ic])=>'<button class="fd-tile" data-act="fdNew" data-a="'+k+'"><i>'+ico(ic)+'</i><span><b>'+esc(t)+'</b><small>'+esc(d)+'</small></span></button>').join('')+'</div>'
       :'<div class="alert warn">Tài khoản chưa được cấp quyền tạo phiếu nhập hoặc phiếu xuất. Nhờ quản trị viên cấp quyền.</div>')
-    +'<div class="panel fd-p"><div class="ph"><h2>Quy trình '+(mode==='input'?'bán hàng, nhận hàng':'thu mua')+'</h2></div><div class="pb">'+steps+'</div></div>'
+    +'<div class="panel fd-p"><div class="ph"><h2>Quy trình '+(mode!=='fresh'?'bán hàng, nhận hàng':'thu mua')+'</h2></div><div class="pb">'+steps+'</div></div>'
     +(isAdm()?adminBox():'');
 }
 function adminBox(){
@@ -97,7 +99,7 @@ function adminBox(){
     +(have.length?'<p style="margin:10px 0 0"><a class="btn sm" href="/admin/accounts">'+ico('users')+'Mở Nhân sự & tài khoản</a></p>':'')+'</div></div>';
 }
 function roleTpl(){
-  return INP()?[['Bán hàng hiện trường',['field','create_outbound'],'Nhân viên bán hàng, giao hàng cho đại lý, nông dân'],['Thủ kho hiện trường',['field','create_receipt'],'Nhận hàng nhập kho tại kho, cửa hàng']]
+  return INP()?[['Bán hàng hiện trường',['field','create_outbound'],'Nhân viên bán hàng, giao hàng cho '+(FM()?'cửa hàng, đại lý':'đại lý, nông dân')],['Thủ kho hiện trường',['field','create_receipt'],'Nhận hàng nhập kho tại kho, cửa hàng']]
     :[['Thu mua hiện trường',['field','create_receipt'],'Nhân viên cân hàng, thu mua tại vườn'],['Giao hàng hiện trường',['field','create_outbound'],'Nhân viên xuất hàng, giao cho khách']];
 }
 
@@ -120,7 +122,7 @@ function vForm(){
       body+=fld('Số lượng'+(u?' ('+u+')':''),inp('l.'+i+'.qty',l.qty,{im:'decimal',ph:'0'}),1);
     }
     body+=fld('Đơn giá (đ/'+(u||'đv')+')',inp('l.'+i+'.price',l.price?fm(int(l.price)):'',{im:'numeric',ph:'0',cls:'fd-money'}))+'<div class="fd-f"><span>Thành tiền</span><b class="fd-big">'+fm(amt)+' đ</b></div>';
-    if(flow==='recv') body+=fld('Số LOT',inp('l.'+i+'.lot',l.lot,{ph:'Để trống thì tự sinh'}))+fld('Ngày sản xuất',inp('l.'+i+'.mfgDate',l.mfgDate,{type:'date'}))+fld('Hạn dùng',inp('l.'+i+'.expDate',l.expDate,{type:'date'}),BIZ.isChem(prod(l.productId)));
+    if(flow==='recv') body+=fld('Số LOT',inp('l.'+i+'.lot',l.lot,{ph:'Để trống thì tự sinh'}))+fld('Ngày sản xuất',inp('l.'+i+'.mfgDate',l.mfgDate,{type:'date'}))+fld('Hạn dùng',inp('l.'+i+'.expDate',l.expDate,{type:'date'}),BIZ.needExp(prod(l.productId)));
     if(isSell&&l.productId){ const av=availQty(l.productId,f.warehouseId), L=openL(l.productId,f.warehouseId), t=todayISO();
       const exp=L.filter(x=>x.expDate&&x.expDate<t), first=L[0];
       body+='<div class="fd-f w2"><div class="fd-av'+(q>av?' bad':'')+'">Tồn khả dụng: <b>'+fq(av)+' '+esc(u)+'</b>'+(first?' · LOT xuất trước: '+esc(first.lot)+(first.expDate?' (HSD '+fd(first.expDate)+')':''):'')+(q>av?'<br>Vượt tồn, phiếu sẽ không ghi sổ được.':'')
@@ -248,7 +250,7 @@ function check(flow,f,send){
   const L=f.lines.filter(l=>l.productId); if(!L.length) e.push('Chọn ít nhất một sản phẩm.');
   L.forEach((l,i)=>{ if(!(lineQty(flow,l)>0)) e.push('Dòng '+(f.lines.indexOf(l)+1)+': '+(flow==='buy'?'chưa có lần cân nào (hoặc trừ bì lớn hơn tổng cân).':'số lượng phải lớn hơn 0.')); });
   if(send){
-    if(flow==='recv'){ if(!String(f.invoiceNo||'').trim()) e.push('Nhập số hóa đơn GTGT.'); L.forEach(l=>{ if(BIZ.isChem(prod(l.productId))&&!l.expDate) e.push((prod(l.productId)||{}).name+': nhập hạn dùng in trên bao bì.'); }); }
+    if(flow==='recv'){ if(!String(f.invoiceNo||'').trim()) e.push('Nhập số hóa đơn GTGT.'); L.forEach(l=>{ if(BIZ.needExp(prod(l.productId))&&!l.expDate) e.push((prod(l.productId)||{}).name+': nhập hạn dùng in trên bao bì.'); }); }
     PHOTO[flow].filter(x=>x[2]).forEach(([c,l])=>{ if(!(PH[c]||[]).length) e.push('Chụp ảnh: '+l+'.'); });
   }
   return e;
@@ -291,7 +293,7 @@ Object.assign(ACT,{
   fdDoc:d=>{ const s=st(); s.open=s.open===d.a?null:d.a; render(); },
   fdSubmit:d=>{ const [k,id]=d.a.split('/'), doc=S.docs[k].find(x=>x.id===id); if(!doc||doc.status!=='DRAFT') return; const ve=validateDoc(S,k,doc); if(ve.length){ toast(ve[0],true); return; }
     const r=changeStatus(S,k,doc,'SUBMITTED',{user:me().name}); if(!r.ok){ toast(r.messages[0],true); return; } aud('Gửi duyệt',doc.no,'Nháp','Chờ duyệt','Hiện trường'); toast('Đã gửi duyệt '+doc.no); commit(); },
-  fdParty:()=>{ const s=st(), sell=s.flow==='sell', kinds=sell?(INP()?BIZ.CUS_KINDS_IN:['Nội địa','Xuất khẩu']):(INP()?BIZ.SUP_KINDS_IN:['Nhà vườn','Lái cá nhân','Hộ kinh doanh','Lái doanh nghiệp','Doanh nghiệp','Hợp tác xã']);
+  fdParty:()=>{ const s=st(), sell=s.flow==='sell', kinds=BIZ.withMember(sell?(INP()?BIZ.cusKinds():['Nội địa','Xuất khẩu']):(INP()?BIZ.supKinds():['Nhà vườn','Lái cá nhân','Hộ kinh doanh','Lái doanh nghiệp','Doanh nghiệp','Hợp tác xã']),sell);
     openModal({title:sell?'Thêm khách hàng':'Thêm người bán',html:'<div class="fg" style="grid-template-columns:1fr">'
       +'<div class="f"><label class="req">Họ tên / tên đơn vị</label><input id="fdpN" autocomplete="off"></div><div class="f"><label>Số điện thoại</label><input id="fdpP" inputmode="tel"></div>'
       +'<div class="f"><label>Loại</label><select id="fdpK">'+opt(kinds,kinds[0])+'</select></div>'

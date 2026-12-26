@@ -7,8 +7,9 @@ const short=n=>{ const a=Math.abs(n); return a>=1e9?(n/1e9).toFixed(a>=1e10?1:2)
 const tons=q=>q>=1000?(q/1000).toFixed(q>=1e5?0:1).replace('.',',')+' tấn':fq(q)+' kg';
 const pct=(a,b)=>b?Math.round(a/b*1000)/10:0;
 const tip=t=>' data-tip="'+esc(t)+'"';
-// Ngành phân bón, thuốc BVTV, vật tư nông nghiệp: đơn vị tính khác nhau nên tổng hợp theo giá trị, cảnh báo theo hạn dùng, giấy phép.
-const INP=()=>!!(window.BIZ&&BIZ.isInput());
+// Ngành phân bón, thuốc BVTV, vật tư nông nghiệp và FMCG: đơn vị tính khác nhau nên tổng hợp theo giá trị, cảnh báo theo hạn dùng, giấy phép.
+const INP=()=>!!(window.BIZ&&BIZ.isTrade()); // ngành mua bán có hóa đơn: vật tư nông nghiệp, FMCG
+const FM=()=>!!(window.BIZ&&BIZ.isFmcg());
 
 const PER=[['7','7 ngày'],['30','30 ngày'],['m','Tháng này'],['all','Toàn bộ']];
 function range(per){
@@ -75,17 +76,18 @@ function barsChart(ds,a,b,money){
 }
 
 /* ---- Cảnh báo riêng ngành phân bón, thuốc BVTV: hạn dùng LOT, hàng chậm luân chuyển, số đăng ký, giấy chứng nhận ---- */
-const SLOW_DAYS=180;
+const SLOW_DAYS=180, SLOW_FM=90; // hàng tiêu dùng nhanh quay vòng nhanh hơn
 function inputStock(add,lst,open,today,from,to,C){
+  const fmcg=FM(), slowD=fmcg?SLOW_FM:SLOW_DAYS, goExp=fmcg?'expiry':'layers';
   const wd=Math.max(1,+S.settings.expiryWarnDays||90), lim=addD(today,wd), uq=L=>fq(L.remaining)+' '+((prod(L.productId)||{}).unit||'');
   const exp=open.filter(L=>L.expDate&&L.expDate<today), soon=open.filter(L=>L.expDate&&L.expDate>=today&&L.expDate<=lim).sort((a,b)=>a.expDate<b.expDate?-1:1);
-  if(exp.length) add('bad','stock',exp.length+' LOT đã hết hạn dùng còn trong kho','Giá trị '+fm(exp.reduce((s,L)=>s+L.remainingValue,0))+' đ: '+lst(exp.map(L=>L.lot+' · '+((prod(L.productId)||{}).name||'')+' ('+uq(L)+')'))+'. Không được bán hàng hết hạn; tách riêng, liên hệ nhà cung cấp đổi trả hoặc lập phiếu hủy theo quy định.','layers');
-  if(soon.length) add('warn','stock',soon.length+' LOT hết hạn trong '+wd+' ngày tới','Giá trị '+fm(soon.reduce((s,L)=>s+L.remainingValue,0))+' đ: '+lst(soon.map(L=>L.lot+' (HSD '+fd(L.expDate)+')'))+'. Ưu tiên bán trước, đẩy chương trình cho đại lý hoặc đổi hàng với nhà cung cấp.','layers');
-  const noExp=open.filter(L=>!L.expDate&&BIZ.isChem(prod(L.productId)));
-  if(noExp.length) add('info','stock',noExp.length+' LOT phân bón, thuốc BVTV chưa ghi hạn dùng',lst(noExp.map(L=>L.lot))+'. Ghi hạn dùng trên phiếu nhập để hệ thống cảnh báo đúng hạn.','layers');
-  const slow=open.filter(L=>daysBetween(L.receiptDate,today)>SLOW_DAYS);
-  if(slow.length) add('warn','stock',slow.length+' LOT tồn trên '+SLOW_DAYS+' ngày','Giá trị '+fm(slow.reduce((s,L)=>s+L.remainingValue,0))+' đ: '+lst(slow.map(L=>L.lot+' ('+daysBetween(L.receiptDate,today)+' ngày)'))+'. Hàng chậm luân chuyển chiếm vốn, dễ quá mùa vụ.','layers');
-  const used=new Set(open.map(L=>L.productId)), act=S.products.filter(p=>p.status==='Active'&&BIZ.isChem(p)&&used.has(p.id));
+  if(exp.length) add('bad','stock',exp.length+' LOT đã hết hạn dùng còn trong kho','Giá trị '+fm(exp.reduce((s,L)=>s+L.remainingValue,0))+' đ: '+lst(exp.map(L=>L.lot+' · '+((prod(L.productId)||{}).name||'')+' ('+uq(L)+')'))+'. Không được bán hàng hết hạn; tách riêng, liên hệ nhà cung cấp đổi trả hoặc lập phiếu hủy theo quy định.',goExp);
+  if(soon.length) add('warn','stock',soon.length+' LOT hết hạn trong '+wd+' ngày tới','Giá trị '+fm(soon.reduce((s,L)=>s+L.remainingValue,0))+' đ: '+lst(soon.map(L=>L.lot+' (HSD '+fd(L.expDate)+')'))+'. Ưu tiên bán trước, đẩy chương trình cho '+(fmcg?'điểm bán':'đại lý')+' hoặc đổi hàng với nhà cung cấp.',goExp);
+  const noExp=open.filter(L=>!L.expDate&&BIZ.needExp(prod(L.productId)));
+  if(noExp.length) add('info','stock',noExp.length+(fmcg?' LOT chưa ghi hạn dùng':' LOT phân bón, thuốc BVTV chưa ghi hạn dùng'),lst(noExp.map(L=>L.lot))+'. Ghi hạn dùng trên phiếu nhập để hệ thống cảnh báo đúng hạn.'+(fmcg?' Hàng không có hạn dùng thì đánh dấu ở danh mục Sản phẩm.':''),goExp);
+  const slow=open.filter(L=>daysBetween(L.receiptDate,today)>slowD);
+  if(slow.length) add('warn','stock',slow.length+' LOT tồn trên '+slowD+' ngày','Giá trị '+fm(slow.reduce((s,L)=>s+L.remainingValue,0))+' đ: '+lst(slow.map(L=>L.lot+' ('+daysBetween(L.receiptDate,today)+' ngày)'))+'. Hàng chậm luân chuyển chiếm vốn, dễ '+(fmcg?'cận hạn':'quá mùa vụ')+'.','layers');
+  const used=new Set(open.map(L=>L.productId)), act=S.products.filter(p=>p.status==='Active'&&!fmcg&&BIZ.isChem(p)&&used.has(p.id));
   const noReg=act.filter(p=>!String(p.regNo||'').trim()), regOut=act.filter(p=>p.regExpiry&&p.regExpiry<today), regSoon=act.filter(p=>p.regExpiry&&p.regExpiry>=today&&p.regExpiry<=addD(today,60));
   if(regOut.length) add('bad','acc',regOut.length+' sản phẩm đang tồn đã hết hạn lưu hành',lst(regOut.map(p=>p.name+' ('+fd(p.regExpiry)+')'))+'. Kiểm tra quyết định gia hạn hoặc danh mục được phép sử dụng trước khi bán.','m/products');
   if(regSoon.length) add('warn','acc',regSoon.length+' sản phẩm sắp hết hạn lưu hành (60 ngày)',lst(regSoon.map(p=>p.name+' ('+fd(p.regExpiry)+')')),'m/products');
@@ -93,6 +95,7 @@ function inputStock(add,lst,open,today,from,to,C){
   const lay={}; allLayers(S).forEach(L=>{ lay[L.id]=L; }); const al=allAllocs(S);
   const bad=C.outs.filter(o=>al.some(a=>{ if(a.outboundId!==o.id) return false; const L=lay[a.layerId]; return !!(L&&L.expDate&&L.expDate<o.date); }));
   if(bad.length) add('bad','stock',bad.length+' phiếu xuất bán lấy hàng đã hết hạn',lst(bad.map(o=>o.no))+'. FIFO lấy LOT nhập sớm nhất; LOT hết hạn cần lập phiếu hủy hoặc trả nhà cung cấp trước khi xuất.','list/outbounds');
+  if(fmcg) return; // phần dưới là giấy phép buôn bán phân bón, thuốc BVTV
   const S2=S.settings, lic=[['licFert','licFertExp','phân bón'],['licPest','licPestExp','thuốc BVTV']];
   lic.forEach(([n,e,l])=>{ if(!String(S2[n]||'').trim()) return; const x=S2[e]; if(x&&x<today) add('bad','acc','Giấy chứng nhận đủ điều kiện buôn bán '+l+' đã hết hạn','Hết hạn '+fd(x)+'. Làm thủ tục cấp lại trước khi tiếp tục kinh doanh.','admin/settings'); else if(x&&x<=addD(today,90)) add('warn','acc','Giấy chứng nhận buôn bán '+l+' sắp hết hạn','Hết hạn '+fd(x)+'. Chuẩn bị hồ sơ cấp lại.','admin/settings'); });
   const hasP=S.products.some(p=>p.status==='Active'&&p.ptype==='Thuốc bảo vệ thực vật'), hasF=S.products.some(p=>p.status==='Active'&&p.ptype==='Phân bón');
@@ -154,7 +157,7 @@ function analyze(from,to){
   if(noId.length) add('bad','acc',noId.length+' người bán thiếu CCCD hoặc địa chỉ',lst(noId.map(s=>s.name))+'. Bảng kê 02 thiếu thông tin người bán dễ bị loại chi phí.','m/suppliers');
   const noBk=bk.filter(d=>!d.bkNo), noInv=C.rcs.filter(d=>!isBk(d)&&!d.invoiceNo);
   if(noBk.length) add('warn','acc',noBk.length+' phiếu nhập chưa ghi số bảng kê',lst(noBk.map(d=>d.no)),'list/receipts');
-  if(noInv.length) add(inp?'bad':'warn','acc',noInv.length+(inp?' phiếu nhập chưa có số hóa đơn GTGT':' phiếu nhập có hóa đơn nhưng thiếu số hóa đơn'),lst(noInv.map(d=>d.no))+(inp?'. Vật tư nông nghiệp phải có hóa đơn đầu vào để khấu trừ thuế và chứng minh nguồn gốc hàng.':'. Bổ sung để đối chiếu hóa đơn đầu vào.'),'list/receipts');
+  if(noInv.length) add(inp?'bad':'warn','acc',noInv.length+(inp?' phiếu nhập chưa có số hóa đơn GTGT':' phiếu nhập có hóa đơn nhưng thiếu số hóa đơn'),lst(noInv.map(d=>d.no))+(inp?'. '+(FM()?'Hàng hóa':'Vật tư nông nghiệp')+' phải có hóa đơn đầu vào để khấu trừ thuế và chứng minh nguồn gốc hàng.':'. Bổ sung để đối chiếu hóa đơn đầu vào.'),'list/receipts');
   const stale=pendingDocs().filter(x=>daysBetween(x.d.date,today)>2).map(x=>x.d.no);
   if(stale.length) add('warn','acc',stale.length+' chứng từ chưa ghi sổ quá 2 ngày',lst(stale)+(SIM?'. Số liệu đang xem đã tạm tính các chứng từ này, nhưng sổ kho và công nợ thật thì chưa.':'. Tồn kho, giá vốn và công nợ chưa phản ánh các chứng từ này.'),'list/receipts');
   if(SIM){
@@ -248,7 +251,7 @@ function build(base){
     +card({ic:'chart',l:'Lãi gộp',v:short(C.gp)+' đ',s:'Biên '+String(mg).replace('.',',')+'% doanh thu',cls:C.gp<0?'neg':'',d:delta(C.gp,P.gp),go:'list/outbounds'})
     +card({ic:'in',l:'Mua vào',v:short(C.vIn)+' đ',s:C.rcs.length+' phiếu nhập',d:delta(C.vIn,P.vIn),sp:spark(inV,'i'),go:'list/receipts'})
     +card({ic:'users',l:'Khách mua hàng',v:String(nCus),s:'Bình quân '+(C.outs.length?short(C.rev/C.outs.length)+' đ/đơn':'—'),d:delta(nCus,pCus),go:'m/customers'})
-    +card({ic:'flag',l:'Hàng sắp / đã hết hạn',v:String(soonL.length)+' LOT',s:(expL.length?expL.length+' LOT đã hết hạn · ':'')+short(soonL.reduce((s,L)=>s+L.remainingValue,0))+' đ trong '+wdN+' ngày',cls:expL.length?'neg':soonL.length?'warn':'',go:'layers'})
+    +card({ic:'flag',l:'Hàng sắp / đã hết hạn',v:String(soonL.length)+' LOT',s:(expL.length?expL.length+' LOT đã hết hạn · ':'')+short(soonL.reduce((s,L)=>s+L.remainingValue,0))+' đ trong '+wdN+' ngày',cls:expL.length?'neg':soonL.length?'warn':'',go:FM()?'expiry':'layers'})
     +card({ic:'box',l:SIM?'Tồn kho tạm tính':'Tồn kho hiện tại',v:short(stV)+' đ',s:open.length+' LOT · '+new Set(open.map(L=>L.productId)).size+' sản phẩm',go:'stock'})
     +(dd?card({ic:'users',l:'Phải thu khách',v:short(dd.ar.bal)+' đ',s:dd.ar.over>0?'Quá hạn '+short(dd.ar.over)+' đ':'Không có quá hạn',cls:dd.ar.over>0?'warn':'',go:'debt/receivable'})
         +card({ic:'coin',l:'Phải trả NCC',v:short(dd.ap.bal)+' đ',s:dd.ap.over>0?'Quá hạn '+short(dd.ap.over)+' đ':'Không có quá hạn',cls:dd.ap.over>0?'warn':'',go:'debt/payable'}):'')
