@@ -1,0 +1,81 @@
+---
+// Roadmap, chỉ có trong khu vực Superadmin (middleware kiểm tra phiên và quyền trước khi trả trang). Trang không gọi API: nội dung nằm sẵn trong HTML.
+import Base from '../../layouts/Base.astro';
+import SuperTop from '../../components/SuperTop.astro';
+import { MO_RONG, DA_XONG, THAM_KHAO } from '../../../functions/_lib/quy-trinh/content-chung.js';
+import { NGANH } from '../../../functions/_lib/quy-trinh/content-nganh.js';
+import { NXT, NO } from '../../../functions/_lib/quy-trinh/content-so.js';
+
+type F = { nhom: string; uu: number; ng: string[]; t: string; nay: string; sau: string; lo: string };
+type Tram = { id: string; ten: string; ngan?: string; tram: { t: string; ext?: string[] }[] };
+const ds = Object.entries(MO_RONG as Record<string, F>), ten = Object.fromEntries((NGANH as Tram[]).map((n) => [n.id, n.ngan]));
+const UU = [[1, 'Nên làm trước'], [2, 'Làm tiếp theo'], [3, 'Khi quy mô lớn']] as const;
+// Đề xuất này thuộc bước nào của trang quy trình
+const buoc = (k: string) => ([...NGANH, NXT, NO] as Tram[]).flatMap((n) => n.tram.flatMap((t, i) => (t.ext?.includes(k) ? [`${n.ngan || n.ten}, bước ${i + 1}: ${t.t}`] : [])));
+---
+<Base title="Superadmin · Roadmap">
+  <SuperTop active="roadmap" />
+  <main class="page">
+    <div class="page-h">
+      <div><h1>Roadmap sf-warehouse</h1><p>Phần sắp tới là đề xuất, xếp theo mức cần thiết, chưa chốt ngày. Chỉ tài khoản Superadmin có quyền mới mở được trang này.</p></div>
+    </div>
+
+    <section class="card">
+      <div class="card-h"><h2>Sắp tới <span class="muted" id="cnt" aria-live="polite">{ds.length} đề xuất</span></h2>
+        <div class="rm-f" role="group" aria-label="Lọc theo loại kho"><button type="button" class="btn sm" data-ng="*" aria-pressed="true">Tất cả</button>{NGANH.map((n) => <button type="button" class="btn sm" data-ng={n.id} aria-pressed="false">{n.ngan}</button>)}</div>
+      </div>
+      <div class="rm-c">
+        {UU.map(([u, nhan]) => (
+          <div><h3>{nhan}</h3>
+            {ds.filter(([, f]) => f.uu === u).map(([k, f]) => (
+              <details id={k} data-n={f.ng.join(' ')}>
+                <summary><b>{f.t}</b><small>{[...new Set([f.nhom, f.ng[0] === '*' ? 'Mọi loại kho' : f.ng.map((i) => ten[i]).join(', ')])].join(' · ')}</small></summary>
+                <dl><dt>Hôm nay</dt><dd>{f.nay}</dd><dt>Thêm vào</dt><dd>{f.sau}</dd><dt>Lợi ích</dt><dd>{f.lo}</dd><dt>Dùng ở</dt><dd>{buoc(k).map((b) => <span>{b}</span>)}</dd></dl>
+              </details>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>Học gì từ phần mềm khác</h2><small class="muted">Tra từ trang giới thiệu của từng hãng ngày 26/12/2026, chưa dùng thử từng phần mềm</small></div>
+      <div class="rm-p">
+        {THAM_KHAO.map((p) => (
+          <article><h3>{p.ten}</h3><dl><dt>Điểm mạnh</dt><dd>{p.manh}</dd><dt>Không làm theo</dt><dd>{p.bo}</dd><dt>Đưa vào roadmap</dt><dd>{p.hoc.map((k: string) => <a href={'#' + k}>{(MO_RONG as Record<string, F>)[k].t}</a>)}</dd><dt>Nguồn</dt><dd>{p.nguon.map(([t, u]) => <a href={u} target="_blank" rel="noopener">{t}</a>)}</dd></dl></article>
+        ))}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>Đã phát hành</h2></div>
+      <div class="tw"><table class="t rm-t"><thead><tr><th>Bản</th><th>Nội dung</th><th>Có gì mới</th></tr></thead><tbody>{DA_XONG.map(([a, b, c]) => <tr><td class="muted">{a}</td><td><b>{b}</b></td><td>{c}</td></tr>)}</tbody></table></div>
+    </section>
+  </main>
+</Base>
+
+<script>
+  const items = [...document.querySelectorAll<HTMLDetailsElement>('.rm-c details')], btns = [...document.querySelectorAll<HTMLButtonElement>('[data-ng]')];
+  function filter(g: string) {
+    btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ng === g)));
+    items.forEach((d) => { const n = d.dataset.n!.split(' '); d.hidden = g !== '*' && !n.includes('*') && !n.includes(g); });
+    document.getElementById('cnt')!.textContent = items.filter((d) => !d.hidden).length + ' đề xuất';
+  }
+  btns.forEach((b) => b.addEventListener('click', () => filter(b.dataset.ng!)));
+  // Bấm từ phần so sánh, hoặc mở link có #mục: hiện và mở đúng đề xuất
+  const jump = () => { const d = items.find((x) => '#' + x.id === location.hash); if (!d) return; filter('*'); d.open = true; d.scrollIntoView({ block: 'center' }); };
+  addEventListener('hashchange', jump); jump();
+</script>
+
+<style is:global>
+  .rm-f{display:flex;flex-wrap:wrap;gap:6px} .rm-f [aria-pressed="true"]{background:var(--blue-600);border-color:var(--blue-600);color:#fff}
+  .card-h h2 .muted{font-weight:400;font-size:13.5px;margin-left:6px}
+  .rm-c{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:18px;align-items:start} .rm-c h3{font-size:15px;margin:0 0 10px}
+  .rm-c details{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;scroll-margin:80px} .rm-c details[open]{border-color:var(--blue-600)} .rm-c details[hidden]{display:none}
+  .rm-c summary{padding:10px 12px;cursor:pointer;list-style:none;border-radius:10px} .rm-c summary::-webkit-details-marker{display:none} .rm-c summary:hover{background:var(--surface-2)} .rm-c summary:focus-visible{outline:2px solid var(--blue-600)}
+  .rm-c summary b{display:block;font-weight:600;font-size:14.5px;line-height:1.4} .rm-c summary small{color:var(--muted);font-size:12.5px}
+  .rm-c dl,.rm-p dl{margin:0;font-size:14px;line-height:1.5} .rm-c dl{padding:0 12px 12px} .rm-c dt,.rm-p dt{color:var(--muted);font-size:12.5px;margin-top:8px} .rm-c dd,.rm-p dd{margin:0} .rm-c dd span,.rm-p dd a{display:block}
+  .rm-p{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:18px} .rm-p article{border:1px solid var(--line);border-radius:10px;padding:14px 16px} .rm-p h3{font-size:16px;margin:0}
+  .rm-p a{color:var(--blue-700)} .rm-t td{white-space:normal;vertical-align:top}
+  @media(max-width:900px){.rm-c,.rm-p{grid-template-columns:1fr}}
+</style>

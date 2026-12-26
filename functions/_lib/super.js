@@ -17,5 +17,5 @@ export const superCan = (acc, p) => !!acc && (acc.isOwner || (p !== 'owner' && a
 export const superSees = (acc, tid) => !!acc && (acc.isOwner || acc.allTenants || acc.tenants.includes(+tid));
 
 // Khu vực cần quyền riêng (trang và API). API doanh nghiệp tự kiểm tra theo từng việc.
-const AREAS = [[/^\/(api\/)?super\/(system|logs|push)(\/|$)/, 'system'], [/^\/(api\/)?super\/quy-trinh(\/|$)/, 'guide'], [/^\/(api\/)?super\/staff(\/|$)/, 'owner']];
+const AREAS = [[/^\/(api\/)?super\/(system|logs|push)\b/, 'system'], [/^\/(api\/)?super\/(quy-trinh|roadmap)\b/, 'guide'], [/^\/(api\/)?super\/staff\b/, 'owner']];
 export const areaPerm = (path) => (AREAS.find(([re]) => re.test(path)) || [])[1] || null;
