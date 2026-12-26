@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.28.0',
+    date: '2026-12-26',
+    title: 'Xem chứng từ ngay trên trang, link tệp được mã hóa',
+    changes: [
+      'Bấm vào ảnh hoặc PDF đính kèm là xem ngay trên trang: phóng to, xoay, chuyển tệp trước và sau, tải về. Áp dụng cho chứng từ, tệp chờ lưu và Kho lưu trữ.',
+      'Link tệp đính kèm được mã hóa theo phiên đăng nhập. Chép link sang máy khác, tài khoản khác hoặc dùng sau khi đăng xuất đều không mở được. Trình duyệt không lưu lại tệp.',
+      'API: trường url của tệp đính kèm nay trỏ về trang chứng từ trong phần mềm.',
+    ],
+  },
+  {
     version: '2.27.3',
     date: '2026-12-26',
     title: 'Biểu tượng riêng cho từng loại kho và loại hình',
