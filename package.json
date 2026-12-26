@@ -9,7 +9,7 @@
     "astro": "astro",
     "db:migrate:local": "wrangler d1 migrations apply sf-warehouse --local",
     "db:migrate": "wrangler d1 migrations apply sf-warehouse --remote",
-    "test": "esbuild test/webpush.test.js --bundle --platform=node --format=esm --log-level=warning --outfile=.wrangler/test/webpush.test.mjs && node --test .wrangler/test/webpush.test.mjs test/draftsim.test.js",
+    "test": "esbuild test/webpush.test.js --bundle --platform=node --format=esm --log-level=warning --outfile=.wrangler/test/webpush.test.mjs && node --test .wrangler/test/webpush.test.mjs test/draftsim.test.js test/quy-trinh.test.js",
     "deploy": "npm run build && wrangler pages deploy",
     "build:kyso": "esbuild src/kyso/browser-crypto.js --bundle --format=esm --minify --outfile=public/app/kyso/kyso-crypto.js && node scripts/copy-pdfjs.mjs",
     "build:pdf": "esbuild src/bk02/pdf.js --bundle --format=esm --minify --outfile=public/app/bk02-pdf.js && esbuild src/docs/pdf.js --bundle --format=esm --minify --outfile=public/app/doc-pdf.js",
@@ -30,7 +30,7 @@
     "node-forge": "^1.4.5",
     "pdf-lib": "^1.17.1"
   },
-  "version": "2.25.0",
+  "version": "2.26.0",
   "engines": {
     "node": ">=22.23.4"
   },

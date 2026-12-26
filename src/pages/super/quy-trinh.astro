@@ -1,0 +1,117 @@
+---
+import Base from '../../layouts/Base.astro';
+import Logo from '../../components/Logo.astro';
+---
+<Base title="Superadmin · Trang quy trình">
+  <header class="top">
+    <a href="/super" class="brand"><Logo /><div><b>Salefronts</b><small>Superadmin</small></div></a>
+    <nav aria-label="Điều hướng"><a href="/super">Doanh nghiệp</a><a href="/super/system">Hệ thống &amp; phiên bản</a><a href="/super/quy-trinh" class="on" aria-current="page">Trang quy trình</a></nav>
+    <span class="sp"></span>
+    <div class="who">
+      <span class="av">S</span>
+      <span class="txt"><b id="whoName">Superadmin</b><small>Quản lý hệ thống</small></span>
+      <button class="btn sm" id="logoutBtn" type="button">Đăng xuất</button>
+    </div>
+  </header>
+  <main class="page">
+    <div class="page-h">
+      <div><h1>Trang quy trình</h1><p>Giải thích bằng hình quy trình nhà máy, kho trái cây tươi, FMCG, thuốc bảo vệ thực vật, nhập xuất tồn và công nợ. Gửi link kèm mã PIN cho người chưa có tài khoản.</p></div>
+      <div class="toolbar"><a class="btn p" href="/quy-trinh" target="_blank" rel="noopener">Mở trang quy trình</a></div>
+    </div>
+
+    <section class="card">
+      <div class="card-h"><h2>Link công khai</h2><span id="state" class="pill">Đang tải…</span></div>
+      <div class="card-b">
+        <div class="field"><label for="link">Link gửi cho người xem</label>
+          <div class="qt-row"><input class="input" id="link" readonly /><button class="btn" id="copy" type="button">Sao chép</button><button class="btn" id="toggle" type="button" hidden></button></div>
+          <small id="info"></small>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2 id="pinTitle">Mã PIN</h2></div>
+      <div class="card-b">
+        <form id="f" novalidate>
+          <div class="alert bad" id="err" role="alert"></div>
+          <div class="field"><label for="pin">Mã PIN mới</label>
+            <div class="qt-row"><input class="input" id="pin" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="50" aria-describedby="pinHint" /><button class="btn p" id="save" type="submit">Lưu mã PIN</button></div>
+            <small id="pinHint">6 đến 50 ký tự, dùng được chữ, số và ký hiệu, có phân biệt chữ hoa với chữ thường. Hãy ghi lại trước khi lưu: hệ thống chỉ giữ bản mã hóa nên không xem lại được. Đổi PIN thì người đang xem phải nhập lại.</small>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>Góp ý của người xem</h2><span id="fbCnt" class="pill"></span></div>
+      <div id="fbRows"><p class="empty">Đang tải…</p></div>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .qt-row{display:flex;flex-wrap:wrap;gap:8px}
+  .qt-row .input{flex:1 1 220px;max-width:460px}
+  .card + .card{margin-top:16px}
+  #fbRows :global(article){padding:16px 18px;border-top:1px solid var(--line)}
+  #fbRows :global(.fb-t){display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+  #fbRows :global(.fb-c){white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 12px;max-width:80ch}
+  #fbRows :global(.done .fb-c){color:var(--muted)}
+</style>
+
+<script>
+  import { api, esc, fmtTime, toast } from '../../lib/client';
+
+  type Feedback = { id: number; at: string; name: string; company: string; phone: string; content: string; page: string | null; done_at: string | null; done_by: string | null };
+  type Share = { feedback: Feedback[]; total: number; open: number; hasPin: boolean; enabled: boolean; opens: number; lastOpenAt?: string | null; updatedAt?: string };
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const URL_API = '/api/super/quy-trinh', msg = (e: unknown) => (e instanceof Error ? e.message : 'Lỗi');
+  let cur: Share;
+
+  function render(s: Share) {
+    cur = s;
+    $('state').className = 'pill ' + (s.enabled ? 'ok' : 'warn');
+    $('state').textContent = s.enabled ? 'Đang mở' : s.hasPin ? 'Đang tắt' : 'Chưa đặt PIN';
+    $('toggle').hidden = !s.hasPin; $('toggle').textContent = s.enabled ? 'Tắt link' : 'Bật link';
+    $('pinTitle').textContent = s.hasPin ? 'Đổi mã PIN' : 'Đặt mã PIN';
+    $('info').textContent = !s.hasPin ? 'Link chỉ mở sau khi bạn đặt mã PIN ở bên dưới.'
+      : `Số lần nhập đúng PIN: ${s.opens}` + (s.lastOpenAt ? `, gần nhất ${fmtTime(s.lastOpenAt)}` : '') + `. Cài đặt đổi lần cuối: ${fmtTime(s.updatedAt)}.`;
+    $('fbCnt').className = 'pill ' + (s.open ? 'warn' : 'ok');
+    $('fbCnt').textContent = s.open ? s.open + ' chưa xử lý' : s.total ? 'Đã xử lý hết' : 'Chưa có';
+    $('fbRows').innerHTML = s.feedback.map((f) => `<article class="${f.done_at ? 'done' : ''}">
+      <div class="fb-t"><b>${esc(f.name)}</b><span>${esc(f.company)}</span><a href="tel:${esc(f.phone.replace(/[^\d+]/g, ''))}">${esc(f.phone)}</a><small class="muted">${fmtTime(f.at)}${f.page ? ' · ' + esc(f.page) : ''}</small></div>
+      <p class="fb-c">${esc(f.content)}</p>
+      <button class="btn sm" type="button" data-fb="${f.id}" data-act="${f.done_at ? 'open' : 'done'}">${f.done_at ? 'Mở lại' : 'Đánh dấu đã xử lý'}</button> <button class="btn sm" type="button" data-fb="${f.id}" data-act="delete">Xóa</button>
+    </article>`).join('') + (s.total > s.feedback.length ? `<p class="empty">Đang hiện ${s.feedback.length} trong ${s.total} góp ý. Xóa bớt góp ý cũ để thấy phần còn lại.</p>` : '') || '<p class="empty">Chưa có góp ý nào.</p>';
+  }
+
+  $<HTMLInputElement>('link').value = location.origin + '/quy-trinh';
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($<HTMLInputElement>('link').value); toast('Đã sao chép link'); }
+    catch { $<HTMLInputElement>('link').select(); toast('Trình duyệt không cho sao chép. Hãy bấm Ctrl+C hoặc Cmd+C.', true); }
+  });
+  $('toggle').addEventListener('click', async () => {
+    const b = $<HTMLButtonElement>('toggle'); b.disabled = true;
+    try { render(await api<Share>(URL_API, { body: { enabled: !cur.enabled } })); toast(cur.enabled ? 'Đã bật link' : 'Đã tắt link'); }
+    catch (e) { toast(msg(e), true); }
+    b.disabled = false;
+  });
+  $('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pin = $<HTMLInputElement>('pin'), b = $<HTMLButtonElement>('save'); $('err').textContent = ''; b.disabled = true;
+    try { render(await api<Share>(URL_API, { body: { pin: pin.value.trim() } })); pin.value = ''; toast('Đã lưu mã PIN, link đang mở'); }
+    catch (ex) { $('err').textContent = msg(ex); pin.focus(); }
+    b.disabled = false;
+  });
+  $('fbRows').addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-fb]');
+    if (!b || (b.dataset.act === 'delete' && !confirm('Xóa hẳn góp ý này? Không khôi phục được.'))) return;
+    b.disabled = true;
+    try { render(await api<Share>(URL_API, { body: { feedback: +b.dataset.fb!, action: b.dataset.act } })); }
+    catch (ex) { toast(msg(ex), true); b.disabled = false; }
+  });
+  $('logoutBtn').addEventListener('click', async () => { try { await api('/api/super/logout', { method: 'POST' }); } catch { /* vẫn về trang đăng nhập */ } location.href = '/super/login'; });
+
+  api<{ account: { email: string } }>('/api/super/me').then((r) => { $('whoName').textContent = r.account.email; }).catch(() => {});
+  api<Share>(URL_API).then(render).catch((e) => { $('state').textContent = 'Lỗi'; toast(msg(e), true); });
+</script>

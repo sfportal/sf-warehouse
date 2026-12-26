@@ -120,6 +120,7 @@ src/data/changelog.ts          # Nhật ký thay đổi (thêm mục mới khi p
 functions/_middleware.js       # Bắt buộc đăng nhập cho mọi trang/API, chống CSRF
 functions/api/auth/[action].js # status, login, logout, me, setup, password
 functions/api/accounts/        # API quản trị tài khoản (cần quyền Cấu hình)
+functions/quy-trinh.js         # Trang quy trình ở /quy-trinh, khóa bằng PIN, nhận góp ý; nội dung: functions/_lib/quy-trinh/ (content-*.js là chữ và số, hinh.js là hình); đặt PIN ở /super/quy-trinh
 functions/api/versions/        # API phiên bản & bản lưu dữ liệu
 functions/api/rpc/[fn].js      # Đọc/ghi dữ liệu kho, kiểm tra quyền phía máy chủ
 migrations/                    # Bảng D1: mi_state, mi_state_backups, accounts, sessions, account_log
