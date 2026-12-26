@@ -6,7 +6,7 @@
 //   DELETE /api/apikeys/:id             xóa key đã thu hồi
 //   GET    /api/apikeys/log[?key&limit] nhật ký gọi API / MCP gần đây
 import { json, fail, readJson } from '../../_lib/auth.js';
-import { requireAdmin, handle, HttpErr, logAccount } from '../../_lib/admin.js';
+import { requireAdmin, requireExport, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 import { ensureState } from '../../_lib/store.js';
 import { SCOPES, newKey, parseScopes } from '../../_lib/apikeys.js';
 
@@ -42,7 +42,7 @@ export const onRequest = handle(async (context) => {
     const r = await db.prepare(`SELECT ${cols} FROM api_keys WHERE tenant_id = ? ORDER BY status = 'Active' DESC, id DESC`).bind(tid).all();
     const stats = await db.prepare("SELECT COUNT(*) AS n, SUM(status >= 400) AS errors FROM api_log WHERE tenant_id = ? AND at > datetime('now', '-1 day')").bind(tid).first();
     return json({ keys: (r.results || []).map(view), scopes: SCOPES, warehouses: (cur.state.warehouses || []).map((w) => ({ id: w.id, code: w.code, name: w.name })),
-      origin: new URL(request.url).origin, last24h: { calls: (stats && stats.n) || 0, errors: (stats && stats.errors) || 0 } });
+      canExport: s.canExport, origin: new URL(request.url).origin, last24h: { calls: (stats && stats.n) || 0, errors: (stats && stats.errors) || 0 } });
   }
 
   if (p0 === 'log' && m === 'GET') {
@@ -54,6 +54,9 @@ export const onRequest = handle(async (context) => {
       .bind(...(key ? [tid, key, limit] : [tid, limit])).all();
     return json({ items: r.results || [] });
   }
+
+  // Key đọc được toàn bộ dữ liệu nên đi theo quyền xuất dữ liệu; key đã cấp vẫn chạy, thu hồi và xóa thì luôn được.
+  if ((!p0 && m === 'POST') || (p0 && m === 'PATCH')) { const no = requireExport(context); if (no) return no; }
 
   if (!p0 && m === 'POST') {
     const b = (await readJson(request)) || {};

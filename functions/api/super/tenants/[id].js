@@ -1,4 +1,4 @@
-// PATCH /api/super/tenants/:id → đổi tên, ghi chú, tạm ngừng / mở lại, đặt lại mật khẩu hoặc thêm chủ doanh nghiệp
+// PATCH /api/super/tenants/:id → đổi tên, ghi chú, tạm ngừng / mở lại, bật / tắt quyền xuất dữ liệu, đặt lại mật khẩu hoặc thêm chủ doanh nghiệp
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, OWNER_ID } from '../../../_lib/auth.js';
 import { handle, HttpErr, logAccount } from '../../../_lib/admin.js';
 
@@ -25,6 +25,12 @@ export const onRequestPatch = handle(async (context) => {
   if (sets.length) {
     sets.push("updated_at = datetime('now')");
     stmts.push(db.prepare(`UPDATE tenants SET ${sets.join(', ')} WHERE id = ?`).bind(...binds, t.id));
+  }
+  if (b.dataExport !== undefined) {
+    if (typeof b.dataExport !== 'boolean') throw new HttpErr(400, 'Giá trị quyền xuất dữ liệu không hợp lệ.');
+    stmts.push(db.prepare(`INSERT INTO tenant_integrations (tenant_id, kind, config, updated_by, updated_at) VALUES (?, 'data_export', ?, ?, datetime('now'))
+      ON CONFLICT(tenant_id, kind) DO UPDATE SET config = excluded.config, updated_by = excluded.updated_by, updated_at = excluded.updated_at`).bind(t.id, b.dataExport ? 'on' : 'off', by));
+    notes.push((b.dataExport ? 'bật' : 'tắt') + ' quyền xuất dữ liệu');
   }
   if (b.status === 'Suspended') stmts.push(db.prepare('DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE tenant_id = ?)').bind(t.id));
 

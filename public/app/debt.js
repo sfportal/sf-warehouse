@@ -176,7 +176,7 @@ function vBk02(){
   const rows=bkRows(m);
   const tq=rows.reduce((s,r)=>s+r.qty,0), tv=rows.reduce((s,r)=>s+r.amt,0);
   return head('Bảng kê 02 – hàng mua không có hóa đơn','Tổng hợp hàng mua của nhà vườn và lái cá nhân (người bán không có hóa đơn) theo tháng, làm căn cứ ghi nhận chi phí. Đối chiếu biểu mẫu với kế toán trước khi nộp.',
-      '<button class="btn" data-act="bkExport">'+ico('dl')+'Tải Excel</button><button class="btn" data-act="bkPdf" data-a="dl">'+ico('dl')+'Tải PDF</button><button class="btn p" data-act="bkPdf" data-a="sign">'+ico('check')+'Gửi sang Ký số</button>')
+      expBtn('','','bkExport','Tải Excel')+'<button class="btn" data-act="bkPdf" data-a="dl">'+ico('dl')+'Tải PDF</button><button class="btn p" data-act="bkPdf" data-a="sign">'+ico('check')+'Gửi sang Ký số</button>')
    +'<div class="panel"><div class="ph"><h2>Tháng</h2><select data-ui="debt.bkm">'+opt(months.length?months:[m],m)+'</select><span class="sp"></span><span class="hint">'+rows.length+' dòng · '+fq(tq)+' kg · '+money(tv)+'</span></div>'
    +'<div class="tw"><table class="t"><thead><tr><th>STT</th><th>Ngày mua</th><th>Người bán</th><th>Địa chỉ</th><th>CCCD</th><th>Tên hàng</th><th class="n">Số lượng (kg)</th><th class="n">Đơn giá</th><th class="n">Thành tiền</th><th>Phiếu nhập</th></tr></thead><tbody>'
    +(rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+fd(r.date)+'</td><td><b>'+esc(r.name)+'</b><div class="hint">'+esc(r.kind)+'</div></td><td>'+esc(r.address)+'</td><td>'+esc(r.idNo)+'</td><td>'+esc(r.item)+'</td><td class="n">'+fq(r.qty)+'</td><td class="n">'+fm(r.price)+'</td><td class="n">'+fm(r.amt)+'</td><td>'+docLk('receipts',r.docId,r.docNo)+(r.bkNo?'<div class="hint">BK '+esc(r.bkNo)+'</div>':'')+'</td></tr>').join('')||'<tr><td colspan="10">'+empty('Không có hàng mua không hóa đơn trong tháng','')+'</td></tr>')
@@ -319,7 +319,7 @@ Object.assign(ACT,{
     openModal({title:'Hủy '+p.no,html:'<p>Hủy phiếu '+esc(p.no)+' ('+fm(p.amount)+' đ, '+esc(partyName(p))+')? Công nợ sẽ được tính lại. Phiếu vẫn được giữ trong danh sách với trạng thái Đã hủy.</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Hủy phiếu',cls:'d',fn:()=>{ p.status='CANCELLED'; p.cancelledBy=me().name; p.cancelledAt=new Date().toISOString(); aud('Hủy phiếu thu/chi',p.no,fm(p.amount),'Đã hủy',''); UI.modal=null; toast('Đã hủy '+p.no); commit(); }}]}); },
   bkPdf:d=>bkPdfDialog(d.a,d.b),
   bkPdfGo:d=>bkPdfGo(d.a),
-  bkExport:()=>{ const m=bkMonth(); const rows=bkRows(m); const v=bkInfo();
+  bkExport:()=>{ if(noExport()) return; const m=bkMonth(); const rows=bkRows(m); const v=bkInfo();
     if(typeof XLSX==='undefined'){ toast('Chưa tải được thư viện Excel.',true); return; }
     // Bố cục theo Mẫu số 02/TNDN (Thông tư 20/2026/TT-BTC)
     const aoa=[[v.formCode+'\n'+v.formNote],[],['BẢNG KÊ THU MUA HÀNG HÓA, DỊCH VỤ\nKHÔNG CÓ HÓA ĐƠN'],['(Tháng '+m.slice(5)+' năm '+m.slice(0,4)+')'],[],

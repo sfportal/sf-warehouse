@@ -25,9 +25,10 @@ import Logo from '../../components/Logo.astro';
         <h2>Danh sách doanh nghiệp</h2>
         <div class="toolbar"><input class="input" id="q" type="search" placeholder="Tìm mã, tên, email…" aria-label="Tìm kiếm" /></div>
       </div>
+      <p class="muted" style="margin:0;padding:0 18px 14px;font-size:13.5px">Quyền xuất dữ liệu gồm xuất CSV, Excel, tải bản sao lưu và tạo API key. Doanh nghiệp mới mặc định tắt. Người đang mở phần mềm thấy thay đổi sau khi tải lại trang.</p>
       <div class="tw"><table class="t">
-        <thead><tr><th>Mã</th><th>Doanh nghiệp</th><th>Chủ doanh nghiệp</th><th class="n">Tài khoản</th><th>Dữ liệu cập nhật</th><th>Trạng thái</th><th></th></tr></thead>
-        <tbody id="rows"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody>
+        <thead><tr><th>Mã</th><th>Doanh nghiệp</th><th>Chủ doanh nghiệp</th><th class="n">Tài khoản</th><th>Dữ liệu cập nhật</th><th>Trạng thái</th><th>Xuất dữ liệu</th><th></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="8" class="empty">Đang tải…</td></tr></tbody>
       </table></div>
     </section>
   </main>
@@ -45,7 +46,7 @@ import Logo from '../../components/Logo.astro';
 <script>
   import { api, esc, fmtTime, toast, bindPwToggles } from '../../lib/client';
 
-  type T = { id: number; code: string; name: string; status: string; note: string | null; created_at: string; accounts: number; owners: string | null; last_login_at: string | null; rev: number | null; data_updated_at: string | null; bytes: number | null };
+  type T = { id: number; code: string; name: string; status: string; note: string | null; created_at: string; accounts: number; owners: string | null; last_login_at: string | null; rev: number | null; data_updated_at: string | null; bytes: number | null; data_export: number };
   let LIST: T[] = [];
   const $ = (id: string) => document.getElementById(id)!;
   const dlg = $('dlg') as HTMLDialogElement;
@@ -80,8 +81,9 @@ import Logo from '../../components/Logo.astro';
       <td class="n">${t.accounts}${t.api_keys || t.api_calls ? `<br><small class="muted" title="API key đang hoạt động · số lần gọi API / MCP 30 ngày qua${t.api_last ? ' · dùng gần nhất ' + fmtTime(t.api_last) : ''}">API: ${t.api_keys} key · ${t.api_calls} lần/30 ngày</small>` : ''}</td>
       <td class="muted">${fmtTime(t.data_updated_at)}${t.last_login_at ? `<br><small>Đăng nhập: ${fmtTime(t.last_login_at)}</small>` : ''}</td>
       <td>${t.status === 'Active' ? '<span class="pill ok">Hoạt động</span>' : '<span class="pill bad">Tạm ngừng</span>'}</td>
+      <td><button type="button" class="sw" role="switch" aria-checked="${!!t.data_export}" data-act="export" data-id="${t.id}" aria-label="Quyền xuất dữ liệu của ${esc(t.code)}"><i></i><span>${t.data_export ? 'Bật' : 'Tắt'}</span></button></td>
       <td class="n acts-cell">${t.status === 'Active' ? `<select class="input enter-sel" data-enter="${t.id}" aria-label="Vào nhanh doanh nghiệp ${esc(t.code)}"><option value="">Vào nhanh…</option><option value="dashboard">Bảng tổng quan</option><option value="receipts">Phiếu nhập</option><option value="outbounds">Phiếu xuất</option><option value="debt">Công nợ</option><option value="container">Lãi lỗ container</option><option value="audit">Nhật ký</option><option value="accounts">Nhân sự & tài khoản</option><option value="versions">Phiên bản dữ liệu</option></select>` : ''} <button class="btn sm" data-act="edit" data-id="${t.id}">Sửa</button> <button class="btn sm" data-act="owner" data-id="${t.id}">Mật khẩu chủ</button> <button class="btn sm" data-act="sample" data-id="${t.id}">Dữ liệu mẫu</button> ${t.status === 'Active' ? `<button class="btn sm d" data-act="suspend" data-id="${t.id}">Tạm ngừng</button>` : `<button class="btn sm" data-act="resume" data-id="${t.id}">Mở lại</button>`}</td>
-    </tr>`).join('') : '<tr><td colspan="7" class="empty">Không có doanh nghiệp nào khớp.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="8" class="empty">Không có doanh nghiệp nào khớp.</td></tr>';
   }
 
   let onSubmit: (() => Promise<void>) | null = null;
@@ -149,6 +151,10 @@ import Logo from '../../components/Logo.astro';
         <div class="field"><label for="fConfirm">Gõ NAP-MAU để xác nhận</label><input class="input" id="fConfirm" autocomplete="off" /></div>`, 'Nạp dữ liệu', async () => {
         await api('/api/super/tenants/' + t.id + '/sample', { body: { sample: val('fSample'), confirm: val('fConfirm').trim().toUpperCase() } }); toast('Đã nạp dữ liệu mẫu cho ' + t.code);
       });
+    } else if (b.dataset.act === 'export') {
+      const on = !t.data_export; b.disabled = true;
+      try { await patch({ dataExport: on }); toast((on ? 'Đã bật' : 'Đã tắt') + ' quyền xuất dữ liệu cho ' + t.code); await load(); document.querySelector<HTMLElement>(`.sw[data-id="${t.id}"]`)?.focus(); }
+      catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); b.disabled = false; }
     } else if (b.dataset.act === 'suspend') {
       if (!confirm(`Tạm ngừng ${t.code}? Mọi người dùng của doanh nghiệp này bị đăng xuất và không đăng nhập được cho đến khi mở lại. Dữ liệu vẫn được giữ.`)) return;
       try { await patch({ status: 'Suspended' }); toast('Đã tạm ngừng ' + t.code); load(); } catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
@@ -166,3 +172,11 @@ import Logo from '../../components/Logo.astro';
 
   load().catch((e) => toast(e instanceof Error ? e.message : 'Lỗi', true));
 </script>
+
+<style is:global>
+  .sw{display:inline-flex;align-items:center;gap:8px;min-height:32px;border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
+  .sw i{width:38px;height:22px;border-radius:99px;background:#8b8a99;position:relative;transition:background .15s}
+  .sw i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+  .sw[aria-checked="true"] i{background:#17794a} .sw[aria-checked="true"] i::after{transform:translateX(16px)}
+  .sw:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:8px} .sw:disabled{opacity:.6}
+</style>

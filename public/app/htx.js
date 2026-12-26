@@ -34,7 +34,7 @@ function vHtx(){
   const k=(l,v,s)=>'<div class="db-kpi"><div class="t"><span>'+l+'</span></div><div class="vr"><b>'+v+'</b></div><div class="s">'+s+'</div></div>';
   const cell=(c,z)=>{ const v=c[1](z); return c[2]===3?fm(v):c[2]===1?fq(v):esc(v); };
   return head('Giao dịch với thành viên','Tách phần mua, bán với thành viên và với bên ngoài, theo chứng từ đã ghi sổ. Tỷ trọng dùng để tham khảo khi chia thu nhập theo mức độ sử dụng sản phẩm, dịch vụ; tỷ lệ chia theo điều lệ của HTX.',
-      '<button class="btn" data-act="htxCsv">'+ico('dl')+'Xuất CSV</button>')
+      expBtn('','','htxCsv'))
     +'<div class="db-kpis">'+k('Mua của thành viên',fm(t.buyIn)+' đ',pct(t.buyIn,t.buyIn+t.buyOut)+' giá trị mua vào')+k('Mua bên ngoài',fm(t.buyOut)+' đ',pct(t.buyOut,t.buyIn+t.buyOut)+' giá trị mua vào')
       +k('Bán cho thành viên',fm(t.sellIn)+' đ',pct(t.sellIn,t.sellIn+t.sellOut)+' doanh thu')+k('Bán bên ngoài',fm(t.sellOut)+' đ',pct(t.sellOut,t.sellIn+t.sellOut)+' doanh thu')+'</div>'
     +(BIZ.type()==='fresh'?'<div class="panel"><div class="ph"><h2>Thành viên giao hàng</h2><span class="hint" style="margin-left:8px">Còn phải trả là số nợ tới hôm nay, không theo kỳ</span></div><div class="filters">'+uiIn('htx.from','Từ ngày',f.from,'date')+uiIn('htx.to','Đến ngày',f.to,'date')+uiIn('htx.q','Tìm',f.q,'text','s','Mã, tên thành viên…')+'</div>'
@@ -44,7 +44,7 @@ function vHtx(){
     +'<div class="panel mt"><div class="ph"><h2>Thành viên mua của HTX</h2><span class="hint" style="margin-left:8px">Vật tư, giống, dịch vụ. Khai thành viên ở danh mục Khách hàng, loại “'+M+'”</span></div><div class="tw"><table class="t"><thead><tr><th>Mã</th><th>Thành viên</th><th class="n">Đã mua (đ)</th><th class="n">Còn nợ HTX (đ)</th></tr></thead><tbody>'
     +(C.buyers.map(z=>'<tr class="clk" data-act="goDebt" data-a="cus/'+esc(z.x.id)+'"><td>'+esc(z.x.code)+'</td><td><b>'+esc(z.x.name)+'</b></td><td class="n">'+fm(z.v)+'</td><td class="n">'+fm(z.bal)+'</td></tr>').join('')||'<tr><td colspan="4">'+empty('Chưa có phiếu bán cho thành viên','')+'</td></tr>')+'</tbody></table></div></div>';
 }
-ACT.htxCsv=()=>{ const f=ui(), C=calc(f.from,f.to), L=cols(C);
+ACT.htxCsv=()=>{ if(noExport()) return; const f=ui(), C=calc(f.from,f.to), L=cols(C);
   csvOut('giao-dich-thanh-vien',[['Từ '+fd(f.from)+' đến '+fd(f.to)],L.map(c=>c[0]),...C.rows.map(z=>L.map(c=>c[1](z)))]); };
 const _view=view;
 view=function(r){ return r[0]==='htx'&&BIZ.isHtx()?vHtx():_view(r); };

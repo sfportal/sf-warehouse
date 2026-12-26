@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.29.0',
+    date: '2026-12-26',
+    title: 'Superadmin bật, tắt quyền xuất dữ liệu của từng doanh nghiệp',
+    changes: [
+      'Trang Superadmin, danh sách Doanh nghiệp có thêm công tắc Xuất dữ liệu. Mặc định tắt cho mọi doanh nghiệp, kể cả doanh nghiệp đang dùng.',
+      'Khi tắt: không còn nút xuất CSV, Excel, bản sao lưu JSON; máy chủ từ chối tải bản lưu dữ liệu và tạo, sửa API key. API key đã cấp vẫn hoạt động.',
+      'Tệp mẫu để tải lên Excel vẫn tải được nhưng không kèm mã, tên sản phẩm và đối tác. In và tải PDF từng chứng từ không đổi.',
+      'Superadmin vào doanh nghiệp thì luôn xuất được. Mỗi lần bật, tắt và tải bản lưu đều ghi nhật ký.',
+    ],
+  },
+  {
     version: '2.28.0',
     date: '2026-12-26',
     title: 'Xem chứng từ ngay trên trang, link tệp được mã hóa',

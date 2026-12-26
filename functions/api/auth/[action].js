@@ -55,7 +55,7 @@ export async function onRequest(context) {
   if (a === 'me' && request.method === 'GET') {
     const s = context.data.session || (await getSession(env, request));
     if (!s) return fail(401, 'Cần đăng nhập.');
-    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin, isOwner: !!s.isOwner, tenant: s.tenant, viaSuper: s.viaSuper });
+    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin, isOwner: !!s.isOwner, tenant: s.tenant, viaSuper: s.viaSuper, canExport: s.canExport });
   }
 
   // Lần đầu cài đặt: tạo tài khoản Superadmin (cần mã thiết lập SETUP_KEY / APP_PASSWORD).

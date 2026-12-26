@@ -14,6 +14,7 @@ export const onRequestGet = handle(async (context) => {
     data: row ? { rev: row.rev, updatedAt: row.updated_at, bytes: row.bytes } : null,
     snapshots: s.isAdmin ? await listSnapshots(db, s.tid) : [],
     canManage: s.isAdmin,
+    canExport: s.canExport,
     tenant: s.tenant,
   });
 });
