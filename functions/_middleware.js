@@ -8,6 +8,7 @@ const PUBLIC = [
   /^\/setup\/?$/,
   /^\/guide\/?$/,
   /^\/developers\/?$/,
+  /^\/quy-trinh(\/gop-y)?\/?$/, // tự kiểm tra mã PIN trong hàm xử lý
   /^\/_astro\//,
   /^\/assets\//,
   /^\/favicon\.(ico|svg)$/,
@@ -86,7 +87,7 @@ async function route(context) {
   }
 
   // Chống gửi yêu cầu ghi từ trang web khác (CSRF): API ghi phải đến từ cùng tên miền.
-  if (path.startsWith('/api/') && request.method !== 'GET' && request.method !== 'HEAD') {
+  if ((path.startsWith('/api/') || /^\/quy-trinh(\/|$)/.test(path)) && request.method !== 'GET' && request.method !== 'HEAD') {
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) return fail(403, 'Yêu cầu không hợp lệ (khác nguồn).');
   }

@@ -3,6 +3,18 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.26.0',
+    date: '2026-12-26',
+    title: 'Trang quy trình bằng hình cho bốn loại kho, nhập xuất tồn và công nợ',
+    changes: [
+      'Trang /quy-trinh giải thích từng bước cho nhà máy chế biến, kho trái cây tươi, hàng tiêu dùng nhanh (FMCG) và thuốc bảo vệ thực vật. Mỗi bước có ba phần: việc cần làm, màn hình của nhân viên thực địa, màn hình của quản lý.',
+      'Trang Nhập, xuất, tồn và trang Công nợ phải thu, phải trả: phiếu nào làm số đổi, xem báo cáo nào, chốt kỳ ra sao, có ví dụ bấm thử.',
+      'Nút chuyển giữa nhập máy ngay tại chỗ và ghi giấy rồi nhập cuối ngày, kèm mẫu giấy cho từng bước.',
+      'Danh sách tính năng nên có thêm cho quản lý, giám sát, lọc được theo loại kho. Đây là đề xuất, chưa có trong phần mềm.',
+      'Người xem mở bằng link công khai và mã PIN, gửi được góp ý. Superadmin đặt PIN, tắt mở link và đọc góp ý ở mục Trang quy trình.',
+    ],
+  },
+  {
     version: '2.25.0',
     date: '2026-12-26',
     title: 'Tổng quan gồm chứng từ nháp và link riêng cho nhân viên thực địa',

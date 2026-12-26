@@ -88,6 +88,53 @@ try {
     assert.equal(l.path, '/mcp/sfw_[ẩn]'); assert.equal(l.status, 401);
   });
   await t('log trên máy chủ không chứa API key', () => { assert.match(log, /"requestId":/); assert.ok(!/"path":"[^"]*KHOABIMAT/.test(log)); });
+  const guide = (opt = {}) => fetch(site + '/quy-trinh', { redirect: 'manual', ...opt });
+  const enter = (pin, headers = {}) => guide({ method: 'POST', body: new URLSearchParams({ pin }), headers });
+  const share = (body) => post('/api/super/quy-trinh', body, { cookie });
+  const SECRET = /Nhân viên thực địa/; // chữ chỉ có trong nội dung trang quy trình
+  await t('trang quy trình: đóng khi chưa đặt PIN, chỉ Superadmin xem và cài đặt được', async () => {
+    const r = await guide(); assert.equal(r.status, 404); assert.ok(!SECRET.test(await r.text()));
+    assert.match(await (await guide({ headers: { cookie } })).text(), SECRET);
+    assert.equal((await fetch(site + '/api/super/quy-trinh')).status, 401); assert.equal((await post('/api/super/quy-trinh', { pin: '204816' })).status, 401);
+    assert.equal((await share({ enabled: true })).status, 400);
+    for (const pin of ['12345', '123456', '000000', '987654', 'abcdef', 'aaaaaa', 'x'.repeat(51)]) assert.equal((await share({ pin })).status, 400, pin);
+  });
+  let seen;
+  await t('trang quy trình: đúng PIN mới xem được, cookie giả bị từ chối', async () => {
+    const s = await (await share({ pin: '204816' })).json(); assert.equal(s.enabled, true); assert.ok(!/204816|pbkdf2|secret/.test(JSON.stringify(s)));
+    const f = await guide(); assert.equal(f.status, 200); const h = await f.text(); assert.match(h, /name="pin"/); assert.ok(!SECRET.test(h));
+    const w = await enter('204817'); assert.equal(w.status, 401); assert.ok(!SECRET.test(await w.text()));
+    assert.equal((await enter('204816', { Origin: 'https://evil.example' })).status, 403);
+    const ok = await enter('204816'); assert.equal(ok.status, 303); seen = ok.headers.get('set-cookie').split(';')[0];
+    assert.match(ok.headers.get('set-cookie'), /HttpOnly/);
+    const v = await guide({ headers: { cookie: seen } }); assert.equal(v.headers.get('cache-control'), 'no-store'); assert.match(await v.text(), SECRET);
+    const fake = 'sfw_guide=' + (Date.now() + 1e9) + '.' + '0'.repeat(64); assert.ok(!SECRET.test(await (await guide({ headers: { cookie: fake } })).text()));
+  });
+  await t('góp ý: phải có PIN, đủ bốn ô, giữ xuống dòng; chỉ Superadmin đọc, xử lý, xóa', async () => {
+    const send = (b, headers = { cookie: seen }) => post('/quy-trinh/gop-y', b, headers);
+    const full = { name: 'Nguyễn Văn Mẫu', company: 'Công ty Mẫu', phone: '0912 345 678', content: 'Dòng một\r\nDòng hai <b>đậm</b>', page: 'Kho trái cây tươi' };
+    assert.equal((await send(full, {})).status, 401); assert.equal((await send(full, { cookie: seen, Origin: 'https://evil.example' })).status, 403);
+    for (const k of ['name', 'company', 'phone', 'content']) { const r = await send({ ...full, [k]: ' \n ' }); assert.equal(r.status, 400, k); assert.equal((await r.json()).field, k); }
+    assert.equal((await send({ ...full, phone: 'gọi tôi' })).status, 400); assert.equal((await send({ ...full, content: 'x'.repeat(5001) })).status, 400);
+    assert.equal((await send(full)).status, 200);
+    const list = async () => (await fetch(site + '/api/super/quy-trinh', { headers: { cookie } })).json();
+    let l = await list(); assert.equal(l.open, 1); const [f] = l.feedback; assert.equal(f.content, 'Dòng một\nDòng hai <b>đậm</b>'); assert.equal(f.phone, full.phone); assert.equal(f.ip_hash, undefined);
+    l = await (await share({ feedback: f.id, action: 'done' })).json(); assert.equal(l.open, 0); assert.ok(l.feedback[0].done_at);
+    l = await (await share({ feedback: f.id, action: 'delete' })).json(); assert.equal(l.total, 0);
+    const codes = (await Promise.all(Array.from({ length: 14 }, () => send(full)))).map((r) => r.status); assert.equal(codes.filter((c) => c === 200).length, 10); assert.equal(codes.filter((c) => c === 429).length, 4);
+  });
+  await t('trang quy trình: đổi PIN và tắt link có hiệu lực ngay', async () => {
+    assert.equal((await share({ pin: '  Vườn mẫu@15 '.normalize('NFD') })).status, 200);
+    assert.ok(!SECRET.test(await (await guide({ headers: { cookie: seen } })).text())); assert.equal((await enter('204816')).status, 401);
+    seen = (await enter('Vườn mẫu@15')).headers.get('set-cookie').split(';')[0];
+    await share({ enabled: false }); assert.equal((await guide({ headers: { cookie: seen } })).status, 404); assert.equal((await enter('Vườn mẫu@15')).status, 404);
+    await share({ enabled: true }); assert.match(await (await guide({ headers: { cookie: seen } })).text(), SECRET);
+  });
+  await t('trang quy trình: gửi dồn dập chỉ được thử 5 lần, sau đó đúng PIN cũng phải chờ', async () => {
+    const codes = (await Promise.all(Array.from({ length: 12 }, () => enter('111222')))).map((r) => r.status);
+    assert.equal(codes.filter((c) => c === 401).length, 5); assert.equal(codes.filter((c) => c === 429).length, 7);
+    assert.equal((await enter('Vườn mẫu@15')).status, 429);
+  });
   console.log(n + ' kiểm tra đạt');
 } catch (e) { failed = true; console.error(e); console.error('--- log máy chủ ---\n' + log.slice(-4000)); }
 finally {

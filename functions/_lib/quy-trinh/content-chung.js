@@ -1,0 +1,82 @@
+// Tính năng nên có thêm, vai trò, từ lạ. Mỗi khóa trong MO_RONG được các trạm trỏ tới bằng trường ext.
+// uu: 1 nên làm trước, 2 làm tiếp, 3 khi quy mô lớn. ng: ngành cần nhất ('*' là cả bốn). kho: ước lượng công sức.
+export const MO_RONG = {
+  /* Nhóm giám sát */
+  fefo: { nhom: 'Hàng hóa và hạn dùng', uu: 1, ng: ['fmcg', 'bvtv', 'trai-cay'], t: 'Xuất theo hạn dùng, chặn lô hết hạn', nay: 'Phần mềm lấy lô nhập trước, chỉ cảnh báo khi lô hết hạn.', sau: 'Lô gần hết hạn được lấy trước. Lô đã hết hạn không lên được phiếu bán.', lo: 'Quản lý biết chắc không có hàng hết hạn tới tay khách.' },
+  hold: { nhom: 'Hàng hóa và hạn dùng', uu: 1, ng: ['*'], t: 'Giữ lô chờ kiểm', nay: 'Muốn giữ hàng nghi ngờ thì dặn miệng hoặc dán giấy lên kệ.', sau: 'Bấm “Giữ lô”, ghi lý do. Lô đó không bị lấy ra bán cho tới khi có người mở.', lo: 'Hàng chưa đạt không lọt ra ngoài khi thủ kho đổi ca.' },
+  kiemke: { nhom: 'Hàng hóa và hạn dùng', uu: 1, ng: ['*'], t: 'Phiếu kiểm kê trên điện thoại', nay: 'Đếm trên giấy, tự tính lệch, rồi gõ phiếu điều chỉnh.', sau: 'Quét kệ, nhập số đếm, máy tự ra bảng lệch và phiếu điều chỉnh chờ duyệt.', lo: 'Thấy ngay kho nào lệch, ai đếm, lần đếm trước ra sao.' },
+  chuyen: { nhom: 'Hàng hóa và hạn dùng', uu: 2, ng: ['*'], t: 'Phiếu chuyển kho, chuyển vị trí', nay: 'Chuyển giữa hai kho phải làm một phiếu giảm và một phiếu tăng.', sau: 'Một phiếu có kho đi, kho đến, người giao, người nhận. Lô và ngày nhập giữ nguyên.', lo: 'Hàng đang trên đường không bị mất dấu.' },
+  nhiet: { nhom: 'Hàng hóa và hạn dùng', uu: 2, ng: ['trai-cay', 'nha-may'], t: 'Nhật ký nhiệt độ kho lạnh', nay: 'Ghi sổ giấy treo ở cửa kho.', sau: 'Nhập trên điện thoại hoặc nối cảm biến. Vượt ngưỡng thì báo quản lý.', lo: 'Có bằng chứng khi khách khiếu nại hàng hỏng.' },
+  nhomdoc: { nhom: 'Hàng hóa và hạn dùng', uu: 2, ng: ['bvtv'], t: 'Cảnh báo xếp chung nhóm độc', nay: 'Thủ kho tự nhớ khu nào chứa nhóm nào.', sau: 'Khai nhóm độc được phép cho từng vị trí. Chọn sai chỗ thì máy nhắc.', lo: 'Mở báo cáo là biết kho có đang xếp sai không.' },
+  canhbaolech: { nhom: 'Hàng hóa và hạn dùng', uu: 2, ng: ['*'], t: 'Cảnh báo điều chỉnh bất thường', nay: 'Quản lý tự lọc phiếu điều chỉnh để tìm điểm lạ.', sau: 'Báo khi một kho, một người hoặc một mặt hàng bị điều chỉnh quá mức đặt trước.', lo: 'Phát hiện thất thoát sớm, không đợi cuối tháng.' },
+  /* Nhóm mua và sản xuất */
+  lenh: { nhom: 'Mua hàng và sản xuất', uu: 1, ng: ['nha-may'], t: 'Lệnh sản xuất và định mức', nay: 'Phiếu mẻ ghi giấy. Nguyên liệu và thành phẩm là hai phiếu rời nhau.', sau: 'Mở lệnh, xuất nguyên liệu theo định mức, đóng lệnh thì thành phẩm vào kho với lô mới.', lo: 'Biết mẻ nào đang làm, tốn hơn định mức bao nhiêu. Bản sf-warehouse-v2 đã có phần này, có thể mang sang.' },
+  giathanh: { nhom: 'Mua hàng và sản xuất', uu: 1, ng: ['nha-may'], t: 'Tự tính giá thành từng mẻ', nay: 'Kế toán tính tay rồi gõ đơn giá vào phiếu tăng tồn.', sau: 'Tiền nguyên liệu, công, điện, bao bì dồn vào mẻ, chia ra từng thùng.', lo: 'So giá thành giữa các mẻ và giữa các ca.' },
+  haohut: { nhom: 'Mua hàng và sản xuất', uu: 2, ng: ['nha-may', 'trai-cay'], t: 'Báo cáo hao hụt theo mẻ, ca, nhà cung cấp', nay: 'Chỉ có chênh lệch cân khi giao cho khách.', sau: 'So kg vào với kg ra ở từng bước, tô đỏ chỗ vượt mức.', lo: 'Biết hao ở đâu và do ai cung cấp.' },
+  qc: { nhom: 'Mua hàng và sản xuất', uu: 1, ng: ['*'], t: 'Phiếu kiểm chất lượng khi nhận', nay: 'Viết vào ghi chú, mỗi người viết một kiểu.', sau: 'Bảng kiểm theo ngành: độ chín, tạp chất, thùng móp, nhãn, hạn dùng. Không đạt thì tự giữ lô.', lo: 'Chấm điểm được từng nhà cung cấp.' },
+  can: { nhom: 'Mua hàng và sản xuất', uu: 3, ng: ['trai-cay', 'nha-may'], t: 'Nối cân điện tử', nay: 'Đọc số trên cân rồi gõ tay.', sau: 'Số cân chạy thẳng vào phiếu, không sửa được bằng tay.', lo: 'Bớt sai số và bớt nghi ngờ giữa hai bên mua bán.' },
+  dathang: { nhom: 'Mua hàng và sản xuất', uu: 2, ng: ['fmcg', 'bvtv'], t: 'Gợi ý đặt hàng và đơn đặt mua', nay: 'Có nhãn “Sắp hết” theo mức tối thiểu cố định.', sau: 'Tính theo tốc độ bán, ra số nên đặt, lập đơn mua và so với số thực nhận.', lo: 'Bớt đứt hàng và bớt vốn nằm trong kho.' },
+  /* Nhóm kiểm soát */
+  hainguoi: { nhom: 'Duyệt và kiểm soát', uu: 1, ng: ['*'], t: 'Người lập và người duyệt phải khác nhau', nay: 'Ai có đủ quyền thì tự lập rồi tự duyệt được.', sau: 'Bật một công tắc trong Cấu hình là máy chặn. Phiếu giá trị lớn cần hai người duyệt.', lo: 'Giảm rủi ro gian lận mà không thêm việc giấy tờ.' },
+  chan: { nhom: 'Duyệt và kiểm soát', uu: 1, ng: ['*'], t: 'Chặn ghi sổ khi thiếu hồ sơ', nay: 'Máy đếm giấy còn thiếu nhưng vẫn cho ghi sổ.', sau: 'Chọn loại giấy bắt buộc phải có. Cho qua thì phải ghi lý do và người chịu trách nhiệm.', lo: 'Hồ sơ đủ ngay từ đầu, không đi tìm lại khi bị kiểm tra.' },
+  khoaky: { nhom: 'Duyệt và kiểm soát', uu: 1, ng: ['*'], t: 'Khóa sổ theo kỳ', nay: 'Có chặn phiếu lùi ngày, nhưng phiếu cũ vẫn đảo được.', sau: 'Khóa tháng đã chốt. Muốn mở lại thì chủ doanh nghiệp duyệt.', lo: 'Số báo cáo tháng trước không tự đổi.' },
+  duyetchi: { nhom: 'Duyệt và kiểm soát', uu: 1, ng: ['*'], t: 'Duyệt phiếu chi trước khi trả tiền', nay: 'Phiếu chi có hiệu lực ngay khi lưu.', sau: 'Phiếu chi vượt mức đặt trước phải chờ duyệt, có thông báo trên điện thoại.', lo: 'Tiền ra khỏi tài khoản luôn có người thứ hai xem.' },
+  baocao: { nhom: 'Duyệt và kiểm soát', uu: 2, ng: ['*'], t: 'Báo cáo tự gửi mỗi ngày', nay: 'Quản lý phải mở phần mềm mới thấy số.', sau: 'Cuối ngày gửi một bản tóm tắt: nhập, xuất, tồn, phiếu treo, nợ quá hạn, việc cần xử lý.', lo: 'Nắm tình hình trong một phút, không cần đăng nhập.' },
+  /* Nhóm bán hàng và công nợ */
+  hanmuc: { nhom: 'Bán hàng và công nợ', uu: 1, ng: ['*'], t: 'Hạn mức nợ của khách', nay: 'Nhân viên bán chịu bao nhiêu cũng được.', sau: 'Đặt số nợ tối đa và số ngày tối đa. Vượt thì phiếu xuất phải chờ quản lý.', lo: 'Chặn nợ xấu từ lúc bán, không đợi tới lúc đòi.' },
+  trahang: { nhom: 'Bán hàng và công nợ', uu: 1, ng: ['fmcg', 'bvtv'], t: 'Hàng trả về tự giảm công nợ', nay: 'Phiếu hoàn chỉ cộng lại hàng vào kho, nợ của khách giữ nguyên.', sau: 'Ghi sổ phiếu hoàn thì nợ khách giảm theo. Trả hàng cho nhà cung cấp cũng vậy.', lo: 'Sổ kho và sổ nợ luôn khớp nhau.' },
+  tuoino: { nhom: 'Bán hàng và công nợ', uu: 1, ng: ['*'], t: 'Bảng tuổi nợ 30, 60, 90 ngày', nay: 'Chỉ biết tổng số quá hạn.', sau: 'Chia nợ theo số ngày quá hạn, ghi lần nhắc gần nhất và ngày khách hẹn.', lo: 'Biết gọi khách nào trước.' },
+  doichieu: { nhom: 'Bán hàng và công nợ', uu: 2, ng: ['*'], t: 'Biên bản đối chiếu công nợ', nay: 'Kế toán tự soạn bằng Word hoặc Excel.', sau: 'Bấm một nút ra biên bản có phát sinh, đã trả, còn nợ. Gửi link cho khách xác nhận.', lo: 'Có chữ ký xác nhận nợ mỗi tháng.' },
+  nodichvu: { nhom: 'Bán hàng và công nợ', uu: 2, ng: ['*'], t: 'Công nợ nhà xe, bốc xếp', nay: 'Chi phí thu mua vào giá hàng, nhưng không thành khoản phải trả.', sau: 'Chọn nhà xe trên phiếu chi phí, nợ nhà xe tự xuất hiện trong Phải trả.', lo: 'Không quên và không trả trùng tiền cước.' },
+  bangia: { nhom: 'Bán hàng và công nợ', uu: 2, ng: ['*'], t: 'Bảng giá, giá sàn, giá mua tối đa', nay: 'Nhân viên tự gõ giá, máy chỉ nhắc giá lần trước và báo khi bán dưới giá vốn.', sau: 'Giá theo nhóm khách và theo ngày. Ngoài khung thì phải xin duyệt.', lo: 'Giữ được biên lãi khi có nhiều người bán.' },
+  tuyen: { nhom: 'Bán hàng và công nợ', uu: 3, ng: ['fmcg'], t: 'Tuyến giao hàng trong ngày', nay: 'Theo dõi từng đơn, chưa gom theo xe.', sau: 'Gom đơn theo xe và tuyến, tài xế thấy thứ tự điểm giao.', lo: 'Biết xe đang ở điểm nào, còn mấy đơn.' },
+  /* Nhóm truy xuất và ngành */
+  truyxuat: { nhom: 'Truy xuất và chuẩn ngành', uu: 2, ng: ['*'], t: 'Truy xuất hai chiều và thu hồi', nay: 'Báo cáo FIFO Layer đi từ lô ra phiếu xuất, đọc từng dòng.', sau: 'Nhập mã lô ra ngay danh sách khách đã nhận, số điện thoại, số lượng, và biên bản thu hồi.', lo: 'Có sự cố thì biết phải gọi ai trong vài phút.' },
+  tem: { nhom: 'Truy xuất và chuẩn ngành', uu: 2, ng: ['*'], t: 'In tem lô có mã QR', nay: 'Quét được mã có sẵn, chưa in được tem.', sau: 'Ghi sổ phiếu nhập là in tem lô, dán lên thùng hoặc kệ.', lo: 'Quét tem là biết lô, hạn dùng, vị trí.' },
+  fmcg: { nhom: 'Truy xuất và chuẩn ngành', uu: 1, ng: ['fmcg'], t: 'Lựa chọn ngành FMCG riêng', nay: 'Phải mượn chế độ vật tư nông nghiệp.', sau: 'Có ngành FMCG với hạn dùng bắt buộc, chiết khấu, khuyến mãi, và ẩn các ô về thuốc, phân bón.', lo: 'Màn hình gọn, nhân viên mới dễ học.' },
+  danhmuc: { nhom: 'Truy xuất và chuẩn ngành', uu: 2, ng: ['bvtv'], t: 'Đối chiếu danh mục thuốc được phép dùng', nay: 'Tự tra danh mục rồi sửa từng sản phẩm.', sau: 'Tải danh mục mới lên, máy đánh dấu thuốc không còn trong danh mục mà kho vẫn còn.', lo: 'Biết ngay phải ngừng bán mặt hàng nào.' },
+  nhatkyban: { nhom: 'Truy xuất và chuẩn ngành', uu: 2, ng: ['bvtv'], t: 'Sổ bán thuốc theo người mua', nay: 'Ghi cây trồng, diện tích vào ghi chú.', sau: 'Có ô riêng cho người mua, cây trồng, lời dặn liều lượng, và báo cáo in được.', lo: 'Mở ra là có khi đoàn kiểm tra hỏi.' },
+};
+
+export const VAI = [['Vai trò', 'Việc chính', 'Không được làm'],
+  ['Thu mua hiện trường', 'Lập phiếu cân tại vườn, chụp ảnh, gửi về', 'Duyệt, ghi sổ'],
+  ['Thủ kho hiện trường', 'Nhận hàng vật tư, FMCG, nhập LOT và hạn dùng', 'Duyệt, ghi sổ'],
+  ['Bán hàng, giao hàng hiện trường', 'Lập phiếu giao, chụp chữ ký khách', 'Duyệt, ghi sổ'],
+  ['Thủ kho', 'Danh mục, phiếu nhập, xuất, hoàn, hủy, điều chỉnh, tồn đầu kỳ', 'Duyệt, ghi sổ'],
+  ['Thu mua', 'Phiếu nhập, chi phí thu mua', 'Ghi sổ'],
+  ['Kinh doanh', 'Phiếu xuất, phiếu hoàn', 'Ghi sổ'],
+  ['Quản lý', 'Duyệt hoặc trả phiếu về nháp, xem báo cáo', 'Ghi sổ'],
+  ['Kế toán', 'Ghi sổ, đảo chứng từ, phiếu thu, phiếu chi, đối chiếu ngân hàng', 'Duyệt'],
+  ['Kiểm toán, Chỉ xem', 'Xem số liệu', 'Sửa bất cứ thứ gì'],
+  ['Quản trị viên, Chủ sở hữu', 'Cấu hình, phân quyền, mọi việc còn lại', 'Không giới hạn, nên chỉ giao cho một hai người']];
+
+export const NHIP = [
+  ['Mỗi ngày', ['Duyệt và ghi sổ hết phiếu trong ngày', 'Xem Cảnh báo & phân tích trên Bảng tổng quan', 'Xem đơn giao trễ, lô sắp hết hạn', 'So tiền mặt trong két với phiếu thu, phiếu chi']],
+  ['Mỗi tuần', ['Đếm thử vài mặt hàng, so với sổ', 'Xem Tuổi tồn kho, đẩy bán hàng nằm lâu', 'Gọi khách quá hạn', 'Xem phiếu hủy, phiếu điều chỉnh và lý do']],
+  ['Mỗi tháng', ['Kiểm kê, ghi sổ phiếu điều chỉnh', 'Xuất Tổng hợp theo sản phẩm và công nợ', 'Đối chiếu công nợ với khách, nhà cung cấp', 'Xem giấy phép, số đăng ký sắp hết hạn', 'Rà lại quyền của từng tài khoản']]];
+
+export const TU = [
+  ['Lô (LOT)', 'Một đợt hàng cùng nguồn, cùng ngày, theo dõi chung bằng một mã.'],
+  ['FIFO', 'Hàng vào trước thì xuất trước. Phần mềm tự chọn lô theo cách này.'],
+  ['FEFO', 'Hàng hết hạn trước thì xuất trước. sf-warehouse chưa có, xem trang tính năng nên có thêm.'],
+  ['Layer', 'Một lớp hàng trong kho: số lượng, ngày nhập và giá vốn của riêng một lần nhập.'],
+  ['Ghi sổ', 'Chốt phiếu. Từ lúc này tồn kho, giá vốn và công nợ mới đổi.'],
+  ['Đảo chứng từ', 'Hủy tác dụng của một phiếu đã ghi sổ. Phiếu cũ vẫn còn để tra lại.'],
+  ['Trả về nháp', 'Đưa phiếu chờ duyệt về cho người lập sửa.'],
+  ['Tồn khả dụng', 'Số hàng thật sự còn để bán.'],
+  ['Giá vốn', 'Tiền đã bỏ ra để có số hàng vừa bán, gồm giá mua và chi phí thu mua.'],
+  ['Chi phí thu mua', 'Cước xe, bốc xếp, chia vào giá của lô hàng.'],
+  ['Phải trả', 'Tiền ta còn nợ nhà cung cấp.'],
+  ['Phải thu', 'Tiền khách còn nợ ta.'],
+  ['Ứng trước', 'Tiền trả dư, để dành trừ vào phiếu sau.'],
+  ['Bảng kê 02', 'Bảng ghi hàng mua của cá nhân không có hóa đơn.'],
+  ['Hóa đơn GTGT', 'Hóa đơn giá trị gia tăng do bên bán xuất.'],
+  ['HSD, NSX', 'Hạn sử dụng và ngày sản xuất.'],
+  ['CO/CQ', 'Giấy chứng nhận xuất xứ và giấy chứng nhận chất lượng.'],
+  ['Seal', 'Kẹp niêm phong cửa container, mỗi cái một số.'],
+  ['Mã số vùng trồng', 'Mã cấp cho vườn đủ điều kiện xuất khẩu.'],
+  ['Số đăng ký', 'Mã của thuốc bảo vệ thực vật được phép lưu hành.'],
+  ['Hoạt chất', 'Thành phần chính tạo tác dụng của thuốc.'],
+  ['Nhóm độc', 'Mức độc của thuốc, từ nhóm I nặng nhất tới nhóm IV nhẹ nhất.'],
+  ['FMCG', 'Hàng tiêu dùng nhanh, như nước uống, bánh kẹo, giấy vệ sinh.'],
+];
