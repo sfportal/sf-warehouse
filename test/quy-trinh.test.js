@@ -43,3 +43,7 @@ test('bản công khai không có Roadmap, không có đề xuất, không có l
   const co = new Set([...congKhai.matchAll(/data-page="([^"]+)"/g)].map((m) => m[1]));
   assert.equal(co.size, TRANG.length - 2); for (const [, h] of congKhai.matchAll(/href="#([^"/]+)/g)) assert.ok(co.has(h), h);
 });
+test('thẻ chọn loại kho: mỗi loại một biểu tượng riêng', () => {
+  const the = [...html.match(/<div class="tabs">([\s\S]*?)<\/div>/)[1].matchAll(/<svg[^>]*>([\s\S]*?)<\/svg>/g)].map((m) => m[1]);
+  assert.equal(the.length, NGANH.length); assert.equal(new Set(the).size, the.length); assert.ok(the.every((v) => v && v !== 'undefined'));
+});

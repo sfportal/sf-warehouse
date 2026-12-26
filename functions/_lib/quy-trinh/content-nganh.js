@@ -21,7 +21,7 @@ function ghiTien(q, p) { const n = (s) => +String(s).replace(/[^\d]/g, ''); retu
 export const NGANH = [
 /* ============================== NHÀ MÁY ============================== */
 {
-  id: 'nha-may', ten: 'Nhà máy chế biến', ngan: 'Nhà máy', icon: 'xoai',
+  id: 'nha-may', ten: 'Nhà máy chế biến', ngan: 'Nhà máy', icon: 'xuong',
   mo: 'Mua nguyên liệu, đưa vào xưởng, nhập thành phẩm, bán ra',
   dan: 'Theo một mẻ xoài sấy: 10.000 kg xoài tươi vào xưởng, ra 150 thùng xoài sấy. Các con số là ví dụ tự đặt.',
   nganh: 'Trái cây tươi, nông sản sau chế biến',
@@ -275,7 +275,7 @@ export const NGANH = [
 },
 /* ============================== HỢP TÁC XÃ ============================== */
 {
-  id: 'htx', ten: 'Hợp tác xã sản xuất, thu mua', ngan: 'Hợp tác xã', icon: 'xoai',
+  id: 'htx', ten: 'Hợp tác xã sản xuất, thu mua', ngan: 'Hợp tác xã', icon: 'htx',
   mo: 'Nhận hàng của thành viên, mua thêm bên ngoài, tách riêng hai phần',
   dan: 'Theo một vụ xoài của hợp tác xã mẫu: thành viên giao 24 tấn, mua thêm bên ngoài 6 tấn. Các con số là ví dụ tự đặt.',
   nganh: 'Trái cây tươi, nông sản sau chế biến',

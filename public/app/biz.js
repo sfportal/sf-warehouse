@@ -74,6 +74,9 @@ function syncFields(){
   const P=MASTER.suppliers; P.f=P.f.filter(f=>!PF_SUP.some(x=>x.k===f.k)); if(htxGrows()){ const at=P.f.findIndex(f=>f.k==='msvt'); P.f.splice(at>=0?at:P.f.length,0,...PF_SUP); }
 }
 const _view=view;
+/* Mỗi loại hình một biểu tượng: mầm cây (sản xuất), giỏ hàng (thu mua), nhóm người (cả hai) */
+Object.assign(IC,{sprout:'M12 21v-9M12 12C12 7.500 8.500 5 3.500 5 3.500 9.500 7 12 12 12zM12 15c0-4 3-6.500 8.500-6.500C20.500 12.500 17 15 12 15zM7 21h10',basket:'M3 10h18l-2 10H5zM7 10l4-6M17 10l-4-6M9.500 13.500v3M14.500 13.500v3'});
+const ORG_ICO={'htx-sx':'sprout','htx-tm':'basket','htx-ca':'users'};
 /* Nhãn cố định trong trang còn ghi "thu mua" thì đổi theo tên gọi của ngành; ghi chú người dùng nhập không bị đụng tới */
 const COST_TXT=[['>Thông tin chi phí thu mua<',c=>'>Thông tin '+c+'<'],['>CP thu mua',c=>'>'+c.replace('Chi phí','CP')],['>Chi phí thu mua được phân bổ',c=>'>'+c+' được phân bổ'],
   ['>Chi phí thu mua vốn hóa',c=>'>'+c+' vốn hóa'],['phiếu nhập, chi phí thu mua',c=>'phiếu nhập, '+c],['phiếu nhập → chi phí thu mua',c=>'phiếu nhập → '+c]];
@@ -133,7 +136,7 @@ function picker(ro){
 function orgPicker(ro){
   const trade=isTrade(), L=trade?[ORGS[0],['htx-ca','Hợp tác xã','Bán vật tư, hàng hóa cho thành viên và người ngoài. Báo cáo tách doanh thu của thành viên và bên ngoài.']]:ORGS;
   return '<h3 class="ind-h">Loại hình đơn vị</h3><p class="hint" style="margin:0 0 10px">Hợp tác xã chọn ngành theo mặt hàng chính ở trên, rồi chọn loại hình ở đây.</p><div class="biz-grid">'
-    +L.map(([k,l,h])=>{ const on=trade&&k?isHtx():org()===k; return '<button type="button" class="biz-it'+(on?' on':'')+'" data-act="orgSet" data-a="'+k+'"'+(ro?' disabled':'')+' aria-pressed="'+on+'"><i>'+ico(k?'users':'home')+'</i><span><b>'+esc(l)+'</b><small>'+esc(h)+'</small></span>'+(on?'<em>Đang dùng</em>':'')+'</button>'; }).join('')+'</div>';
+    +L.map(([k,l,h])=>{ const on=trade&&k?isHtx():org()===k; return '<button type="button" class="biz-it'+(on?' on':'')+'" data-act="orgSet" data-a="'+k+'"'+(ro?' disabled':'')+' aria-pressed="'+on+'"><i>'+ico(ORG_ICO[k]||'home')+'</i><span><b>'+esc(l)+'</b><small>'+esc(h)+'</small></span>'+(on?'<em>Đang dùng</em>':'')+'</button>'; }).join('')+'</div>';
 }
 function inputSettings(ro){
   const s=S.settings, inp=(k,l,tp,ph)=>'<div class="f"><label>'+l+'</label><input data-set="'+k+'"'+(tp?' type="'+tp+'"':'')+' value="'+esc(s[k]==null?'':s[k])+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+ro+'></div>';
