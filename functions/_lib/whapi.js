@@ -306,7 +306,7 @@ export async function getDocument(ctx, a = {}) {
 
 async function attachmentsOf(ctx, kind, id, S) {
   const r = await ctx.env.DB.prepare("SELECT id, name, mime, size, COALESCE(category, 'other') AS category, created_by, created_at FROM attachments WHERE tenant_id = ? AND doc_kind = ? AND doc_id = ? ORDER BY id").bind(ctx.auth.tid, kind, id).all();
-  return (r.results || []).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, category: f.category, categoryLabel: R.catLabel(S, f.category), createdBy: f.created_by, createdAt: f.created_at, url: '/api/files/' + f.id }));
+  return (r.results || []).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, category: f.category, categoryLabel: R.catLabel(S, f.category), createdBy: f.created_by, createdAt: f.created_at, url: '/#/doc/' + kind + '/' + encodeURIComponent(id) }));
 }
 
 /** Phiếu nhập / phiếu xuất còn thiếu tệp đính kèm bắt buộc hoặc thông tin xuất khẩu. */

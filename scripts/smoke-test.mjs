@@ -135,6 +135,27 @@ try {
     assert.equal(codes.filter((c) => c === 401).length, 5); assert.equal(codes.filter((c) => c === 429).length, 7);
     assert.equal((await enter('Vườn mẫu@15')).status, 429);
   });
+  await t('tệp chứng từ: link mã hóa chỉ mở được trong đúng phiên đăng nhập', async () => {
+    const J = async (r) => { assert.ok(r.ok, r.url + ' ' + r.status); return r.json(); };
+    const tenant = async (code) => (await J(await post('/api/super/tenants', { code, name: code, ownerEmail: code.toLowerCase() + '@mau.vn', password: 'matkhau-123', mustChange: false }, { cookie }))).id;
+    const login = async (code) => { const r = await post('/api/auth/login', { tenant: code, email: code.toLowerCase() + '@mau.vn', password: 'matkhau-123' }); assert.equal(r.status, 200, await r.clone().text()); return r.headers.get('set-cookie').split(';')[0]; };
+    const a = await tenant('TEPA'); await tenant('TEPB'); await J(await post('/api/super/tenants/' + a + '/sample', { sample: 'durian-30d', confirm: 'NAP-MAU' }, { cookie }));
+    const A1 = await login('TEPA'), A2 = await login('TEPA'), B = await login('TEPB');
+    const { state } = await J(await post('/api/rpc/mi_get_state', {}, { cookie: A1 })); const doc = state.docs.receipts[0].id;
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const fd = new FormData(); fd.append('kind', 'receipts'); fd.append('doc', doc); fd.append('category', 'photo'); fd.append('file', new Blob([png], { type: 'image/png' }), 'can.png');
+    const { id: fid } = await J(await fetch(site + '/api/files', { method: 'POST', body: fd, headers: { cookie: A1 } }));
+    const list = async (c) => (await J(await fetch(site + '/api/files?kind=receipts&doc=' + doc, { headers: { cookie: c } }))).files;
+    const open = (u, c) => fetch(site + u, { redirect: 'manual', headers: c ? { cookie: c } : {} });
+    const [f] = await list(A1); assert.ok(!f.url.includes('/' + fid)); const ok = await open(f.url, A1);
+    assert.equal(ok.status, 200); assert.equal(ok.headers.get('cache-control'), 'private, no-store'); assert.deepEqual(Buffer.from(await ok.arrayBuffer()), png);
+    assert.equal((await open(f.url)).status, 401, 'chưa đăng nhập'); assert.equal((await open(f.url, B)).status, 404, 'doanh nghiệp khác'); assert.equal((await open(f.url, A2)).status, 404, 'phiên khác');
+    assert.equal((await open('/api/files/' + fid, A1)).status, 404, 'số tệp trần'); assert.equal((await open(f.url.slice(0, -2) + (f.url.endsWith('AA') ? 'BB' : 'AA'), A1)).status, 404, 'link bị sửa');
+    assert.equal((await list(B)).length, 0); assert.equal((await open((await list(A2))[0].url, A2)).status, 200);
+    const link = (c) => fetch(site + '/api/files?link=' + fid, { headers: { cookie: c } });
+    assert.equal((await open((await J(await link(A1))).url, A1)).status, 200); assert.equal((await link(B)).status, 404, 'xin link tệp của doanh nghiệp khác');
+    await post('/api/auth/logout', {}, { cookie: A1 }); assert.equal((await open(f.url, A1)).status, 401, 'đã đăng xuất');
+  });
   console.log(n + ' kiểm tra đạt');
 } catch (e) { failed = true; console.error(e); console.error('--- log máy chủ ---\n' + log.slice(-4000)); }
 finally {

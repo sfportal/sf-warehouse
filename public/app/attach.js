@@ -175,7 +175,11 @@ async function del(k,id,fid){
   render();
 }
 
-const thumb=(u,isImg,name)=>isImg?'<a href="'+u+'" target="_blank" rel="noopener" class="att-th"><img src="'+u+'" alt="'+esc(name)+'" loading="lazy"></a>':'<a href="'+u+'" target="_blank" rel="noopener" class="att-th pdf">PDF</a>';
+// Bấm vào tệp thì xem ngay trên trang (viewer.js). at: các thuộc tính data- để biết mở tệp nào.
+const thumb=(at,f)=>'<button type="button" class="att-th'+(/^image\//.test(f.mime)?'':' pdf')+'" '+at+' aria-label="Xem '+esc(f.name)+'">'+(/^image\//.test(f.mime)?FV.img(f):'PDF')+'</button>';
+const noteOf=(k,f,d)=>[CC(catIn(k,f,d)).l,kb(f.size),f.created_by].filter(Boolean).join(' · ');
+// Xếp theo đúng thứ tự nhóm đang hiện để nút trước / sau đi lần lượt
+const inOrder=(k,d,L,cat)=>catsOf(k,d).flatMap(c=>L.filter(f=>cat(f)===c.k));
 function panel(k,d,isNew){
   const ro=!(can(CREATE_PERM[k])||can('post')||can('approve')), posted=!isNew&&(d.status==='POSTED'||d.status==='CANCELLED');
   const canDel=!ro&&(!posted||can('settings'));
@@ -186,9 +190,9 @@ function panel(k,d,isNew){
   const cards=catsOf(k,d).map(c=>{
     let items='', n=0;
     if(isNew){ const L=pend.filter(p=>p.cat===c.k); n=L.length;
-      items=L.map(p=>'<div class="att-it">'+(p.url?'<span class="att-th"><img src="'+p.url+'" alt="'+esc(p.file.name)+'"></span>':'<span class="att-th pdf">PDF</span>')+'<div class="att-meta"><span class="att-nm" title="'+esc(p.file.name)+'">'+esc(p.file.name)+'</span><small>'+kb(p.file.size)+' · chờ lưu</small></div><button class="att-x" data-act="attUnstage" data-a="'+k+'" data-b="'+p.id+'" title="Bỏ tệp" aria-label="Bỏ tệp '+esc(p.file.name)+'">'+ico('x')+'</button></div>').join('');
+      items=L.map(p=>'<div class="att-it">'+'<button type="button" class="att-th'+(p.url?'':' pdf')+'" data-act="attPeek" data-a="'+k+'" data-b="'+p.id+'" aria-label="Xem '+esc(p.file.name)+'">'+(p.url?'<img src="'+p.url+'" alt="'+esc(p.file.name)+'">':'PDF')+'</button><div class="att-meta"><span class="att-nm" title="'+esc(p.file.name)+'">'+esc(p.file.name)+'</span><small>'+kb(p.file.size)+' · chờ lưu</small></div><button class="att-x" data-act="attUnstage" data-a="'+k+'" data-b="'+p.id+'" title="Bỏ tệp" aria-label="Bỏ tệp '+esc(p.file.name)+'">'+ico('x')+'</button></div>').join('');
     } else if(files){ const L=files.filter(f=>catIn(k,f,d)===c.k); n=L.length;
-      items=L.map(f=>{ const u='/api/files/'+f.id; return '<div class="att-it">'+thumb(u,/^image\//.test(f.mime),f.name)+'<div class="att-meta"><a href="'+u+'" target="_blank" rel="noopener" title="'+esc(f.name)+'">'+esc(f.name)+'</a><small>'+kb(f.size)+(f.created_by?' · '+esc(f.created_by):'')+'</small></div>'
+      items=L.map(f=>{ const at='data-act="attView" data-a="'+k+'" data-b="'+esc(d.id)+'" data-c="'+f.id+'"'; return '<div class="att-it">'+thumb(at,f)+'<div class="att-meta"><button type="button" class="att-ln" '+at+' title="'+esc(f.name)+'">'+esc(f.name)+'</button><small>'+kb(f.size)+(f.created_by?' · '+esc(f.created_by):'')+'</small></div>'
         +(canDel?'<button class="att-x" data-act="attDel" data-a="'+k+'" data-b="'+esc(d.id)+'" data-c="'+f.id+'" title="Xóa tệp" aria-label="Xóa tệp '+esc(f.name)+'">'+ico('x')+'</button>':'')+'</div>'; }).join('');
     }
     const busy=BUSY[K+c.k]||BUSY['F'+K];
@@ -221,6 +225,8 @@ ensureSaved=function(){ const wasNew=!!(ED&&ED.isNew), k=ED&&ED.kind; const d=_e
 window.addEventListener('hashchange',()=>{ for(const k of Object.keys(PEND)){ if(!location.hash.startsWith('#/doc/'+k+'/')) { (PEND[k]||[]).forEach(p=>p.url&&URL.revokeObjectURL(p.url)); delete PEND[k]; } } });
 
 ACT.attDel=d=>{ openModal({title:'Xóa tệp đính kèm',html:'<p>Xóa tệp này khỏi chứng từ? Thao tác được ghi vào nhật ký.</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Xóa tệp',cls:'d',fn:()=>{ closeModal(); del(d.a,d.b,d.c); }}]}); };
+ACT.attView=d=>{ const doc=(S.docs[d.a]||[]).find(x=>x.id===d.b)||(ED&&ED.doc), L=inOrder(d.a,doc,ATT[key(d.a,d.b)]||[],f=>catIn(d.a,f,doc)); FV.open(L.map(f=>({id:f.id,url:f.url,name:f.name,mime:f.mime,note:noteOf(d.a,f,doc)})),L.findIndex(f=>String(f.id)===d.c)); };
+ACT.attPeek=d=>{ const L=inOrder(d.a,ED&&ED.doc,PEND[d.a]||[],p=>p.cat); FV.open(L.map(p=>({file:p.file,name:p.file.name,mime:p.file.type,note:CC(p.cat).l+' · chờ lưu'})),L.findIndex(p=>p.id===d.b)); };
 ACT.attUnstage=d=>{ const P=PEND[d.a]||[]; const i=P.findIndex(p=>p.id===d.b); if(i>=0){ if(P[i].url) URL.revokeObjectURL(P[i].url); P.splice(i,1); } render(); };
 const go=(inp,files)=>{ if(inp.dataset.attNew) stage(inp.dataset.attK,inp.dataset.attCat,files); else upload(inp.dataset.attK,inp.dataset.attId,inp.dataset.attCat,files); };
 document.addEventListener('change',e=>{ const i=e.target; if(i&&i.dataset&&i.dataset.attK&&i.files&&i.files.length){ go(i,i.files); i.value=''; } });

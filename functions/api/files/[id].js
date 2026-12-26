@@ -1,15 +1,18 @@
-// GET /api/files/:id → nội dung tệp · DELETE /api/files/:id → xóa (chỉ khi chứng từ chưa ghi sổ, hoặc quản trị viên)
+// GET /api/files/:link → nội dung tệp; link mã hóa theo phiên đăng nhập (xem filelink.js), lấy từ GET /api/files · DELETE /api/files/:id → xóa (chỉ khi chứng từ chưa ghi sổ, hoặc quản trị viên)
 import { json, fail } from '../../_lib/auth.js';
 import { logAccount } from '../../_lib/admin.js';
+import { openLink } from '../../_lib/filelink.js';
 import { canWrite, findDoc } from '../../_lib/files.js';
 
 export async function onRequestGet({ env, params, data, request }) {
   const dl = new URL(request.url).searchParams.get('dl') ? 'attachment' : 'inline';
-  const row = await env.DB.prepare('SELECT name, mime, data FROM attachments WHERE id = ? AND tenant_id = ?').bind(+params.id, data.session.tid).first();
+  const id = await openLink(request, data.session.tid, String(params.id));
+  if (!id) return fail(404, 'Link không dùng được. Hãy mở tệp từ chứng từ trong phần mềm.');
+  const row = await env.DB.prepare('SELECT name, mime, data FROM attachments WHERE id = ? AND tenant_id = ?').bind(id, data.session.tid).first();
   if (!row) return fail(404, 'Không tìm thấy tệp.');
   return new Response(row.data instanceof ArrayBuffer ? row.data : new Uint8Array(row.data), { headers: {
     'Content-Type': row.mime, 'Content-Disposition': dl + "; filename*=UTF-8''" + encodeURIComponent(row.name),
-    'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" } });
+    'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" } });
 }
 
 export async function onRequestDelete({ env, params, data }) {
