@@ -1,8 +1,9 @@
 // GET  /api/accounts  → danh sách nhân sự kèm tài khoản đăng nhập, vai trò
 // POST /api/accounts  → cấp tài khoản (cho nhân sự có sẵn hoặc tạo nhân sự mới)
-import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, nextUserId, pushAudit } from '../../_lib/auth.js';
+import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, nextUserId, pushAudit, permsOf } from '../../_lib/auth.js';
 import { ensureState, mutateState } from '../../_lib/store.js';
-import { requireAdmin, handle, HttpErr, logAccount } from '../../_lib/admin.js';
+import { covers } from '../../_lib/guard.js';
+import { requireAdmin, requireAccounts, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 
 export const onRequestGet = handle(async (context) => {
   const deny = requireAdmin(context); if (deny) return deny;
@@ -27,7 +28,7 @@ export const onRequestGet = handle(async (context) => {
 });
 
 export const onRequestPost = handle(async (context) => {
-  const deny = requireAdmin(context); if (deny) return deny;
+  const deny = requireAccounts(context); if (deny) return deny;
   const { env, request, data } = context;
   const db = env.DB;
   const tid = data.session.tid;
@@ -51,12 +52,15 @@ export const onRequestPost = handle(async (context) => {
   let userId = b.userId;
   if (userId) {
     const cur = await ensureState(db, tid);
-    if (!(cur.state.users || []).some((x) => x.id === userId)) throw new HttpErr(404, 'Không tìm thấy nhân sự.');
+    const u = (cur.state.users || []).find((x) => x.id === userId);
+    if (!u) throw new HttpErr(404, 'Không tìm thấy nhân sự.');
+    if (!covers(data.session.perms, permsOf(cur.state, u))) throw new HttpErr(403, 'Người này có quyền cao hơn bạn. Hãy nhờ người toàn quyền hoặc chủ doanh nghiệp.');
   } else {
     ({ out: userId } = await mutateState(db, tid, (s) => {
       const name = String(b.name || '').trim();
       if (!name) throw new HttpErr(400, 'Nhập họ tên nhân sự.');
       if (!(s.roles || {})[b.role]) throw new HttpErr(400, 'Vai trò không tồn tại.');
+      if (!covers(data.session.perms, s.roles[b.role].perms)) throw new HttpErr(403, 'Vai trò này có quyền mà bạn không có.');
       const u = { id: nextUserId(s), name, title: String(b.title || '').trim(), role: b.role, status: 'Active' };
       s.users.push(u);
       pushAudit(s, me, 'Tạo người dùng', u.name, '', u.role);

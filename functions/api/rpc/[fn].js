@@ -5,6 +5,7 @@ import { json, fail, readJson, permsOf, isAdminPerms, OWNER_ID } from '../../_li
 import { ensureState, stripSecrets, validState, writeState } from '../../_lib/store.js';
 import { SAMPLES, applySample } from '../../_lib/samples/index.js';
 import { logAccount } from '../../_lib/admin.js';
+import { rightsProblem, statusProblem } from '../../_lib/guard.js';
 import { notifyEvents, saveNotifications } from '../../_lib/notify.js';
 import { pushEvents } from '../../_lib/push.js';
 import { serverFault } from '../../_lib/syslog.js';
@@ -17,7 +18,7 @@ const usersView = (users) => (users || []).map((u) => { const c = Object.assign(
 
 
 // ---- Nhật ký: máy chủ giữ nhật ký chỉ-thêm, đóng dấu người thao tác, tự ghi khi thiếu ----
-const AUDIT_MAX = 3000;
+const AUDIT_MAX = 3000, FRESH_MAX = 300;
 const byId = (a) => new Map((a || []).filter((x) => x && x.id).map((x) => [x.id, x]));
 function changeSummary(cur, next) {
   const out = [];
@@ -46,9 +47,11 @@ function mergeAudit(cur, next, s) {
   const known = new Set(old.map((x) => x && x.id));
   const who = { user: s.user.name, role: s.viaSuper ? 'Superadmin' : s.user.role, acct: s.account.email };
   const fresh = (Array.isArray(next.audit) ? next.audit : []).filter((x) => x && x.id && !known.has(x.id) && !String(x.id).startsWith('L'))
-    .map((x) => Object.assign({}, x, who, { ts: x.ts || new Date().toISOString() }));
-  const changes = fresh.length ? [] : changeSummary(cur, next);
-  if (changes.length) {
+    .slice(0, FRESH_MAX).map((x) => { const y = Object.assign({}, x, who, { ts: x.ts || new Date().toISOString() }); delete y.srv; return y; });
+  // Máy chủ luôn tự đối chiếu thay đổi thật, kể cả khi trình duyệt đã gửi nhật ký (nội dung đó người dùng sửa được).
+  const changes = changeSummary(cur, next);
+  if (changes.length && fresh.length) fresh[0].srv = changes.length + ' thay đổi: ' + changes.slice(0, 20).join('; ');
+  else if (changes.length) {
     fresh.push(Object.assign({ id: 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: new Date().toISOString(),
       action: 'Thay đổi dữ liệu (máy chủ ghi nhận)', doc: changes.slice(0, 3).join('; '), oldValue: '', newValue: changes.length + ' thay đổi: ' + changes.slice(0, 12).join('; '), reason: '', session: 'máy chủ' }, who));
   }
@@ -106,6 +109,10 @@ export async function onRequestPost(context) {
         if (canon(next.settings || null) !== canon(cur.state.settings || null)) changed.push('cấu hình');
         if (changed.length) return json({ ok: false, code: 'NO_PERM', message: 'Bạn không có quyền thay đổi ' + changed.join(', ') + '.' }, 403);
       }
+      const denied = rightsProblem(cur.state, next, perms);
+      if (denied) return json({ ok: false, code: 'NO_PERM', message: denied }, 403);
+      const wrong = statusProblem(cur.state, next);
+      if (wrong) return json({ ok: false, code: 'INVALID', message: wrong }, 400);
       // Quản trị viên không được tự khóa mình hoặc xóa quyền quản trị cuối cùng.
       if (isAdminPerms(perms) && !s.isOwner) {
         const meNext = (next.users || []).find((u) => u.id === s.user.id);

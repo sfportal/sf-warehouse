@@ -6,4 +6,5 @@ export default defineConfig({
   outDir: './dist',
   build: { format: 'directory' },
   trailingSlash: 'ignore',
+  vite: { build: { assetsInlineLimit: 0 } }, // không nhúng script vào trang: CSP chỉ cho chạy script từ tệp
 });

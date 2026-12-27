@@ -15,6 +15,8 @@ export const onRequestGet = handle(async (context) => {
     snapshots: s.isAdmin ? await listSnapshots(db, s.tid) : [],
     canManage: s.isAdmin,
     canExport: s.canExport,
+    canRestore: s.perms.includes('*'),
+    canDelete: s.isOwner && !s.viaSuper,
     tenant: s.tenant,
   });
 });

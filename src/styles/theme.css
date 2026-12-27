@@ -513,7 +513,14 @@ details.hb .hb-menu{right:0;left:auto;min-width:270px}
 :root .fd-th button{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}:root .fd-th button svg{width:13px;height:13px}
 :root .fd-bar{position:sticky;bottom:-24px;z-index:5;display:flex;gap:8px;align-items:center;margin:0 -4px;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px rgba(30,20,60,.08)}
 :root .fd-bar>div{flex:1;display:flex;flex-direction:column;min-width:0}:root .fd-bar small{color:var(--muted)}:root .fd-bar b{font-size:18px}
-:root .fd-bar .btn{min-height:46px}
+:root .fd-bar .btn{min-height:50px}
+:root .fd .btn,:root .fd-pick .btn,:root .fd-phh label.btn{min-height:48px}:root .fd-phh label.btn{padding:0 16px}
+:root .fd-w button{width:44px;height:44px}:root .fd-th button{width:40px;height:40px}
+:root .fd-ok.wait>svg{color:var(--warn)}:root .fd-ok.bad>svg{color:var(--bad)}
+:root .fd-q{border:1.5px solid var(--warn);border-radius:16px;background:var(--warn-bg);padding:14px;margin-bottom:14px}:root .fd-q h2{font-size:16px;margin:0 0 4px}:root .fd-q p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+:root .fd-qi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}:root .fd-qi>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+:root .fd-qa{display:flex;gap:8px;width:100%}:root .fd-qa .btn{flex:1;justify-content:center}
+body.fd-on .sync-bar{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
 :root .fd-ok{text-align:center;padding:32px 16px}:root .fd-ok>svg{width:56px;height:56px;color:var(--ok)}:root .fd-ok h1{margin:8px 0}
 :root .fd-oka{display:flex;flex-direction:column;gap:8px;max-width:320px;margin:16px auto 0}:root .fd-oka .btn{justify-content:center;min-height:46px}
 :root .fd-doc{border:1px solid var(--line);border-radius:14px;background:var(--surface);margin-bottom:8px}

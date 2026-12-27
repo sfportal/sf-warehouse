@@ -10,6 +10,18 @@ export function requireAdmin(context) {
   return null;
 }
 
+/** Thêm, sửa tài khoản đăng nhập. Superadmin đang vào doanh nghiệp thì cần thêm quyền Mật khẩu chủ, để không tạo được lối vào riêng. */
+export function requireAccounts(context) {
+  const s = context.data.session;
+  if (s && s.viaSuper && !s.superAccounts) return fail(403, 'Tài khoản Superadmin của bạn chưa được cấp quyền: ' + SUPER_PERMS.password + '. Hãy nhờ chủ doanh nghiệp hoặc Owner.');
+  return requireAdmin(context);
+}
+
+/** Chỉ người toàn quyền (khôi phục dữ liệu thay cả vai trò và nhân sự). */
+export function requireFull(context) {
+  return context.data.session.perms.includes('*') ? null : fail(403, 'Chỉ người toàn quyền hoặc chủ doanh nghiệp dùng được chức năng này.');
+}
+
 export class HttpErr extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }

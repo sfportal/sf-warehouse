@@ -190,10 +190,10 @@ function panel(k,d,isNew){
   const cards=catsOf(k,d).map(c=>{
     let items='', n=0;
     if(isNew){ const L=pend.filter(p=>p.cat===c.k); n=L.length;
-      items=L.map(p=>'<div class="att-it">'+'<button type="button" class="att-th'+(p.url?'':' pdf')+'" data-act="attPeek" data-a="'+k+'" data-b="'+p.id+'" aria-label="Xem '+esc(p.file.name)+'">'+(p.url?'<img src="'+p.url+'" alt="'+esc(p.file.name)+'">':'PDF')+'</button><div class="att-meta"><span class="att-nm" title="'+esc(p.file.name)+'">'+esc(p.file.name)+'</span><small>'+kb(p.file.size)+' · chờ lưu</small></div><button class="att-x" data-act="attUnstage" data-a="'+k+'" data-b="'+p.id+'" title="Bỏ tệp" aria-label="Bỏ tệp '+esc(p.file.name)+'">'+ico('x')+'</button></div>').join('');
+      items=L.map(p=>'<div class="att-it">'+'<button type="button" class="att-th'+(p.url?'':' pdf')+'" data-act="attPeek" data-a="'+k+'" data-b="'+esc(p.id)+'" aria-label="Xem '+esc(p.file.name)+'">'+(p.url?'<img src="'+p.url+'" alt="'+esc(p.file.name)+'">':'PDF')+'</button><div class="att-meta"><span class="att-nm" title="'+esc(p.file.name)+'">'+esc(p.file.name)+'</span><small>'+kb(p.file.size)+' · chờ lưu</small></div><button class="att-x" data-act="attUnstage" data-a="'+k+'" data-b="'+esc(p.id)+'" title="Bỏ tệp" aria-label="Bỏ tệp '+esc(p.file.name)+'">'+ico('x')+'</button></div>').join('');
     } else if(files){ const L=files.filter(f=>catIn(k,f,d)===c.k); n=L.length;
-      items=L.map(f=>{ const at='data-act="attView" data-a="'+k+'" data-b="'+esc(d.id)+'" data-c="'+f.id+'"'; return '<div class="att-it">'+thumb(at,f)+'<div class="att-meta"><button type="button" class="att-ln" '+at+' title="'+esc(f.name)+'">'+esc(f.name)+'</button><small>'+kb(f.size)+(f.created_by?' · '+esc(f.created_by):'')+'</small></div>'
-        +(canDel?'<button class="att-x" data-act="attDel" data-a="'+k+'" data-b="'+esc(d.id)+'" data-c="'+f.id+'" title="Xóa tệp" aria-label="Xóa tệp '+esc(f.name)+'">'+ico('x')+'</button>':'')+'</div>'; }).join('');
+      items=L.map(f=>{ const at='data-act="attView" data-a="'+k+'" data-b="'+esc(d.id)+'" data-c="'+esc(f.id)+'"'; return '<div class="att-it">'+thumb(at,f)+'<div class="att-meta"><button type="button" class="att-ln" '+at+' title="'+esc(f.name)+'">'+esc(f.name)+'</button><small>'+kb(f.size)+(f.created_by?' · '+esc(f.created_by):'')+'</small></div>'
+        +(canDel?'<button class="att-x" data-act="attDel" data-a="'+k+'" data-b="'+esc(d.id)+'" data-c="'+esc(f.id)+'" title="Xóa tệp" aria-label="Xóa tệp '+esc(f.name)+'">'+ico('x')+'</button>':'')+'</div>'; }).join('');
     }
     const busy=BUSY[K+c.k]||BUSY['F'+K];
     const add=!ro&&!loading&&n<PER_CAT?'<label class="btn sm att-add'+(busy?' dis':'')+'">'+ico('upload')+(busy?'Đang xử lý…':'Thêm tệp')+'<input type="file" accept="image/*,application/pdf" multiple hidden data-att-k="'+k+'" data-att-id="'+esc(isNew?'':d.id)+'" data-att-cat="'+c.k+'"'+(isNew?' data-att-new="1"':'')+(busy?' disabled':'')+'></label>':'';
@@ -247,7 +247,7 @@ vList=function(kind){
   const sel=uiSel('list.'+kind+'.miss','Hồ sơ đính kèm',opt([{v:'',l:'Tất cả'},{v:'1',l:'Thiếu hồ sơ bắt buộc'}],f.miss||''));
   const i=h.indexOf('</div><div class="tw">'); if(i>0) h=h.slice(0,i)+sel+h.slice(i);
   if(SUM) h=h.replace(/data-b="([^"]+)"><td><b>([^<]*)<\/b><\/td>/g,(m,id,no)=>{ const d=all.find(x=>x.id===id); const ms=d&&d.status!=='CANCELLED'?missing(kind,d)||[]:[];
-    return ms.length?'data-b="'+id+'"><td><b>'+no+'</b> <span class="pill warn att-flag" title="'+esc('Thiếu: '+ms.map(c=>CC(c).l).join(', '))+'">thiếu '+ms.length+' hồ sơ</span></td>':m; });
+    return ms.length?'data-b="'+esc(id)+'"><td><b>'+no+'</b> <span class="pill warn att-flag" title="'+esc('Thiếu: '+ms.map(c=>CC(c).l).join(', '))+'">thiếu '+ms.length+' hồ sơ</span></td>':m; });
   return h;
 };
 
