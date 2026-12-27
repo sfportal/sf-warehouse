@@ -305,7 +305,7 @@ FDQ.onsent=()=>{ if(window.DOC_FILES) DOC_FILES.loadSum(); if(window.SF_NOTIFY) 
   FDQ.init(acctKey()).then(async()=>{ const s=st(); if(s.flow&&s.f&&!Object.keys(PH).length){ const L=await FDQ.loadDraft(); if(L.length&&s.flow&&s.f){ takePhotos(L); if(document.querySelector('#page .fd')&&!UI.modal) render(); } } })
     .catch(e=>{ console.error(e); if(window.SF_LOG) SF_LOG(e,'field:idb'); }); })();
 
-if(SOLO) ACT.logout=async()=>{ if(FDQ.list().length&&!confirm('Còn '+FDQ.list().length+' phiếu chưa gửi. Phiếu vẫn ở trên máy và chỉ gửi khi bạn đăng nhập lại đúng tài khoản này. Đăng xuất?')) return; await OFFL.logout('/login?next=/hien-truong'); }; // đăng nhập lại vẫn về đúng link này
+if(SOLO) ACT.logout=async()=>{ if(FDQ.list().length&&!confirm('Còn '+FDQ.list().length+' phiếu chưa gửi. Phiếu vẫn ở trên máy và chỉ gửi khi bạn đăng nhập lại đúng tài khoản này. Đăng xuất?')) return; await OFFL.logout(); }; // đăng nhập lại vẫn về đúng link này
 Object.assign(ACT,{
   fdTab:d=>{ const s=st(); s.tab=d.a; if(d.a==='new') s.done=null; if(ROUTE[0]!=='field'&&!fieldOnly()) go('field'); else render(); },
   fdHome:()=>{ const s=st(); s.flow=null; s.msgs=[]; render(); },

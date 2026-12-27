@@ -1980,7 +1980,7 @@ const ACT={
     if(u.id===S.currentUser){ toast('Không thể xóa chính tài khoản bạn đang đăng nhập.',true); return; }
     if(!cfgLeft(S.users.filter(x=>x.id!==u.id),RL())){ toast('Phải còn ít nhất một người dùng đang hoạt động có quyền Cấu hình.',true); return; }
     openModal({title:'Xóa người dùng',html:'<p>Xóa <b>'+esc(u.name)+'</b> ('+esc(u.role)+')? Các chứng từ và Nhật ký thay đổi đã ghi dưới tên người này vẫn được giữ nguyên.</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Xóa người dùng',cls:'d',fn:()=>{ S.users=S.users.filter(x=>x.id!==u.id); aud('Xóa người dùng',u.name,u.role+' · '+(u.title||''),'',''); UI.modal=null; save(); toast('Đã xóa '+u.name); render(); }}]}); },
-  userEdit:d=>userModal(d.a), userUse:()=>{}, logout:()=>OFFL.logout('/login'),
+  userEdit:d=>userModal(d.a), userUse:()=>{}, logout:()=>OFFL.logout(),
   catAdd:()=>{ const v=(document.getElementById('newCat').value||'').trim(); if(v&&!S.categories.includes(v)){ S.categories.push(v); commit(); } },
   catDel:d=>{ S.categories=S.categories.filter(c=>c!==d.a); commit(); },
   unitAdd:()=>{ const v=(document.getElementById('newUnit').value||'').trim(); if(v&&!S.units.includes(v)){ S.units.push(v); commit(); } },

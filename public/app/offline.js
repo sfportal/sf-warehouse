@@ -29,12 +29,13 @@ async function load(){
 
 /* ---- Đăng xuất: xóa bản trên máy; đang mất mạng thì đánh dấu để lần có mạng tới đóng phiên ở máy chủ ---- */
 const post=()=>fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout?AbortSignal.timeout(15000):undefined}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); });
-async function logout(next){ API_READY=false; clearTimeout(timer); await wipe();
+async function logout(){ API_READY=false; clearTimeout(timer); await wipe();
   try{ await post(); }catch(e){ try{ localStorage.setItem(OUT,'1'); }catch(_){} if(on){ bye(); return; } }
-  location.href=next; }
+  toLogin(); }
+const toLogin=()=>{ location.href=on?'/login?next=/hien-truong':'/login'; };
 function bye(){ showBootError('Đã đăng xuất và xóa dữ liệu trên máy này. Khi có mạng, bấm Thử lại để đăng nhập.'); }
 async function pending(){ let p=null; try{ p=localStorage.getItem(OUT); }catch(e){} if(!p) return false; await wipe();
-  try{ await post(); localStorage.removeItem(OUT); location.href='/login'+(on?'?next=/hien-truong':''); }catch(e){ bye(); }
+  try{ await post(); localStorage.removeItem(OUT); toLogin(); }catch(e){ bye(); }
   return true; }
 
 /* ---- Khởi động: chờ máy chủ tối đa 3 giây, chưa có thì mở bằng bản trên máy rồi cập nhật sau ---- */
