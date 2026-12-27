@@ -52,7 +52,7 @@ function done(S,P,j){
   (j.recs||[]).forEach(({c,id,r})=>{ if(!r) return; const k=key(c,id), sent=JSON.parse(P.js.get(k)||'null'), o=listOf(S,c).find(x=>x.id===id); RAW.set(k,hash(r));
     if(!sent||!o) return; const late=JSON.stringify(o)!==P.js.get(k);
     new Set([...Object.keys(sent),...Object.keys(r)]).forEach(f=>{ if(canon(sent[f])===canon(r[f])) return; const keep=late&&canon(o[f])!==canon(sent[f]); if(keep) return; if(r[f]===undefined) delete o[f]; else o[f]=r[f]; again=true; });
-    const n=Object.assign({},sent); Object.keys(r).forEach(f=>{ n[f]=r[f]; }); Object.keys(n).forEach(f=>{ if(!(f in r)) delete n[f]; }); NOW.set(k,late?JSON.stringify(n):JSON.stringify(o)); });
+    const n={...sent}; Object.keys(r).forEach(f=>{ n[f]=r[f]; }); Object.keys(n).forEach(f=>{ if(!(f in r)) delete n[f]; }); NOW.set(k,late?JSON.stringify(n):JSON.stringify(o)); });
   if(Array.isArray(j.audit)&&j.audit.length){ const ids=new Set(j.audit.map(x=>x.id)); S.audit=j.audit.concat(S.audit.filter(x=>!ids.has(x.id))); j.audit.forEach(x=>AUD.add(x.id)); }
   if(again){ rebuildAll(S); }
   if((j.renamed||[]).length){ if(typeof ED!=='undefined'&&ED&&ED.doc&&!ED.isNew){ const n=j.renamed.find(x=>x.id===ED.doc.id); if(n&&n.c===ED.kind) ED.doc.no=n.to; }

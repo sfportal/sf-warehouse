@@ -504,7 +504,7 @@ async function flushSave(){
   if(SAVE_BUSY){ SAVE_AGAIN=true; return; }
   SAVE_BUSY=true; SAVE_AGAIN=false; SAVE_ERR=''; syncBadge('busy');
   try{
-    const whole=FULL_PUT&&JSON.parse(JSON.stringify(Object.assign({},S,{derived:{}}))), P=whole?null:SYNC.diff(S);
+    const whole=FULL_PUT&&JSON.parse(JSON.stringify({...S,derived:{}})), P=whole?null:SYNC.diff(S);
     const j=whole?await sbRpc('mi_put_state',{p_state:whole,p_rev:API_REV}):P?await sbRpc('mi_patch',{p_patch:P.patch}):{ok:true,rev:API_REV,base:API_REV,recs:[]};
     if(j&&j.ok===false){
       if(j.code==='CONFLICT'&&j.conflicts){ SYNC.take(S,j.conflicts); SAVE_AGAIN=true; return; } // lấy bản mới của phiếu trùng, phần còn lại lưu tiếp
