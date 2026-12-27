@@ -517,6 +517,17 @@ details.hb .hb-menu{right:0;left:auto;min-width:270px}
 :root .fd .btn,:root .fd-pick .btn,:root .fd-phh label.btn{min-height:48px}:root .fd-phh label.btn{padding:0 16px}
 :root .fd-w button{width:44px;height:44px}:root .fd-th button{width:40px;height:40px}
 :root .fd-ok.wait>svg{color:var(--warn)}:root .fd-ok.bad>svg{color:var(--bad)}
+:root .fd-g .w2,:root .fd-w2{grid-column:1/-1}
+:root .fd-av.warn{background:var(--warn-bg);margin-top:6px}
+:root .fd-chips{display:flex;flex-wrap:wrap;gap:6px}
+:root .fd-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin-bottom:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+:root .fd-mode button{min-height:52px;padding:6px 8px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}:root .fd-mode b{font-size:14.5px}:root .fd-mode small{font-size:12px;color:var(--muted)}
+:root .fd-mode button.on{background:var(--surface);box-shadow:0 1px 4px rgba(30,20,60,.16)}:root .fd-mode button.on b{color:var(--blue)}
+:root .fd-paper{position:sticky;top:-24px;z-index:4;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin-bottom:12px;overflow:hidden;box-shadow:0 4px 14px rgba(30,20,60,.1)}
+:root .fd-pv{height:30vh;overflow:auto;-webkit-overflow-scrolling:touch}:root .fd-pv img{display:block;width:100%}:root .fd-paper.big .fd-pv{height:42vh}:root .fd-paper.big .fd-pv img{width:220%;max-width:none}
+:root .fd-pb{display:flex;gap:6px;padding:6px}:root .fd-pb .btn{flex:1;justify-content:center;min-height:40px}
+:root .fd-todo{border-color:var(--blue);background:var(--info-bg)}
+:root .fd .cbx{min-height:46px;font-size:16px;width:100%}:root .fd-pick .cbx{flex:1;min-width:0}
 :root .fd-off{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--warn);border-radius:14px;background:var(--warn-bg);padding:10px 14px;margin-bottom:12px;font-size:14px;line-height:1.45}
 :root .fd-q{border:1.5px solid var(--warn);border-radius:16px;background:var(--warn-bg);padding:14px;margin-bottom:14px}:root .fd-q h2{font-size:16px;margin:0 0 4px}:root .fd-q p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
 :root .fd-qi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}:root .fd-qi>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}

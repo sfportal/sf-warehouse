@@ -52,7 +52,9 @@ const KIND_CATS_IN={
   receipts:['contract','invoice','delivery','cert','cash','photo','other'],
   outbounds:['contract','delivery','vat','bol','other'],
 };
-function catKeys(k,d){ if(INP()&&KIND_CATS_IN[k]) return KIND_CATS_IN[k].slice(); const L=(KIND_CATS[k]||['invoice','photo','other']).slice(); if(k==='outbounds'&&isExp(d)) L.splice(L.length-1,0,...EXPORT_CATS); return L; }
+// Phiếu có phần hiện trường: thêm nhóm ảnh hàng giao, biên nhận tiền thu tại chỗ.
+const withField=(L,d)=>{ if(d&&(d.fieldBy||d.delivery||d.collect)) L.splice(L.length-1,0,...['cash','photo'].filter(c=>!L.includes(c)&&(c==='photo'||d.collect))); return L; };
+function catKeys(k,d){ if(INP()&&KIND_CATS_IN[k]) return k==='outbounds'?withField(KIND_CATS_IN[k].slice(),d):KIND_CATS_IN[k].slice(); const L=(KIND_CATS[k]||['invoice','photo','other']).slice(); if(k==='outbounds'&&isExp(d)) L.splice(L.length-1,0,...EXPORT_CATS); return k==='outbounds'?withField(L,d):L; }
 const catsOf=(k,d)=>catKeys(k,d).map(x=>Object.assign({k:x},CC(x)));
 /* Hồ sơ bắt buộc
  * Phiếu nhập: hợp đồng mua bán, biên bản giao nhận, hóa đơn / bảng kê; chứng từ thanh toán tiền mặt khi có trả tiền mặt
@@ -180,6 +182,8 @@ const thumb=(at,f)=>'<button type="button" class="att-th'+(/^image\//.test(f.mim
 const noteOf=(k,f,d)=>[CC(catIn(k,f,d)).l,kb(f.size),f.created_by].filter(Boolean).join(' · ');
 // Xếp theo đúng thứ tự nhóm đang hiện để nút trước / sau đi lần lượt
 const inOrder=(k,d,L,cat)=>catsOf(k,d).flatMap(c=>L.filter(f=>cat(f)===c.k));
+// Phiếu từ hiện trường: ghi rõ phần nào người ở hiện trường phải chụp, phần nào văn phòng bổ sung.
+function whoBrings(k,d){ const s=SF_FIELD.splitMiss(k,d), n=L=>L.map(c=>esc(CC(c).l)).join(', '); return (s.field.length?'Hiện trường ('+esc(d.fieldBy)+'): '+n(s.field)+'. ':'')+(s.office.length?'Văn phòng: '+n(s.office)+'. ':''); }
 function panel(k,d,isNew){
   const ro=!(can(CREATE_PERM[k])||can('post')||can('approve')), posted=!isNew&&(d.status==='POSTED'||d.status==='CANCELLED');
   const canDel=!ro&&(!posted||can('settings'));
@@ -203,7 +207,7 @@ function panel(k,d,isNew){
   }).join('');
   const sub=isNew?(total?total+' tệp chờ, sẽ tự tải lên khi lưu chứng từ':'Chọn tệp ngay, tệp tự tải lên khi lưu chứng từ'):(loading?'':total+' tệp');
   return '<div class="panel att-panel" data-att="'+K+'"><div class="ph"><h2>Tệp đính kèm</h2><span class="hint">'+sub+' · ảnh hoặc PDF, mỗi tệp tối đa 1 MB (ảnh lớn tự nén), mỗi nhóm tối đa '+PER_CAT+' tệp</span></div><div class="pb">'
-    +(miss&&miss.length?'<div class="alert warn att-warn" style="margin:0 0 12px">'+ico('flag')+' <span>Còn thiếu hồ sơ bắt buộc: <b>'+miss.map(c=>esc(CC(c).l)).join(', ')+'</b>. '+(isNew?'Chọn tệp ngay, tệp tự tải lên khi lưu.':'Bổ sung để đủ chứng từ đối chiếu thuế, giao nhận.')+'</span></div>'
+    +(miss&&miss.length?'<div class="alert warn att-warn" style="margin:0 0 12px">'+ico('flag')+' <span>Còn thiếu hồ sơ bắt buộc: <b>'+miss.map(c=>esc(CC(c).l)).join(', ')+'</b>. '+(!isNew&&d.fieldBy&&window.SF_FIELD?whoBrings(k,d):'')+(isNew?'Chọn tệp ngay, tệp tự tải lên khi lưu.':'Bổ sung để đủ chứng từ đối chiếu thuế, giao nhận.')+'</span></div>'
       :(req.length&&miss&&!miss.length?'<div class="alert info att-warn" style="margin:0 0 12px">'+ico('check')+' <span>Đủ hồ sơ bắt buộc.</span></div>':''))
     +'<div class="att-grid">'+cards+'</div></div></div>';
 }

@@ -43,6 +43,7 @@ export function scopeOf(perms) {
 const mine = (d, user) => !!user && ((d.fieldUser && d.fieldUser === user.id) || (d.createdBy && d.createdBy === user.name));
 const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
 const LINE_STOCK = ['lineNo', 'productId', 'unit', 'lot', 'qty', 'location', 'mfgDate', 'expDate', 'originalDate', 'receiptDate', 'type', 'newLot', 'newDate'];
+const OUT_READY = ['SUBMITTED', 'APPROVED', 'POSTED'];
 const cutDoc = (d) => Object.assign(pick(d, ['id', 'no', 'seq', 'date', 'status', 'warehouseId', 'outboundId', 'outType', 'reversed']),
   { lines: (d.lines || []).map((l) => pick(l, LINE_STOCK)), _cut: 1 });
 
@@ -52,6 +53,8 @@ export function viewRecord(c, r, scope, user) {
   if (isDoc(c)) {
     if (!scope.field || mine(r, user)) return r;
     if (c === 'costs') return null;
+    if (c === 'outbounds' && scope.sells && r.outType === 'Sales' && OUT_READY.includes(r.status)) return Object.assign(cutDoc(r), pick(r, ['customerId', 'refNo']), // phiếu chờ giao: thêm khách, tổng tiền phải thu
+      { due: Math.round((r.lines || []).reduce((t, l) => t + (+l.qty || 0) * (+l.price || 0), 0)) }, r.delivery ? { delivery: pick(r.delivery, ['by', 'byId', 'at', 'short', 'status', 'planAt']) } : {}, r.collect ? { collect: pick(r.collect, ['amount']) } : {});
     return r.status === 'POSTED' ? cutDoc(r) : null; // phiếu của người khác: chỉ phần cần để tính tồn
   }
   if (c === 'payments' || c === 'bankMarks') return scope.pay ? r : null;
@@ -90,7 +93,8 @@ export function seesFiles(kind, doc, perms, user) {
   return s.master || perms.includes(CREATE_PERM[kind]);
 }
 export function editsFiles(kind, doc, perms, user) {
-  return perms.includes('*') || (seesFiles(kind, doc, perms, user) && ['approve', 'post', CREATE_PERM[kind]].some((p) => perms.includes(p)));
+  const gave = !!(doc && doc.delivery && user && doc.delivery.byId === user.id); // người giao đính ảnh phiếu giao, không xem được tệp khác của phiếu
+  return perms.includes('*') || ((gave || seesFiles(kind, doc, perms, user)) && ['approve', 'post', CREATE_PERM[kind]].some((p) => perms.includes(p)));
 }
 
 /* ---------- Ghép bản vá ---------- */

@@ -30,3 +30,31 @@ test('chưa hợp lệ thì giữ nháp kèm lý do, dữ liệu hỏng thì t�
   assert.equal(addFieldDoc(state({}), body(), who).status, 'DRAFT');
   for (const x of [{ flow: 'x' }, { uid: 'ngan' }, { doc: { ...body().doc, date: 'hom nay' } }, { doc: { ...body().doc, lines: [] } }, { doc: { ...body().doc, lines: [{ productId: 'P1', qty: -1 }] } }, { party: { name: ' ' } }]) assert.throws(() => addFieldDoc(state(), body(x), who), (e) => e.status === 400, JSON.stringify(x));
 });
+const banHang = () => { const S = state(); S.products.push({ id: 'P2', code: 'P2', unit: 'Lon', status: 'Active' });
+  S.docs.outbounds = [{ id: 'D1', no: 'XK001', seq: 1, date: '2026-12-28', status: 'APPROVED', outType: 'Sales', customerId: 'C1', warehouseId: 'W1', history: [], delivery: { status: 'transit', vehicle: '47C-1', note: 'Gọi trước' }, lines: [{ lineNo: 1, productId: 'P2', qty: 48, price: 1000 }] }]; return S; };
+const giao = (x = {}) => ({ uid: 'g'.repeat(20), flow: 'dlv', doc: { id: 'D1', date: '2026-12-28', fieldAt: '2026-12-28T02:00:00Z', receiver: 'Anh Ba', lines: [{ lineNo: 1, qty: 48, realLot: 'L9' }], ...x } });
+
+test('giao theo phiếu có sẵn: giữ thông tin xe văn phòng đã ghi, không đổi số liệu phiếu, chỉ xác nhận một lần', () => {
+  const S = banHang(), r = addFieldDoc(S, giao({ collect: { amount: 48000, method: 'Tiền mặt' } }), who), d = S.docs.outbounds[0];
+  assert.ok(r.delivered); assert.equal(d.status, 'APPROVED'); assert.equal(d.lines[0].qty, 48); assert.equal(d.delivery.vehicle, '47C-1'); assert.equal(d.delivery.status, 'done'); assert.equal(d.delivery.doneAt, '2026-12-28T09:00');
+  assert.equal(d.delivery.lines[0].realLot, 'L9'); assert.equal(d.collect.amount, 48000); assert.equal(d.collect.by, 'NV cân');
+  assert.ok(addFieldDoc(S, giao(), who).duplicate); assert.throws(() => addFieldDoc(S, { ...giao(), uid: 'h'.repeat(20) }, who), /đã được NV cân xác nhận giao/);
+});
+test('giao thiếu thì báo có vấn đề; giao vượt, lô hết hạn, phiếu nháp thì từ chối', () => {
+  const S = banHang(); addFieldDoc(S, giao({ lines: [{ lineNo: 1, qty: 40 }] }), who); assert.equal(S.docs.outbounds[0].delivery.status, 'issue'); assert.match(S.docs.outbounds[0].delivery.note, /Gọi trước.*Giao thiếu 1 dòng/);
+  assert.throws(() => addFieldDoc(banHang(), giao({ lines: [{ lineNo: 1, qty: 49 }] }), who), /từ 0 đến 48/);
+  assert.throws(() => addFieldDoc(banHang(), giao({ lines: [{ lineNo: 1, qty: 1, realLot: 'L1', realExp: '2026-12-01' }] }), who), /hết hạn/);
+  const N = banHang(); N.docs.outbounds[0].status = 'DRAFT'; assert.throws(() => addFieldDoc(N, giao(), who), /không giao được/);
+});
+test('nhập nhanh giữ nháp, người lập bổ sung giá rồi mới gửi duyệt; người khác hoặc bản đã bị sửa thì không', () => {
+  const S = state(), b = body({ quick: true, submit: false }); b.doc.lines[0].price = ''; const r = addFieldDoc(S, b, who), d = S.docs.receipts[0]; assert.equal(d.status, 'DRAFT'); assert.equal(d.todo, true);
+  const them = (x) => body({ uid: 'e'.repeat(20), edit: r.id, ...x });
+  assert.throws(() => addFieldDoc(S, them(), { ...who, id: 'U8' }), /Không tìm thấy/); assert.throws(() => addFieldDoc(S, them({ base: 'cu' }), who), /vừa sửa/);
+  const k = addFieldDoc(S, them(), who); assert.equal(k.id, r.id); assert.equal(k.status, 'SUBMITTED'); assert.equal(d.lines[0].price, 70000); assert.equal(d.todo, undefined); assert.equal(S.docs.receipts.length, 1);
+  assert.ok(addFieldDoc(S, them(), who).duplicate); assert.throws(() => addFieldDoc(S, them({ uid: 'f'.repeat(20) }), who), /đã được gửi duyệt/);
+});
+test('xuất cho xưởng ghi mẻ và người nhận; bán lô đã hết hạn thì từ chối', () => {
+  const S = banHang(), o = { date: '2026-12-28', warehouseId: 'W1', batchNo: 'ME-1', receiver: 'Tổ 1', lines: [{ productId: 'P2', qty: 3 }] };
+  const r = addFieldDoc(S, { uid: 'x'.repeat(20), flow: 'use', submit: true, doc: o }, who), d = S.docs.outbounds.find((x) => x.id === r.id); assert.equal(d.outType, 'Internal'); assert.equal(d.batchNo, 'ME-1'); assert.equal(d.receiver, 'Tổ 1');
+  assert.throws(() => addFieldDoc(S, { uid: 'y'.repeat(20), flow: 'sell', submit: true, doc: { ...o, customerId: 'C1', lines: [{ productId: 'P2', qty: 1, price: 1, realLot: 'L1', realExp: '2026-01-01' }] } }, who), /hết hạn/);
+});

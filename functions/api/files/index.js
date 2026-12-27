@@ -29,8 +29,10 @@ export async function onRequestGet({ request, env, data }) {
   }
   const kind = u.searchParams.get('kind'), doc = u.searchParams.get('doc');
   if (!KINDS.includes(kind) || !doc) return fail(400, 'Thiếu loại hoặc mã chứng từ.');
-  if (!sees(kind, doc)) return json({ files: [], hidden: true, max: MAX_PER_DOC, maxPerCategory: MAX_PER_CAT, maxSize: MAX_SIZE });
+  const hidden = !sees(kind, doc);
   const r = await env.DB.prepare("SELECT id, name, mime, size, COALESCE(category, 'other') AS category, created_by, created_at FROM attachments WHERE tenant_id = ? AND doc_kind = ? AND doc_id = ? ORDER BY id").bind(s.tid, kind, doc).all();
+  // Không được xem phiếu thì chỉ thấy tên tệp do chính mình gửi, để điện thoại biết ảnh nào đã lên.
+  if (hidden) return json({ files: (r.results || []).filter((f) => f.created_by === s.user.name).map((f) => ({ name: f.name, category: f.category })), hidden: true, max: MAX_PER_DOC, maxPerCategory: MAX_PER_CAT, maxSize: MAX_SIZE });
   return json({ files: await withLinks(request, s.tid, r.results || []), max: MAX_PER_DOC, maxPerCategory: MAX_PER_CAT, maxSize: MAX_SIZE });
 }
 

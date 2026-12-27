@@ -103,3 +103,9 @@ test('mã băm trên trình duyệt và máy chủ giống nhau', () => {
   const S = vm.runInNewContext(readFileSync('public/app/sync.js', 'utf8') + ';SYNC');
   for (const v of [base(), null, 1.5, 'Đắk Lắk "x"', [undefined, { b: 1, a: undefined }], false]) assert.equal(S.hash(v), hash(v));
 });
+test('người giao thấy phiếu chờ giao của văn phòng nhưng không thấy đơn giá; chỉ đính ảnh được sau khi mình đã giao', () => {
+  const S = base(), P = ['field', 'create_outbound'], d = viewFor(S, P, BA).docs.outbounds[0]; assert.equal(d.customerId, 'C1'); assert.equal(d.due, 540000); assert.equal(d.lines[0].price, undefined);
+  assert.equal(viewFor(S, HT, BA).docs.outbounds.length, 0, 'không có quyền xuất thì không thấy');
+  const o = S.docs.outbounds[0]; assert.ok(!editsFiles('outbounds', o, P, BA)); o.delivery = { by: 'Ba', byId: 'U1', at: 'x', receiver: 'Kín' };
+  assert.ok(editsFiles('outbounds', o, P, BA)); assert.ok(!seesFiles('outbounds', o, P, BA)); assert.ok(!editsFiles('outbounds', o, P, { id: 'U9', name: 'Khác' })); assert.equal(viewFor(S, P, BA).docs.outbounds[0].delivery.receiver, undefined);
+});

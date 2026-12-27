@@ -179,6 +179,7 @@ try {
     assert.equal((await send(ht2, phieu('a'))).id, out[0].id); g = await get(chu); for (const x of out) assert.equal(g.state.docs.receipts.find((d) => d.id === x.id).status, 'SUBMITTED');
     await J(await post('/api/field/submit', phieu('e'), { cookie: ht, 'X-SF-Acct': encodeURIComponent('KHAC/U1') }), 401); // máy đang đăng nhập tài khoản khác: không nhận hộ
     await J(await post('/api/field/submit', phieu('e', { flow: 'sell' }), { cookie: ht }), 403); await J(await post('/api/field/submit', phieu('e')), 401);
+    for (const flow of ['dlv', 'use', 'ret', 'bad', 'constructor']) { const r = await post('/api/field/submit', phieu('e', { flow }), { cookie: ht }); assert.ok(r.status === 403 || (flow === 'constructor' && r.status === 400), flow + ' ' + r.status); } // chỉ có quyền phiếu nhập
     // Lưu từng phần: bản ghi mới có was rỗng, bản ghi sửa kèm mã băm của bản đã nhận
     const luu = (c, up = [], more = {}) => post('/api/rpc/mi_patch', { p_patch: { up, ...more } }, { cookie: c }), was = (r) => [hash(r)];
     g = await get(ht2); assert.equal(g.state.payments.length, 0); assert.ok(!/"bank"|"passHash"/.test(JSON.stringify(g.state.suppliers) + JSON.stringify(g.state.users)), 'hiện trường không nhận số tài khoản');

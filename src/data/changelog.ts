@@ -3,6 +3,20 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.36.0',
+    date: '2026-12-28',
+    title: 'Đủ việc hiện trường: giao, trả, báo hỏng, xuất xưởng',
+    changes: [
+      'Hiện trường thêm các việc: giao theo phiếu có sẵn, hàng trả về, báo hàng hỏng, xuất cho xưởng (trái cây, nông sản). Phiếu vẫn qua duyệt như thường.',
+      'Hai cách nhập: "Tại hiện trường" chỉ cần đối tác, hàng, số lượng, ảnh, giá bổ sung sau; "Nhập bù cuối ngày" giữ ngày, kho, đối tác giữa các phiếu, xem ảnh phiếu giấy ngay trên màn nhập, nhắc khi nghi nhập trùng.',
+      'Quét hàng khi bán, giao: chặn lô hết hạn, ghi LOT thật đã giao, báo văn phòng khi khác LOT phần mềm lấy.',
+      'Nhập số lượng theo thùng hoặc theo lon, chai; giá theo thùng tự quy đổi. Quét nhãn kệ để ghi vị trí kho khi nhận hàng.',
+      'Tiền thu tại chỗ kèm ảnh biên nhận vào danh sách chờ kế toán xác nhận ở Công nợ, Phiếu thu / chi.',
+      'Hồ sơ còn thiếu chia rõ phần hiện trường và phần văn phòng. Tìm đối tác theo tên, số điện thoại, mã; người vừa giao dịch lên đầu.',
+      'Sửa lỗi: gõ số xong chạm ngay nút hoặc ô khác thì cú chạm đầu bị mất.',
+    ],
+  },
+  {
     version: '2.35.0',
     date: '2026-12-28',
     title: 'Mở ứng dụng hiện trường khi không có mạng',

@@ -9,7 +9,7 @@ const VAL_KEY={locations:'code'}; // vị trí kho chọn theo mã, còn lại t
 const MIN_OPTS=6;
 // Ô chọn trong form danh mục (hộp Thêm / Sửa) có thể thêm giá trị mới ngay trong danh sách
 const LISTNEW={category:{arr:'categories',t:'nhóm sản phẩm'},unit:{arr:'units',t:'đơn vị tính'},altUnit:{arr:'units',t:'đơn vị tính'}};
-const keyOf=sel=>sel.dataset.e||('mf:'+sel.dataset.mf); // ô không phải danh mục: chỉ thêm tìm nhanh khi đủ nhiều lựa chọn
+const keyOf=sel=>sel.dataset.e||(sel.dataset.fd?'fd:'+sel.dataset.fd:'mf:'+sel.dataset.mf); // ô không phải danh mục: chỉ thêm tìm nhanh khi đủ nhiều lựa chọn
 
 // Gợi ý mã tiếp theo theo mã đang dùng nhiều nhất: NVMT020 → NVMT021
 function nextCode(ent){
@@ -117,7 +117,7 @@ const _close=closeModal; closeModal=function(){ pending=null; return _close.appl
 /* ---------- Gắn vào các ô chọn ---------- */
 function label(sel){ const o=sel.options[sel.selectedIndex]; return o?o.textContent:''; }
 function enhance(){
-  const sels=[...(ROUTE[0]==='doc'?document.querySelectorAll('#page select[data-e]'):[]),...document.querySelectorAll('.modal select[data-mf]')];
+  const sels=[...(ROUTE[0]==='doc'?document.querySelectorAll('#page select[data-e]'):[]),...document.querySelectorAll('.modal select[data-mf],#page select[data-fdc]')];
   sels.forEach(sel=>{
     if(sel.dataset.cbx||sel.disabled||sel.dataset.bool) return;
     const ent=sel.dataset.e?ENT(sel.dataset.e):'', lst=sel.dataset.mf&&LISTNEW[sel.dataset.mf]; if(!ent&&!lst&&sel.options.length<MIN_OPTS) return;
