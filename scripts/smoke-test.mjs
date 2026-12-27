@@ -177,6 +177,7 @@ try {
     const send = async (c, b) => { for (let i = 0; i < 10; i++) { const r = await post('/api/field/submit', b, { cookie: c }); if (r.status !== 409) return J(r); } throw new Error('bận mãi'); };
     const out = await Promise.all(['a', 'b', 'c', 'd'].map((u, i) => send(i % 2 ? ht : ht2, phieu(u)))); assert.equal(new Set(out.map((x) => x.no)).size, 4); assert.equal(new Set(out.map((x) => x.id)).size, 4);
     assert.equal((await send(ht2, phieu('a'))).id, out[0].id); g = await get(chu); for (const x of out) assert.equal(g.state.docs.receipts.find((d) => d.id === x.id).status, 'SUBMITTED');
+    await J(await post('/api/field/submit', phieu('e'), { cookie: ht, 'X-SF-Acct': encodeURIComponent('KHAC/U1') }), 401); // máy đang đăng nhập tài khoản khác: không nhận hộ
     await J(await post('/api/field/submit', phieu('e', { flow: 'sell' }), { cookie: ht }), 403); await J(await post('/api/field/submit', phieu('e')), 401);
     // Lưu từng phần: bản ghi mới có was rỗng, bản ghi sửa kèm mã băm của bản đã nhận
     const luu = (c, up = [], more = {}) => post('/api/rpc/mi_patch', { p_patch: { up, ...more } }, { cookie: c }), was = (r) => [hash(r)];
