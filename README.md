@@ -178,3 +178,11 @@ claude mcp add --transport http sf-warehouse https://sf-warehouse.pages.dev/mcp 
 Mã nguồn: `functions/api/v1/[[path]].js` (REST), `functions/mcp/[[path]].js` (MCP), `functions/_lib/whapi.js` (lớp dữ liệu dùng chung),
 `functions/_lib/mcp-tools.js` (danh sách tool), `functions/_lib/apikeys.js` (key, quyền, giới hạn tốc độ, nhật ký), `functions/api/apikeys/` (quản lý key),
 `migrations/0010_api_keys.sql`. `functions/_lib/engine.js` được sinh từ phần ENGINE FIFO của `public/app/app.js` bằng `node scripts/gen-engine.mjs` (chạy tự động khi build; CI kiểm tra khớp).
+
+## Owner mất điện thoại và hết mã dự phòng
+
+Nhân sự Superadmin thì Owner gỡ được ở `/super/staff`. Riêng Owner phải chạy lệnh này bằng tài khoản Cloudflare, đăng nhập lại rồi bật lại xác thực hai lớp:
+
+```
+npx wrangler d1 execute sf-warehouse --remote --command "UPDATE super_accounts SET totp_on = 0, totp_secret = NULL, totp_codes = '[]' WHERE is_owner = 1"
+```
