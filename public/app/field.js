@@ -211,7 +211,8 @@ function realNote(l,f,q){ const lot=String(l.realLot||'').trim(); if(!lot||!l.pr
 
 /* ---- Giao theo phiếu có sẵn, xuất cho xưởng, hàng trả, hàng hỏng ---- */
 const given=d=>!!(d.delivery&&(d.delivery.at||d.delivery.status==='done'));
-const canGive=d=>d.outType==='Sales'&&!given(d)&&d.fieldFlow!=='sell'&&['SUBMITTED','APPROVED','POSTED'].includes(d.status);
+const queued=(k,id)=>FDQ.list().some(x=>x.type==='doc'&&(k==='dlv'?x.flow==='dlv'&&x.doc.id===id:x.edit===id)); // đã làm xong, đang nằm chờ mạng trên máy này
+const canGive=d=>d.outType==='Sales'&&!given(d)&&!queued('dlv',d.id)&&d.fieldFlow!=='sell'&&['SUBMITTED','APPROVED','POSTED'].includes(d.status);
 // Danh sách để chọn: phiếu đã ghi sổ quá 7 ngày thường đã giao xong từ lâu, không liệt kê; quét đúng số phiếu thì vẫn mở được.
 const toDeliver=cur=>S.docs.outbounds.filter(d=>canGive(d)&&(d.id===cur||d.date>=addD(todayISO(),d.status==='POSTED'?-7:-30))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.seq-a.seq);
 const canReturn=()=>S.docs.outbounds.filter(d=>d.status==='POSTED'&&d.outType==='Sales'&&d.date>=addD(todayISO(),-180)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.seq-a.seq);
@@ -250,7 +251,7 @@ function vForm2(F){
     +panelF('Hàng hóa',scan('Quét mã vạch thêm hàng')+lines+addLineBtn)+photoPanel(flow,f)+note+sendBar(f.lines.filter(l=>l.productId).length+' mặt hàng',fq(r3(f.lines.reduce((t,l)=>t+lineQty(flow,l),0)))+' '+(f.lines.length===1?u(f.lines[0]):'')); }
 
 /* ---- Phiếu nhập nhanh chờ bổ sung giá, hóa đơn ---- */
-const todos=()=>['receipts','outbounds'].flatMap(k=>S.docs[k].filter(d=>d.todo&&d.status==='DRAFT'&&d.fieldUser===me().id&&!FDQ.list().some(x=>x.edit===d.id)).map(d=>({k,d})));
+const todos=()=>['receipts','outbounds'].flatMap(k=>S.docs[k].filter(d=>d.todo&&d.status==='DRAFT'&&d.fieldUser===me().id&&!queued('edit',d.id)).map(d=>({k,d})));
 function todoBox(){ const L=todos(); if(!L.length) return '';
   return '<div class="fd-q fd-todo"><h2>Cần bổ sung ('+L.length+')</h2><p>Phiếu nhập nhanh tại hiện trường, còn thiếu giá'+(INP()?', hóa đơn':'')+'. Bổ sung xong mới gửi duyệt.</p>'+L.map(({k,d})=>'<div class="fd-qi"><div><b>'+esc(((k==='outbounds'?cus(d.customerId):sup(d.supplierId))||{}).name||'')+'</b><small>'+esc(d.no)+' · '+fd(d.date)+' · '+fq(d.lines.reduce((t,l)=>t+(+l.qty||0),0))+'</small></div><div class="fd-qa"><button class="btn p" data-act="fdEdit" data-a="'+k+'/'+esc(d.id)+'">Bổ sung</button></div></div>').join('')+'</div>'; }
 function docToForm(k,d){ const flow=flowOf(k,d), f=blank(flow);
@@ -522,7 +523,7 @@ function scanTarget(){ if(ROUTE[0]!=='field'&&!(fieldOnly()&&(!ROUTE[0]||ROUTE[0
 function scanApply(r,mult){
   const s=st(), f=s.f, flow=s.flow; if(!f) return {ok:false,msg:'Chưa mở phiếu.'};
   if(r&&r.type==='doc'&&(flow==='dlv'||flow==='ret')){ const L=flow==='dlv'?S.docs.outbounds.filter(canGive):canReturn();
-    if(r.kind!=='outbounds'||!L.some(x=>x.id===r.doc.id)) return {ok:false,msg:'Phiếu '+r.doc.no+(flow==='dlv'?(given(r.doc)?' đã được xác nhận giao.':' không có trong danh sách chờ giao.'):' chưa ghi sổ hoặc không phải phiếu bán.')};
+    if(r.kind!=='outbounds'||!L.some(x=>x.id===r.doc.id)) return {ok:false,msg:'Phiếu '+r.doc.no+(flow==='dlv'?(given(r.doc)?' đã được xác nhận giao.':queued('dlv',r.doc.id)?' đã giao, đang chờ mạng để gửi.':' không có trong danh sách chờ giao.'):' chưa ghi sổ hoặc không phải phiếu bán.')};
     pickDoc(flow,r.doc.id); keep(); render(); return {ok:true,msg:'Phiếu '+r.doc.no,sub:(cus(r.doc.customerId)||{}).name||'',close:0}; }
   if((flow==='dlv'&&!f.docId)||(flow==='ret'&&!f.outboundId)) return {ok:false,msg:'Quét hoặc chọn số phiếu trước.'};
   if(r&&r.type==='location'&&(flow==='buy'||flow==='recv')){
