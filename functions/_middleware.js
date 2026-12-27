@@ -111,7 +111,7 @@ async function route(context) {
     // Mật khẩu tạm: chỉ mở được trang chính để đổi mật khẩu
     if (sup.account.mustChange && !/^\/(super\/?|api\/super\/(me|password))$/.test(path)) return isApi ? fail(403, 'Hãy đổi mật khẩu tạm trước khi tiếp tục.', { code: 'MUST_CHANGE' }) : Response.redirect(url.origin + '/super', 302);
     if (need && !superCan(sup.account, need)) return isApi ? fail(403, need === 'owner' ? 'Chỉ Owner dùng được chức năng này.' : 'Tài khoản của bạn chưa được cấp quyền này.') : Response.redirect(url.origin + '/super', 302);
-    return noStore(await next());
+    return rieng(noStore(await next()));
   }
 
   const session = await getSession(env, request);
@@ -139,4 +139,11 @@ function noStore(res) {
     return r;
   }
   return res;
+}
+// Ảnh hướng dẫn trong khu vực Superadmin: trình duyệt được giữ, máy chủ đệm chung thì không; mỗi lần mở vẫn hỏi lại nên hết phiên là hết xem.
+function rieng(res) {
+  if (!(res.headers.get('Content-Type') || '').startsWith('image/')) return res;
+  const r = new Response(res.body, res);
+  r.headers.set('Cache-Control', 'private, no-cache');
+  return r;
 }

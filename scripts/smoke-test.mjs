@@ -160,6 +160,14 @@ try {
     assert.equal((await open((await J(await link(A1))).url, A1)).status, 200); assert.equal((await link(B)).status, 404, 'xin link tệp của doanh nghiệp khác');
     await post('/api/auth/logout', {}, { cookie: A1 }); assert.equal((await open(f.url, A1)).status, 401, 'đã đăng xuất');
   });
+  await t('hướng dẫn sử dụng: chỉ tài khoản Superadmin xem được trang và ảnh', async () => {
+    const P = '/super/huong-dan/', ANH = P + 'ton-kho.fmcg.webp', get = (p, c) => fetch(site + p, { redirect: 'manual', headers: c ? { cookie: c } : {} });
+    const mk = await post('/api/super/tenants', { code: 'HDAN', name: 'HDAN', ownerEmail: 'hdan@mau.vn', password: 'matkhau-123', mustChange: false }, { cookie }); assert.equal(mk.status, 201);
+    const dn = (await post('/api/auth/login', { tenant: 'HDAN', email: 'hdan@mau.vn', password: 'matkhau-123' })).headers.get('set-cookie').split(';')[0];
+    for (const c of [undefined, dn]) for (const p of [P, ANH, '/%73uper/huong-dan/', '//super/huong-dan/ton-kho.fmcg.webp']) { const r = await get(p, c); assert.notEqual(r.status, 200, p); assert.ok(!/hd-data/.test(await r.text()), p); }
+    const tr = await get(P, cookie); assert.equal(tr.status, 200); assert.equal(tr.headers.get('cache-control'), 'no-store'); assert.match(await tr.text(), /id="hd-data"/);
+    const im = await get(ANH, cookie); assert.equal(im.status, 200); assert.equal(im.headers.get('content-type'), 'image/webp'); assert.ok(!/public/.test(im.headers.get('cache-control') || ''), 'ảnh không được lưu ở bộ nhớ đệm chung: ' + im.headers.get('cache-control'));
+  });
   await t('quyền xuất dữ liệu: mặc định tắt, Superadmin bật thì mới tải được', async () => {
     const mk = await post('/api/super/tenants', { code: 'XUAT', name: 'XUAT', ownerEmail: 'xuat@mau.vn', password: 'matkhau-123', mustChange: false }, { cookie }); assert.equal(mk.status, 201);
     const { id } = await mk.json();
@@ -190,7 +198,7 @@ try {
     assert.deepEqual((await call('GET', T, c)).j.tenants.map((t) => t.id), [x.id]);
     for (const [m, p, b, want] of [['PATCH', T + '/' + x.id, { note: 'được' }, 200], ['PATCH', T + '/' + y.id, { note: 'x' }, 404], ['PATCH', T + '/' + x.id, { dataExport: true }, 403], ['PATCH', T + '/' + x.id, { ownerEmail: 'a@b.vn', ownerPassword: 'matkhau-123' }, 403],
       ['POST', T, { code: 'LAU' }, 403], ['POST', T + '/' + x.id + '/sample', { sample: 'durian-30d', confirm: 'NAP-MAU' }, 403], ['POST', T + '/' + y.id + '/enter', {}, 404],
-      ['GET', S, null, 403], ['POST', S, base, 403], ['PATCH', S + '/' + sid, { ...base, perms: ['create'], tenants: [] }, 403], ['GET', '/api/super/system', null, 403], ['GET', '/api/super/logs', null, 403], ['GET', '/api/super/push', null, 403], ['GET', '/api/super/quy-trinh', null, 403], ['GET', '/super/staff/', null, 302], ['GET', '/super/roadmap/', null, 302]]) assert.equal((await call(m, p, c, b)).s, want, m + ' ' + p + ' ' + JSON.stringify(b));
+      ['GET', S, null, 403], ['POST', S, base, 403], ['PATCH', S + '/' + sid, { ...base, perms: ['create'], tenants: [] }, 403], ['GET', '/api/super/system', null, 403], ['GET', '/api/super/logs', null, 403], ['GET', '/api/super/push', null, 403], ['GET', '/api/super/quy-trinh', null, 403], ['GET', '/super/staff/', null, 302], ['GET', '/super/roadmap/', null, 302], ['GET', '/super/huong-dan/', null, 200]]) assert.equal((await call(m, p, c, b)).s, want, m + ' ' + p + ' ' + JSON.stringify(b));
     assert.ok(!SECRET.test(await (await guide({ headers: { cookie: c } })).text()), 'không có quyền quy trình thì không xem được');
     const enter = async () => (await call('POST', T + '/' + x.id + '/enter', c, {})).r.headers.get('set-cookie').split(';')[0], state = (k) => call('POST', '/api/rpc/mi_get_state', k, {});
     let via = await enter(); const st = await state(via); assert.equal(st.s, 200); assert.equal(st.j.canExport, false, 'nhân sự không có quyền xuất');
