@@ -1,0 +1,274 @@
+// Lưu từng phần: trình duyệt chỉ gửi bản ghi vừa đổi, máy chủ ghép vào dữ liệu mới nhất và đối chiếu quyền.
+//   applyPatch  ghép bản vá; bản ghi bị người khác sửa trước thì trả về danh sách trùng, không ghi đè.
+//   permProblem so dữ liệu cũ với mới, từng thay đổi phải khớp quyền; phiếu đã ghi sổ chỉ được đảo.
+//   viewFor     phần dữ liệu mỗi vai trò được nhận.
+import { DOC_KINDS } from './store.js';
+import { validateDoc, docPairs, replay, errMsg, pk, KIND_INFO, reverseBlockers } from './engine.js';
+
+export const LISTS = ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'users', 'payments'];
+export const MAPS = ['settings', 'roles', 'bankMarks'];
+export const SETS = ['categories', 'units'];
+export const CREATE_PERM = { receipts: 'create_receipt', costs: 'create_cost', outbounds: 'create_outbound', returns: 'create_return', disposals: 'create_disposal', adjustments: 'create_adjust', openings: 'create_opening' };
+const LABEL = { products: 'sản phẩm', warehouses: 'kho', suppliers: 'nhà cung cấp', customers: 'khách hàng', locations: 'vị trí kho', users: 'người dùng', payments: 'phiếu thu chi', settings: 'cấu hình', roles: 'phân quyền', bankMarks: 'đối chiếu ngân hàng', categories: 'nhóm sản phẩm', units: 'đơn vị tính' };
+const BAD_KEY = /^(__proto__|constructor|prototype)$/;
+
+// So sánh JSON không phụ thuộc thứ tự khóa. public/app/sync.js dùng đúng hai hàm này.
+export const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+  : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
+  : JSON.stringify(v === undefined ? null : v);
+export function hash(v) {
+  const s = canon(v); let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const same = (a, b) => canon(a) === canon(b);
+// Form văn phòng đổi ô trống thành '' và số thành chuỗi: không tính là sửa.
+const soft = (v) => Array.isArray(v) ? v.map(soft) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '' && x !== null && x !== undefined).map(([k, x]) => [k, soft(x)])) : typeof v === 'number' ? String(v) : v;
+const sameSoft = (a, b) => canon(soft(a === '' ? null : a)) === canon(soft(b === '' ? null : b));
+const isDoc = (c) => DOC_KINDS.includes(c);
+const listOf = (S, c) => (isDoc(c) ? S.docs[c] : (S[c] = Array.isArray(S[c]) ? S[c] : []));
+
+/* ---------- Phần dữ liệu mỗi vai trò được nhận ---------- */
+export function scopeOf(perms) {
+  const has = (...p) => p.some((x) => perms.includes(x));
+  const wide = has('*', 'settings', 'audit', 'approve', 'post', 'reverse', 'debt'), viewer = !wide && !perms.length;
+  const field = !wide && has('field');
+  return { wide, viewer, field,
+    pay: wide || viewer, audit: has('*', 'audit'), logs: wide,
+    buys: wide || has('create_receipt', 'create_cost'), sells: wide || has('create_outbound', 'create_return'), master: wide || has('master'), users: has('*', 'settings') };
+}
+const mine = (d, user) => !!user && ((d.fieldUser && d.fieldUser === user.id) || (d.createdBy && d.createdBy === user.name));
+const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
+const LINE_STOCK = ['lineNo', 'productId', 'unit', 'lot', 'qty', 'location', 'mfgDate', 'expDate', 'originalDate', 'receiptDate', 'type', 'newLot', 'newDate'];
+const cutDoc = (d) => Object.assign(pick(d, ['id', 'no', 'seq', 'date', 'status', 'warehouseId', 'outboundId', 'outType', 'reversed']),
+  { lines: (d.lines || []).map((l) => pick(l, LINE_STOCK)), _cut: 1 });
+
+/** Bản ghi như vai trò này được thấy; null nếu không được nhận. */
+export function viewRecord(c, r, scope, user) {
+  if (!r || typeof r !== 'object') return r;
+  if (isDoc(c)) {
+    if (!scope.field || mine(r, user)) return r;
+    if (c === 'costs') return null;
+    return r.status === 'POSTED' ? cutDoc(r) : null; // phiếu của người khác: chỉ phần cần để tính tồn
+  }
+  if (c === 'payments' || c === 'bankMarks') return scope.pay ? r : null;
+  if (c === 'users') { const u = Object.assign({}, r); delete u.passHash; return scope.wide ? u : pick(u, ['id', 'name', 'title', 'role', 'status', 'virtual']); }
+  if (c === 'suppliers' || c === 'customers') {
+    if (scope.wide) return r;
+    if (scope.field) {
+      if (c === 'customers' ? !scope.sells : !scope.buys) return null;
+      return Object.assign(pick(r, ['id', 'code', 'name', 'kind', 'phone', 'address', 'status', 'member', 'createdBy']), r.idNo ? { idNo: '•••' + String(r.idNo).slice(-3) } : {}, { _cut: 1 });
+    }
+    if (!scope.viewer && (scope.master || (c === 'customers' ? scope.sells : scope.buys))) return r;
+    const x = Object.assign({}, r, { _cut: 1 }); delete x.idNo; delete x.bank; return x;
+  }
+  return r;
+}
+
+export function viewFor(state, perms, user) {
+  const scope = scopeOf(perms), s = Object.assign({}, state, { docs: {} });
+  const cut = (c, list) => (list || []).map((r) => viewRecord(c, r, scope, user)).filter((r) => r !== null);
+  for (const k of DOC_KINDS) s.docs[k] = cut(k, state.docs[k]);
+  for (const k of LISTS) if (k !== 'payments' || Array.isArray(state.payments)) s[k] = cut(k, state[k]);
+  if (!scope.pay) s.bankMarks = {};
+  if (!scope.audit) s.audit = [];
+  if (!scope.logs) s.recalcLogs = [];
+  s.derived = {};
+  return s;
+}
+
+/** Vai trò này có được xem tệp đính kèm của chứng từ không. */
+export function seesFiles(kind, doc, perms, user) {
+  const s = scopeOf(perms);
+  if (s.wide || s.viewer) return true;
+  if (s.field) return !!doc && mine(doc, user);
+  if (kind === 'receipts' || kind === 'costs') return s.buys;
+  if (kind === 'outbounds' || kind === 'returns') return s.sells;
+  return s.master || perms.includes(CREATE_PERM[kind]);
+}
+export function editsFiles(kind, doc, perms, user) {
+  return perms.includes('*') || (seesFiles(kind, doc, perms, user) && ['approve', 'post', CREATE_PERM[kind]].some((p) => perms.includes(p)));
+}
+
+/* ---------- Ghép bản vá ---------- */
+// Trùng số: lấy số kế tiếp cùng tiền tố.
+function nextNo(taken, no) {
+  const m = /^(.*?)(\d+)$/.exec(String(no)) || [null, String(no) + '-', '1'];
+  let n = 0; for (const t of taken) { const x = String(t); if (x.startsWith(m[1]) && /^\d+$/.test(x.slice(m[1].length))) n = Math.max(n, +x.slice(m[1].length)); }
+  return m[1] + String(n + 1).padStart(m[2].length, '0');
+}
+const okId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 120 && !BAD_KEY.test(id);
+
+/**
+ * patch = { up: [{c, id, r, was: [mã băm]}], del: [{c, id, was}], sets: {categories: {add, del}} }
+ * was: mã băm của bản ghi mà trình duyệt đã dựa vào để sửa (rỗng = bản ghi mới).
+ * Trả { bad } khi dữ liệu sai, { conflicts } khi có người sửa trước, hoặc { next, touched, renamed }.
+ */
+export function applyPatch(cur, patch, { perms, user }) {
+  const scope = scopeOf(perms), next = clone(cur), conflicts = [], touched = [], renamed = [];
+  const up = Array.isArray(patch.up) ? patch.up : [], del = Array.isArray(patch.del) ? patch.del : [];
+  if (up.length + del.length > 20000) return { bad: 'Quá nhiều thay đổi trong một lần lưu.' };
+  next.meta = Object.assign({ seq: 0, counters: {}, idn: 0 }, next.meta);
+  const now = (c, id, o) => conflicts.push({ c, id, now: o === undefined ? null : viewRecord(c, o, scope, user) });
+  const index = new Map(), at = (c) => { if (!index.has(c)) index.set(c, new Map(listOf(next, c).filter(Boolean).map((x) => [x.id, x]))); return index.get(c); };
+
+  for (const x of up) {
+    if (!x || !okId(x.id)) return { bad: 'Dữ liệu gửi lên không hợp lệ.' };
+    const { c, id } = x, was = Array.isArray(x.was) ? x.was : [];
+    if (MAPS.includes(c)) {
+      const m = next[c] = next[c] && typeof next[c] === 'object' ? next[c] : {}, o = Object.hasOwn(m, id) ? m[id] : undefined;
+      if (o !== undefined && same(o, x.r)) continue;
+      if (o === undefined ? was.length : !was.includes(hash(o))) { now(c, id, o); continue; }
+      m[id] = clone(x.r); touched.push([c, id]); continue;
+    }
+    if (!isDoc(c) && !LISTS.includes(c)) return { bad: 'Không có mục ' + String(c).slice(0, 40) + '.' };
+    if (!x.r || typeof x.r !== 'object' || x.r.id !== id || Object.keys(x.r).some((k) => BAD_KEY.test(k))) return { bad: 'Dữ liệu gửi lên không hợp lệ.' };
+    if (isDoc(c) && !(Array.isArray(x.r.lines) && x.r.lines.every((l) => l && typeof l === 'object'))) return { bad: 'Chứng từ thiếu dòng chi tiết.' };
+    const o = at(c).get(id), r = clone(x.r); delete r._cut;
+    if (!o) {
+      if (was.length) { now(c, id); continue; } // bản ghi đã bị người khác xóa
+      const nk = isDoc(c) || c === 'payments' ? 'no' : c === 'users' ? null : 'code', key = (y) => (c === 'locations' ? y.warehouseId + '|' : '') + String(y[nk] || '').trim().toLowerCase();
+      if (nk && r[nk] && listOf(next, c).some((y) => y && key(y) === key(r))) { const old = r[nk]; r[nk] = nextNo(listOf(next, c).map((y) => y[nk] || ''), old); renamed.push({ c, id, from: old, to: r[nk] }); }
+      if (isDoc(c)) r.seq = ++next.meta.seq;
+      if ((isDoc(c) || c === 'payments') && !perms.includes('*')) r.createdBy = user.name;
+      listOf(next, c).push(r); at(c).set(id, r); touched.push([c, id]); continue;
+    }
+    const v = viewRecord(c, o, scope, user);
+    if (!v) return { bad: 'Bạn không có quyền sửa ' + (LABEL[c] || 'chứng từ') + ' này.' };
+    const seen = clone(v); delete seen._cut;
+    if (same(seen, r)) continue;
+    // Gửi lại lần tạo đã tới máy chủ nhưng mất phản hồi: bản ghi do chính người này tạo.
+    const resend = !was.length && mine(o, user);
+    if (!resend && !was.includes(hash(v))) { now(c, id, o); continue; }
+    for (const k of new Set([...Object.keys(seen), ...Object.keys(r)])) {
+      if (resend && (k === 'no' || k === 'code' || k === 'seq' || k === 'createdBy')) continue;
+      if (!same(seen[k], r[k])) { if (r[k] === undefined) delete o[k]; else o[k] = r[k]; }
+    }
+    touched.push([c, id]);
+  }
+  for (const x of del) {
+    if (!x || !okId(x.id)) return { bad: 'Dữ liệu gửi lên không hợp lệ.' };
+    const { c, id } = x, was = Array.isArray(x.was) ? x.was : [];
+    if (MAPS.includes(c)) { const m = next[c] || {}; if (!Object.hasOwn(m, id)) continue; if (!was.includes(hash(m[id]))) { now(c, id, m[id]); continue; } delete m[id]; continue; }
+    if (!isDoc(c) && !LISTS.includes(c)) return { bad: 'Không có mục ' + String(c).slice(0, 40) + '.' };
+    const o = at(c).get(id); if (!o) continue;
+    if (!was.includes(hash(viewRecord(c, o, scope, user)))) { now(c, id, o); continue; }
+    const L = listOf(next, c); L.splice(L.indexOf(o), 1); at(c).delete(id);
+  }
+  for (const c of SETS) {
+    const p = (patch.sets || {})[c]; if (!p) continue;
+    const str = (a) => (Array.isArray(a) ? a : []).filter((v) => typeof v === 'string' && v.trim() && v.length <= 200), L = Array.isArray(next[c]) ? next[c] : [];
+    next[c] = [...new Set(L.filter((v) => !str(p.del).includes(v)).concat(str(p.add)))];
+  }
+  if (conflicts.length) return { conflicts };
+  const idn = +((patch.meta || {}).idn) || 0; if (idn > next.meta.idn && idn < 1e9) next.meta.idn = idn;
+  for (const [k, n] of Object.entries((patch.meta || {}).counters || {})) if (isDoc(k) && +n > (+next.meta.counters[k] || 0) && +n < 1e9) next.meta.counters[k] = +n;
+  return { next, touched, renamed };
+}
+
+/* ---------- Đối chiếu quyền ---------- */
+const byId = (a) => new Map((a || []).filter((x) => x && x.id).map((x) => [x.id, x]));
+const STATUS_KEYS = ['status', 'history', 'postedAt', 'postedBy', 'reversed', 'reversedAt', 'reversedBy', 'reverseReason', 'returnReason'];
+const LOGISTICS = ['delivery', 'exportInfo', 'compliance']; // cập nhật được cả khi phiếu đã ghi sổ
+const AUTO = ['purchaseDoc', 'pdAuto', 'pdFor']; // form tự điền khi mở phiếu
+const PAY_LATER = ['status', 'cancelledBy', 'cancelledAt', 'cancelReason'];
+const changedKeys = (a, b, eq = same) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !eq(a[k], b[k]));
+
+export function permProblem(cur, next, perms) {
+  const full = perms.includes('*'), can = (...p) => full || p.some((x) => perms.includes(x));
+  const need = !!(cur.settings || {}).requireApproval;
+  const no = (t) => 'Bạn không có quyền ' + t + '.';
+  for (const k of DOC_KINDS) {
+    const A = byId(cur.docs[k]), B = byId(next.docs[k]), edit = can(CREATE_PERM[k]), make = edit || ((k === 'receipts' || k === 'outbounds') && can('import')), name = (KIND_INFO[k] || {}).label || k;
+    for (const [id, d] of B) {
+      const o = A.get(id), from = o ? o.status : 'NEW', to = d.status, n = d.no || id;
+      if (o && same(o, d)) continue;
+      if (!o) {
+        if (!make) return no('tạo ' + String(name).toLowerCase());
+        if (to === 'CANCELLED' && !full) return 'Không thể tạo chứng từ đã hủy.';
+      } else {
+        const keys = changedKeys(o, d, sameSoft).filter((x) => !STATUS_KEYS.includes(x)), body = keys.filter((x) => !LOGISTICS.includes(x) && (edit || !AUTO.includes(x)));
+        // Trả về nháp, sửa rồi gửi lại trong lúc mất mạng: hai bước dồn vào một lần lưu.
+        const redone = (d.history || []).length > (o.history || []).length && (to === 'DRAFT' || to === 'SUBMITTED');
+        if (from === 'POSTED' || from === 'CANCELLED') { if (body.length) return 'Chứng từ ' + n + ' đã ghi sổ, không sửa được. Hãy đảo chứng từ hoặc lập phiếu điều chỉnh.'; }
+        else if (body.length && !edit) return no('sửa ' + n);
+        else if (body.length && from !== 'DRAFT' && to !== 'DRAFT' && !redone) return 'Chứng từ ' + n + ' đang chờ xử lý. Hãy trả về nháp rồi sửa.';
+        if (keys.length > body.length && !can(CREATE_PERM[k], 'post', 'approve')) return no('cập nhật ' + n);
+        if (from === to && !redone && changedKeys(o, d).some((x) => STATUS_KEYS.includes(x) && x !== 'returnReason')) return 'Không sửa được lịch sử của chứng từ ' + n + '.';
+      }
+      if (from === to) continue;
+      if (from === 'CANCELLED') return 'Chứng từ ' + n + ' đã hủy, không đổi trạng thái được.';
+      if (from === 'POSTED' && to !== 'CANCELLED') return 'Chứng từ ' + n + ' đã ghi sổ, chỉ có thể đảo.';
+      if (from === 'POSTED') { if (!can('reverse')) return no('đảo chứng từ ' + n); continue; }
+      if (to === 'CANCELLED' && o) return 'Chứng từ ' + n + ' chưa ghi sổ, không đảo được.';
+      if (to === 'POSTED') { if (!can('post') || (from !== 'APPROVED' && (need || from === 'SUBMITTED') && !can('approve'))) return no('ghi sổ ' + n + (can('post') ? ' khi chưa được duyệt' : '')); }
+      else if (to === 'APPROVED') { if (!can('approve')) return no('duyệt ' + n); }
+      else if (to === 'SUBMITTED') { if (!make && !can('approve')) return no('gửi duyệt ' + n); }
+      else if (to === 'DRAFT' && o && !edit && !can('approve')) return no('trả ' + n + ' về nháp');
+    }
+    for (const [id, o] of A) if (!B.has(id)) {
+      if (o.status !== 'DRAFT') return 'Chỉ xóa được bản nháp. Chứng từ ' + (o.no || id) + ' phải đảo, không xóa.';
+      if (!edit) return no('xóa ' + (o.no || id));
+    }
+  }
+  const P = byId(cur.payments), Q = byId(next.payments);
+  if (canon(cur.payments || []) !== canon(next.payments || [])) {
+    if (!can('debt', 'post')) return no('lập hoặc hủy phiếu thu chi');
+    for (const [id, o] of P) {
+      const p = Q.get(id); if (!p) return 'Phiếu ' + (o.no || id) + ' không xóa được, chỉ được hủy.';
+      const keys = changedKeys(o, p); if (!keys.length) continue;
+      if (keys.some((k) => !PAY_LATER.includes(k)) || p.status !== 'CANCELLED') return 'Phiếu ' + (o.no || id) + ' đã lập, không sửa được. Hãy hủy rồi lập phiếu mới.';
+    }
+  }
+  if (canon(cur.bankMarks || {}) !== canon(next.bankMarks || {}) && !can('debt', 'post')) return no('đối chiếu ngân hàng');
+  for (const k of ['products', 'warehouses', 'suppliers', 'customers', 'locations']) {
+    if (can('master')) break;
+    const A = byId(cur[k]), B = byId(next[k]);
+    for (const [id, x] of B) { const o = A.get(id); if (o ? !same(o, x) : !(can('import') && k === 'products')) return no((o ? 'sửa ' : 'thêm ') + LABEL[k]); }
+    for (const id of A.keys()) if (!B.has(id)) return no('xóa ' + LABEL[k]);
+  }
+  for (const k of SETS) if (!same(cur[k] || [], next[k] || []) && !can('master', 'import', 'settings')) return no('sửa ' + LABEL[k]);
+  if (!can('settings')) for (const k of ['users', 'roles', 'settings']) {
+    const clean = (v) => (k === 'users' ? (v || []).map((u) => Object.assign({}, u, { passHash: undefined })) : v || {});
+    if (!same(clean(cur[k]), clean(next[k]))) return no('thay đổi ' + LABEL[k]);
+  }
+  return null;
+}
+
+/** Đóng dấu tên thật của người thao tác vào phần lịch sử và ghi sổ vừa thêm. */
+export function stampDocs(cur, next, user) {
+  for (const k of DOC_KINDS) {
+    const A = byId(cur.docs[k]);
+    for (const d of next.docs[k]) {
+      const o = A.get(d.id); if (o && o.status === d.status) continue;
+      const n = o && Array.isArray(o.history) ? o.history.length : 0;
+      if (Array.isArray(d.history)) d.history = (o && Array.isArray(o.history) ? o.history : []).concat(d.history.slice(n).map((h) => Object.assign({}, h, { by: user.name })));
+      if (d.status === 'POSTED') d.postedBy = user.name;
+      if (o && d.status === 'CANCELLED') d.reversedBy = user.name;
+    }
+  }
+}
+
+/** Ghi sổ, đảo: kiểm lại trên dữ liệu mới nhất, vì tồn có thể vừa bị người khác thay đổi. */
+export function stockProblem(cur, next) {
+  const pairs = new Map(), add = (S, k, d) => docPairs(S, k, d).forEach(([p, w]) => pairs.set(pk(p, w), [p, w]));
+  const out = [];
+  for (const k of DOC_KINDS) {
+    const A = byId(cur.docs[k]);
+    for (const d of next.docs[k]) {
+      const o = A.get(d.id), was = !!o && o.status === 'POSTED', is = d.status === 'POSTED';
+      if (was === is) continue;
+      add(next, k, d);
+      if (is) out.push(...validateDoc(next, k, d, { forPost: true }).map((m) => d.no + ': ' + m)); else out.push(...reverseBlockers(next, k, d));
+    }
+  }
+  if (out.length) return [...new Set(out)].slice(0, 5).join(' ');
+  for (const [p, w] of pairs.values()) {
+    const old = new Set(replay(cur, p, w).errors.map((e) => errMsg(cur, e)));
+    for (const e of replay(next, p, w).errors) { const m = errMsg(next, e); if (!old.has(m)) out.push(m); }
+  }
+  return out.length ? [...new Set(out)].slice(0, 5).join(' ') : null;
+}

@@ -2,6 +2,7 @@
 // migration, trang đăng nhập, chặn API, header bảo mật, ghi lỗi máy chủ, xem log và cảnh báo, không lộ chi tiết lỗi, không ghi khóa bí mật.
 //   npm run build && npm run test:smoke
 import assert from 'node:assert/strict';
+import { SYNC_HASH as hash } from './sync-hash.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer as tcp } from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -105,7 +106,7 @@ try {
   let seen;
   await t('trang quy trình: đúng PIN mới xem được, cookie giả bị từ chối', async () => {
     const s = await (await share({ pin: '204816' })).json(); assert.equal(s.enabled, true); assert.ok(!/204816|pbkdf2|secret/.test(JSON.stringify(s)));
-    const f = await guide(); assert.equal(f.status, 200); const h = await f.text(); const nonce = (/'nonce-([^']+)'/.exec(f.headers.get('content-security-policy')) || [])[1]; assert.ok(nonce && h.includes(`<script nonce="${nonce}">`) && !h.includes('<script>'), 'script của trang PIN phải mang nonce khớp CSP'); assert.match(h, /name="pin"/); assert.ok(!SECRET.test(h));
+    const f = await guide(); assert.equal(f.status, 200); const h = await f.text(); const nonce = (/'nonce-([^']+)'/.exec(f.headers.get('content-security-policy')) || [])[1]; assert.ok(nonce && h.includes(`<script nonce="${nonce}">`) && !h.includes('<script>') && !h.includes('%NONCE%'), 'script của trang PIN phải mang nonce khớp CSP'); assert.match(h, /name="pin"/); assert.ok(!SECRET.test(h));
     const w = await enter('204817'); assert.equal(w.status, 401); assert.ok(!SECRET.test(await w.text()));
     assert.equal((await enter('204816', { Origin: 'https://evil.example' })).status, 403);
     const ok = await enter('204816'); assert.equal(ok.status, 303); seen = ok.headers.get('set-cookie').split(';')[0];
@@ -177,13 +178,29 @@ try {
     const out = await Promise.all(['a', 'b', 'c', 'd'].map((u, i) => send(i % 2 ? ht : ht2, phieu(u)))); assert.equal(new Set(out.map((x) => x.no)).size, 4); assert.equal(new Set(out.map((x) => x.id)).size, 4);
     assert.equal((await send(ht2, phieu('a'))).id, out[0].id); g = await get(chu); for (const x of out) assert.equal(g.state.docs.receipts.find((d) => d.id === x.id).status, 'SUBMITTED');
     await J(await post('/api/field/submit', phieu('e', { flow: 'sell' }), { cookie: ht }), 403); await J(await post('/api/field/submit', phieu('e')), 401);
-    // Trạng thái lạ
-    g = await get(ht); g.state.docs.receipts[0].status = '<img src=x onerror=1>'; await J(await put(ht, g), 400);
+    // Lưu từng phần: bản ghi mới có was rỗng, bản ghi sửa kèm mã băm của bản đã nhận
+    const luu = (c, up = [], more = {}) => post('/api/rpc/mi_patch', { p_patch: { up, ...more } }, { cookie: c }), was = (r) => [hash(r)];
+    g = await get(ht2); assert.equal(g.state.payments.length, 0); assert.ok(!/"bank"|"passHash"/.test(JSON.stringify(g.state.suppliers) + JSON.stringify(g.state.users)), 'hiện trường không nhận số tài khoản');
+    const cua = g.state.docs.receipts.find((d) => d.id === out[0].id), ghiso = g.state.docs.receipts.find((d) => d._cut); assert.ok(cua.lines[0].price && !ghiso.lines[0].price);
+    await J(await luu(ht2, [{ c: 'receipts', id: cua.id, r: { ...cua, status: '<img src=x onerror=1>' }, was: was(cua) }]), 400);
+    await J(await luu(ht2, [{ c: 'receipts', id: cua.id, r: { ...cua, status: 'POSTED' }, was: was(cua) }]), 403);
+    await J(await luu(ht2, [], { del: [{ c: 'receipts', id: ghiso.id, was: was(ghiso) }] }), 403);
+    assert.equal((await J(await put(ht2, g), 409)).code, 'RELOAD');
+    // Ba người lưu cùng lúc ba phiếu trùng số: đều vào, số không trùng
+    const moiP = (id) => ({ c: 'receipts', id, r: { id, no: cua.no, date: cua.date, status: 'DRAFT', warehouseId: cua.warehouseId, supplierId: cua.supplierId, lines: cua.lines, history: [] }, was: [] });
+    const ba = await Promise.all(['Dx1', 'Dx2', 'Dx3'].map(async (x, i) => J(await luu([chu, ht, ht2][i], [moiP(x)])))); assert.equal(new Set(ba.map((x) => x.recs[0].r.no)).size, 3);
+    // Hai người sửa cùng một phiếu: người sau nhận bản của người trước, không ghi đè
+    const n1 = ba[2].recs[0].r; await J(await luu(chu, [{ c: 'receipts', id: 'Dx3', r: { ...n1, note: 'chủ sửa' }, was: was(n1) }]));
+    const cf = await J(await luu(ht2, [{ c: 'receipts', id: 'Dx3', r: { ...n1, note: 'HT sửa' }, was: was(n1) }])); assert.equal(cf.code, 'CONFLICT'); assert.equal(cf.conflicts[0].now.note, 'chủ sửa');
     // Xóa phiếu kèm nhật ký giả: máy chủ vẫn ghi
-    g = await get(ht); const xoa = g.state.docs.receipts.pop(); g.state.audit.unshift({ id: 'GIA1', action: 'Xem báo cáo', srv: 'giả' }); await J(await put(ht, g));
-    g = await get(chu); const a = g.state.audit.find((x) => x.id === 'GIA1'); assert.ok(a.srv.includes('Xóa ' + xoa.no), a.srv);
+    const n0 = ba[1].recs[0].r; await J(await luu(ht, [], { del: [{ c: 'receipts', id: 'Dx2', was: was(n0) }], audit: [{ id: 'GIA1', action: 'Xem báo cáo', srv: 'giả' }] }));
+    g = await get(chu); const a = g.state.audit.find((x) => x.id === 'GIA1'); assert.ok(a.srv.includes('Xóa ' + n0.no), a.srv);
+    // Tệp: hiện trường chỉ mở được tệp phiếu của mình
+    const tep = async (c, doc) => { const f = new FormData(); f.append('kind', 'receipts'); f.append('doc', doc); f.append('file', new File([new Uint8Array([137, 80, 78, 71])], 'a.png', { type: 'image/png' })); return fetch(site + '/api/files', { method: 'POST', body: f, headers: { cookie: c } }); };
+    const t1 = (await J(await tep(chu, ghiso.id))).id; await J(await tep(ht2, ghiso.id), 403); await J(await tep(ht2, cua.id));
+    const xem = (q, code = 200) => fetch(site + '/api/files?' + q, { headers: { cookie: ht2 } }).then((r) => J(r, code)); await xem('link=' + t1, 404); assert.equal((await xem('all=1')).files.length, 1); assert.equal((await xem('kind=receipts&doc=' + ghiso.id)).files.length, 0);
     // Quyền Cấu hình
-    g = await get(ch); g.state.roles.CH.perms = ['*']; await J(await put(ch, g), 403);
+    g = await get(ch); await J(await luu(ch, [{ c: 'roles', id: 'CH', r: { ...g.state.roles.CH, perms: ['*'] }, was: was(g.state.roles.CH) }]), 403);
     const patch = (c, i, b) => fetch(site + '/api/accounts/' + i, { method: 'PATCH', headers: { cookie: c, 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
     await J(await patch(ch, acc.qt, { password: 'chiemquyen-1' }), 403); await J(await patch(ch, acc.ch, { role: full }), 403);
     await J(await post('/api/accounts', { email: 'm@mau.vn', password: 'matkhau-123', name: 'M', role: full }, { cookie: ch }), 403);

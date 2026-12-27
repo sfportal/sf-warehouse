@@ -49,9 +49,10 @@ const lotOf = l => (l.lot && String(l.lot).trim()) || NOLOT;
 const cmpLayer = (a,b)=> a.receiptDate<b.receiptDate?-1 : a.receiptDate>b.receiptDate?1 : a.seq-b.seq;
 const round0 = x => Math.round(x);
 
+/* Đuôi ngẫu nhiên để hai máy cùng lập phiếu không ra cùng một id. */
 /* Id mới không trùng id đã có (dữ liệu nhập từ ngoài hoặc dữ liệu mẫu có thể có meta.idn thấp hơn id thực tế) */
 function idTaken(S,id){ if(['products','warehouses','suppliers','customers','locations','users'].some(k=>(S[k]||[]).some(x=>x&&x.id===id))) return true; return Object.values(S.docs||{}).some(a=>(a||[]).some(d=>d&&d.id===id)); }
-function nextId(S,prefix){ let id; do{ S.meta.idn=(+S.meta.idn||0)+1; id=prefix+S.meta.idn; } while(idTaken(S,id)); return id; }
+function nextId(S,prefix){ let id; do{ S.meta.idn=(+S.meta.idn||0)+1; id=prefix+S.meta.idn+'-'+Math.random().toString(36).slice(2,7); } while(idTaken(S,id)); return id; }
 
 /* ---------- Chi phí thu mua ---------- */
 function costReceiptIds(d){ return (d.receiptIds&&d.receiptIds.length)?d.receiptIds:(d.receiptId?[d.receiptId]:[]); }
@@ -266,8 +267,8 @@ function diffAlloc(before,after){
     out.push({id,no,before:ba.filter(a=>a.outboundId===id).reduce((s,a)=>s+a.totalCost,0),after:aa.filter(a=>a.outboundId===id).reduce((s,a)=>s+a.totalCost,0)}); } });
   return out;
 }
-function pushLog(S,rec){ S.recalcLogs.unshift(Object.assign({id:'RC'+String(S.recalcLogs.length+1).padStart(4,'0'),ts:new Date().toISOString()},rec)); if(S.recalcLogs.length>300) S.recalcLogs.length=300; }
-function pushAudit(S,rec){ S.audit.unshift(Object.assign({id:'A'+(S.meta.idn=S.meta.idn+1),ts:new Date().toISOString()},rec)); if(S.audit.length>1500) S.audit.length=1500; }
+function pushLog(S,rec){ S.recalcLogs.unshift(Object.assign({id:'RC'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:new Date().toISOString()},rec)); if(S.recalcLogs.length>300) S.recalcLogs.length=300; }
+function pushAudit(S,rec){ S.audit.unshift(Object.assign({id:'A'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:new Date().toISOString()},rec)); if(S.audit.length>1500) S.audit.length=1500; }
 
 /* ---------- Đổi trạng thái chứng từ (POST / ĐẢO) – có khóa & tính lại FIFO ---------- */
 const TRANS={DRAFT:['SUBMITTED','POSTED'],SUBMITTED:['APPROVED','DRAFT'],APPROVED:['POSTED','DRAFT'],POSTED:['CANCELLED'],CANCELLED:[]};
@@ -389,4 +390,4 @@ if(typeof module!=='undefined') module.exports={emptyState,createDoc,changeStatu
 'use strict';
 /* =====================  TIỆN ÍCH  ===================== */
 
-export { COST_TYPES, KIND_INFO, OUT_TYPES_SAFE, NOLOT, pk, lotOf, replay, buildEvents, allPairs, docPairs, rebuildAll, allLayers, allAllocs, allLedger, createDoc, validateDoc, errMsg, checkIntegrity, costReceiptIds, nextId, idTaken };
+export { COST_TYPES, KIND_INFO, OUT_TYPES_SAFE, NOLOT, pk, lotOf, replay, buildEvents, allPairs, docPairs, rebuildAll, allLayers, allAllocs, allLedger, createDoc, validateDoc, reverseBlockers, errMsg, checkIntegrity, costReceiptIds, nextId, idTaken };

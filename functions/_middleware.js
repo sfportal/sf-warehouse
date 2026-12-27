@@ -126,7 +126,12 @@ async function route(context) {
     return Response.redirect(url.origin + '/account?first=1&next=' + encodeURIComponent(path + url.search), 302);
   }
   data.session = session;
-  return noStore(await next());
+  const res = await next();
+  // Tệp ứng dụng có mã commit trong địa chỉ: máy người dùng giữ lại, lần sau mở không phải tải.
+  if (res.status === 200 && /^\/app\/.*\.js$/.test(path) && /^[\d.]+-[0-9a-f]{10}$/.test(url.searchParams.get('v') || '')) {
+    const r = new Response(res.body, res); r.headers.set('Cache-Control', 'private, max-age=31536000, immutable'); return r;
+  }
+  return noStore(res);
 }
 
 const plain = (p) => { try { return decodeURIComponent(p).replace(/\/{2,}/g, '/').toLowerCase(); } catch { return p; } };

@@ -248,7 +248,7 @@ main dd a{color:inherit;font-weight:600}.luu+.md{margin-top:20px}.fall .kg{white
 .tr{display:none}@media(max-width:600px){.tr{display:inline;font-weight:400;color:var(--soft)}.sun .tr,.husk .tr{color:inherit}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <!--NOI-DUNG-->
-<script>{
+<script nonce="%NONCE%">{
 // Mỗi mục trong PAGES là một trang, mở bằng #tên-trang. Trang có ba cột (TRAM) thêm được /giay để mở sẵn chế độ ghi giấy.
 const PAGES=/*PAGES*/[],SW=/*SW*/[],TRAM=/*TRAM*/[],THU=/*THU*/{};
 const E=i=>document.getElementById(i),all=(s,r=document)=>[...r.querySelectorAll(s)],n=x=>Math.round(x).toLocaleString('vi-VN');
@@ -282,7 +282,7 @@ go();addEventListener('hashchange',go);
 <label>Nội dung góp ý<textarea name="content" rows="7" maxlength="5000" required></textarea></label>
 <p id="fbErr" role="alert"></p><div class="fba"><button type="button" data-close>Đóng</button><button type="submit" class="go">Gửi góp ý</button></div></form>
 <div id="fbOk" hidden><h2 tabindex="-1">Đã nhận góp ý</h2><p>Cảm ơn bạn. Chúng tôi sẽ xem và liên hệ lại khi cần.</p><div class="fba"><button type="button" id="fbMore">Gửi góp ý khác</button><button type="button" class="go" data-close>Đóng</button></div></div></dialog>
-<script>{
+<script nonce="%NONCE%">{
 const d=document.getElementById('fb'),f=document.getElementById('fbForm'),ok=document.getElementById('fbOk'),err=document.getElementById('fbErr'),send=f.querySelector('[type=submit]');
 const view=done=>{f.hidden=done;ok.hidden=!done;if(done)ok.querySelector('h2').focus()};
 const bad=(name,msg)=>{err.textContent=msg;const e=name&&f.elements[name];if(e){e.setAttribute('aria-invalid','true');e.focus()}};

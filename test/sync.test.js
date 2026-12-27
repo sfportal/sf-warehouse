@@ -1,0 +1,105 @@
+// Lưu từng phần: ghép bản vá, đối chiếu quyền, lọc dữ liệu theo vai trò.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { applyPatch, permProblem, stockProblem, stampDocs, viewFor, hash, seesFiles, editsFiles } from '../functions/_lib/sync.js';
+
+const doc = (id, no, status, by, more = {}) => ({ id, no, seq: +id.slice(1), date: '2026-12-0' + id.slice(1), status, warehouseId: 'W1', createdBy: by, history: [], lines: [{ lineNo: 1, productId: 'P1', lot: 'L' + id, qty: 100, price: 5000, unit: 'Kg', location: 'A1' }], ...more });
+const base = () => ({ ver: 3, meta: { seq: 9, idn: 50, counters: { receipts: 3 } }, settings: { requireApproval: true, requireLocation: false }, roles: { KT: { perms: ['post'] } }, categories: ['Quả'], units: ['Kg'],
+  products: [{ id: 'P1', code: 'SP1', name: 'Dona', unit: 'Kg', status: 'Active' }], warehouses: [{ id: 'W1', code: 'K1', name: 'Kho', status: 'Active' }], locations: [],
+  suppliers: [{ id: 'S1', code: 'N1', name: 'Vườn A', idNo: '066422911267', bank: 'VCB 123', status: 'Active' }], customers: [{ id: 'C1', code: 'K1', name: 'Khách', status: 'Active' }],
+  users: [{ id: 'U1', name: 'Ba', role: 'HT', status: 'Active', passHash: 'x' }, { id: 'U2', name: 'Tư', role: 'KT', status: 'Active' }],
+  payments: [{ id: 'PM1', no: 'PC0001', type: 'PAY', amount: 9, status: 'POSTED' }], audit: [{ id: 'A1' }], recalcLogs: [],
+  docs: { openings: [], costs: [doc('D7', 'CP1', 'POSTED', 'Tư')], returns: [], disposals: [], adjustments: [],
+    receipts: [doc('D1', 'NK001', 'POSTED', 'Tư', { supplierId: 'S1' }), doc('D2', 'NK002', 'DRAFT', 'Ba', { supplierId: 'S1' }), doc('D3', 'NK003', 'SUBMITTED', 'Tư', { supplierId: 'S1' })],
+    outbounds: [doc('D5', 'XK001', 'APPROVED', 'Tư', { outType: 'Sales', customerId: 'C1', lines: [{ lineNo: 1, productId: 'P1', qty: 60, price: 9000 }] })] } });
+const BA = { id: 'U1', name: 'Ba' }, TU = { id: 'U2', name: 'Tư' };
+const HT = ['field', 'create_receipt'], KT = ['post', 'reverse', 'debt'], QL = ['approve'], TM = ['create_receipt', 'create_cost', 'import'], KD = ['create_outbound', 'create_return', 'import'], KHO = ['master', 'create_receipt', 'create_outbound'];
+// Làm như trình duyệt: lấy dữ liệu theo vai trò, sửa, gửi bản ghi đổi kèm mã băm.
+function send(cur, perms, user, c, id, fn) {
+  const v = viewFor(cur, perms, user), r = (v.docs[c] || v[c]).find((x) => x.id === id), was = [hash(r)], n = JSON.parse(JSON.stringify(r)); fn(n);
+  return run(cur, { up: [{ c, id, r: n, was }] }, perms, user);
+}
+function run(cur, patch, perms, user) {
+  const r = applyPatch(cur, patch, { perms, user }); if (r.bad || r.conflicts) return r;
+  stampDocs(cur, r.next, user); return { ...r, denied: permProblem(cur, r.next, perms), stock: stockProblem(cur, r.next) };
+}
+const del = (cur, c, id, perms, user) => run(cur, { del: [{ c, id, was: [hash((cur.docs[c] || cur[c]).find((x) => x.id === id))] }] }, perms, user);
+const post = (d) => { d.history.push({ from: d.status, to: 'POSTED', by: 'Giả' }); d.status = 'POSTED'; d.postedBy = 'Giả'; };
+
+test('hiện trường không ghi sổ, không sửa phiếu đã ghi sổ, không đụng phiếu thu chi', () => {
+  const c = base();
+  assert.match(send(c, HT, BA, 'receipts', 'D2', post).denied, /quyền ghi sổ/);
+  assert.match(send(c, HT, BA, 'receipts', 'D1', (d) => { d.lines[0].qty = 1; }).denied, /đã ghi sổ/);
+  assert.match(run(c, { up: [{ c: 'payments', id: 'PX', r: { id: 'PX', no: 'PC9' }, was: [] }] }, HT, BA).denied, /thu chi/);
+  assert.ok(run(c, { up: [{ c: 'payments', id: 'PM1', r: { id: 'PM1', no: 'x' }, was: [] }] }, HT, BA).bad);
+  assert.ok(run(c, { up: [{ c: 'receipts', id: 'D3', r: { ...c.docs.receipts[2] }, was: [] }] }, HT, BA).bad, 'phiếu không được thấy thì không sửa được');
+  assert.equal(send(c, HT, BA, 'receipts', 'D2', (d) => { d.note = 'cân lại'; }).denied, null);
+  assert.equal(send(c, HT, BA, 'receipts', 'D2', (d) => { d.status = 'SUBMITTED'; d.history.push({ to: 'SUBMITTED' }); }).denied, null);
+});
+test('xóa: chỉ bản nháp, đúng quyền; phiếu thu chi chỉ được hủy', () => {
+  const c = base();
+  assert.match(del(c, 'receipts', 'D1', ['*'], TU).denied, /không xóa/); assert.equal(del(c, 'receipts', 'D2', TM, TU).denied, null);
+  assert.match(del(c, 'receipts', 'D2', KT, TU).denied, /quyền xóa/); assert.match(del(c, 'payments', 'PM1', KT, TU).denied, /chỉ được hủy/);
+  assert.equal(send(c, KT, TU, 'payments', 'PM1', (p) => { p.status = 'CANCELLED'; p.cancelledBy = 'Tư'; }).denied, null);
+  assert.match(send(c, KT, TU, 'payments', 'PM1', (p) => { p.amount = 1; }).denied, /không sửa được/);
+});
+test('duyệt, ghi sổ, đảo theo đúng quyền và đúng bước', () => {
+  const c = base();
+  const ok = send(c, KT, TU, 'outbounds', 'D5', post); assert.equal(ok.denied, null); assert.equal(ok.stock, null);
+  const d = ok.next.docs.outbounds[0]; assert.equal(d.postedBy, 'Tư'); assert.equal(d.history[0].by, 'Tư', 'tên trong lịch sử lấy theo phiên');
+  assert.match(send(c, KT, TU, 'receipts', 'D3', post).denied, /chưa được duyệt/); assert.equal(send(c, ['approve', 'post'], TU, 'receipts', 'D3', post).denied, null);
+  assert.match(send(c, KHO, TU, 'receipts', 'D3', (x) => { x.status = 'APPROVED'; }).denied, /duyệt/); assert.equal(send(c, QL, TU, 'receipts', 'D3', (x) => { x.status = 'APPROVED'; }).denied, null);
+  assert.match(send(c, [...QL, 'create_receipt'], TU, 'receipts', 'D3', (x) => { x.status = 'APPROVED'; x.lines[0].price = 1; }).denied, /nháp/);
+  assert.match(send(c, KD, TU, 'receipts', 'D1', (x) => { x.status = 'CANCELLED'; }).denied, /đảo/); assert.equal(send(c, KT, TU, 'receipts', 'D1', (x) => { x.status = 'CANCELLED'; }).denied, null);
+  assert.equal(send(c, KD, TU, 'outbounds', 'D5', (x) => { x.delivery = { status: 'done' }; }).denied, null, 'giao nhận sửa được');
+  assert.match(send(c, KT, TU, 'receipts', 'D2', (x) => { x.lines[0].price = 1; }).denied, /quyền sửa/);
+  assert.equal(send(c, ['post', 'approve'], TU, 'receipts', 'D2', (x) => { x.dueDate = ''; x.pdAuto = 'bk02'; x.lines[0].qty = '100'; post(x); }).denied, null, 'form tự điền không tính là sửa');
+  assert.match(send(c, KT, TU, 'receipts', 'D1', (x) => { x.history = [{ by: 'Khác' }]; }).denied, /lịch sử/);
+});
+test('ghi sổ kiểm tồn trên dữ liệu mới nhất', () => {
+  const c = base(); c.docs.outbounds.push(doc('D6', 'XK002', 'POSTED', 'Tư', { outType: 'Internal', lines: [{ lineNo: 1, productId: 'P1', qty: 80, price: 0 }] }));
+  assert.match(send(c, KT, TU, 'outbounds', 'D5', post).stock, /vượt tồn/);
+  assert.match(send(c, KT, TU, 'receipts', 'D1', (x) => { x.status = 'CANCELLED'; }).stock, /vượt tồn/);
+});
+test('danh mục, cấu hình, người dùng theo quyền', () => {
+  const c = base(), add = (k, r, p) => run(c, { up: [{ c: k, id: r.id, r, was: [] }] }, p, TU).denied;
+  assert.match(add('suppliers', { id: 'S9', code: 'N9' }, KD), /thêm nhà cung cấp/); assert.equal(add('suppliers', { id: 'S9', code: 'N9' }, KHO), null); assert.equal(add('products', { id: 'P9', code: 'X' }, TM), null);
+  assert.match(send(c, TM, TU, 'products', 'P1', (p) => { p.name = 'x'; }).denied, /sửa sản phẩm/);
+  assert.match(run(c, { up: [{ c: 'settings', id: 'requireApproval', r: false, was: [hash(true)] }] }, KT, TU).denied, /cấu hình/);
+  assert.match(send(c, KT, TU, 'users', 'U2', (u) => { u.role = 'QT'; }).denied, /người dùng/);
+  assert.match(run(c, { sets: { units: { add: ['Bao'] } } }, HT, BA).denied, /đơn vị/);
+  assert.equal(send(c, ['*'], TU, 'users', 'U1', (u) => { u.title = 'x'; }).next.users[0].passHash, 'x', 'mật khẩu cũ được giữ');
+  assert.ok(run(c, { up: [{ c: 'settings', id: '__proto__', r: {}, was: [] }] }, ['*'], TU).bad); assert.ok(run(c, { up: [{ c: 'docs', id: 'a', r: { id: 'a' }, was: [] }] }, ['*'], TU).bad);
+});
+test('hai người lưu cùng lúc: khác phiếu thì ghép, cùng phiếu thì báo trùng, trùng số thì đổi số', () => {
+  const c = base(), v = viewFor(c, TM, TU), mk = (id, r) => ({ up: [{ c: 'receipts', id, r, was: [] }] });
+  const a = run(c, mk('Da', doc('D4', 'NK004', 'DRAFT', 'x', { id: 'Da' })), TM, TU), b = run(a.next, mk('Db', doc('D4', 'NK004', 'DRAFT', 'x', { id: 'Db' })), HT, BA);
+  assert.deepEqual(b.next.docs.receipts.slice(-2).map((d) => [d.no, d.createdBy, d.seq]), [['NK004', 'Tư', 10], ['NK005', 'Ba', 11]]); assert.equal(b.renamed[0].to, 'NK005');
+  const old = v.docs.receipts[1], was = [hash(old)], s1 = run(c, { up: [{ c: 'receipts', id: 'D2', r: { ...old, note: 'một' }, was }] }, TM, TU);
+  const s2 = run(s1.next, { up: [{ c: 'receipts', id: 'D2', r: { ...old, note: 'hai' }, was }] }, HT, BA); assert.equal(s2.conflicts[0].now.note, 'một');
+  assert.ok(run(s1.next, { del: [{ c: 'receipts', id: 'D2', was }] }, TM, TU).conflicts, 'không xóa phiếu người khác vừa sửa');
+  // mất phản hồi rồi gửi lại
+  const again = run(s1.next, { up: [{ c: 'receipts', id: 'D2', r: { ...old, note: 'một' }, was }] }, TM, TU); assert.equal(again.touched.length, 0); assert.ok(!again.conflicts);
+  const re = run(b.next, mk('Db', doc('D4', 'NK004', 'DRAFT', 'x', { id: 'Db' })), HT, BA); assert.ok(!re.conflicts && !re.bad); assert.equal(re.next.docs.receipts.length, b.next.docs.receipts.length); assert.equal(re.next.docs.receipts.at(-1).no, 'NK005');
+  assert.ok(run(del(c, 'receipts', 'D2', TM, TU).next, { up: [{ c: 'receipts', id: 'D2', r: { ...old, note: 'x' }, was }] }, HT, BA).conflicts[0].now === null);
+});
+test('mỗi vai trò chỉ nhận phần dữ liệu của mình', () => {
+  const c = base(), h = viewFor(c, HT, BA), t = JSON.stringify(h);
+  assert.ok(!/066422911267|VCB 123|passHash/.test(t)); assert.equal(h.payments.length, 0); assert.equal(h.docs.costs.length, 0); assert.equal(h.audit.length, 0); assert.equal(h.customers.length, 0);
+  assert.deepEqual(h.docs.receipts.map((d) => d.no), ['NK001', 'NK002'], 'phiếu mình lập và phiếu tạo tồn'); assert.equal(h.docs.receipts[0].lines[0].price, undefined); assert.equal(h.docs.receipts[0].supplierId, undefined); assert.equal(h.docs.receipts[1].lines[0].price, 5000);
+  const k = viewFor(c, KD, TU); assert.equal(k.payments.length, 0); assert.ok(!/066422911267|VCB 123/.test(JSON.stringify(k))); assert.equal(k.docs.receipts.length, 3);
+  assert.equal(viewFor(c, TM, TU).suppliers[0].idNo, '066422911267'); const x = viewFor(c, [], TU); assert.equal(x.payments.length, 1); assert.ok(!/066422911267/.test(JSON.stringify(x)));
+  for (const p of [['*'], KT, QL, ['audit']]) { const w = viewFor(c, p, TU); assert.equal(w.payments.length, 1); assert.equal(w.suppliers[0].bank, 'VCB 123'); }
+  assert.equal(c.docs.receipts[0].lines[0].price, 5000, 'không sửa dữ liệu gốc');
+});
+test('tệp đính kèm theo quyền trên chứng từ', () => {
+  const c = base(), [d1, d2] = c.docs.receipts;
+  assert.ok(!seesFiles('receipts', d1, HT, BA)); assert.ok(editsFiles('receipts', d2, HT, BA)); assert.ok(!seesFiles('receipts', d1, KD, TU)); assert.ok(seesFiles('outbounds', c.docs.outbounds[0], KD, TU));
+  assert.ok(seesFiles('receipts', d1, [], TU)); assert.ok(!editsFiles('receipts', d1, [], TU)); assert.ok(!editsFiles('receipts', d1, ['audit'], TU)); assert.ok(editsFiles('receipts', d1, KT, TU));
+});
+test('mã băm trên trình duyệt và máy chủ giống nhau', () => {
+  const S = vm.runInNewContext(readFileSync('public/app/sync.js', 'utf8') + ';SYNC');
+  for (const v of [base(), null, 1.5, 'Đắk Lắk "x"', [undefined, { b: 1, a: undefined }], false]) assert.equal(S.hash(v), hash(v));
+});

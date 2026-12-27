@@ -1,19 +1,17 @@
 // API đọc/ghi dữ liệu kho cho ứng dụng web (cần đăng nhập):
 //   POST /api/rpc/mi_get_state  {}
-//   POST /api/rpc/mi_put_state  {p_state, p_rev}
+//   POST /api/rpc/mi_patch      {p_patch}         lưu các bản ghi vừa đổi (xem _lib/sync.js)
+//   POST /api/rpc/mi_put_state  {p_state, p_rev}  thay cả bộ dữ liệu, chỉ vai trò toàn quyền (nạp mẫu, xóa trắng)
 import { json, fail, readJson, permsOf, isAdminPerms, OWNER_ID } from '../../_lib/auth.js';
 import { ensureState, stripSecrets, validState, writeState } from '../../_lib/store.js';
 import { SAMPLES, applySample } from '../../_lib/samples/index.js';
 import { logAccount } from '../../_lib/admin.js';
 import { rightsProblem, statusProblem } from '../../_lib/guard.js';
+import { canon, applyPatch, permProblem, stampDocs, stockProblem, viewFor, viewRecord, scopeOf } from '../../_lib/sync.js';
 import { notifyEvents, saveNotifications } from '../../_lib/notify.js';
 import { pushEvents } from '../../_lib/push.js';
 import { serverFault } from '../../_lib/syslog.js';
 
-// So sánh hai giá trị JSON không phụ thuộc thứ tự khóa.
-const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
-  : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
-  : JSON.stringify(v === undefined ? null : v);
 const usersView = (users) => (users || []).map((u) => { const c = Object.assign({}, u); delete c.passHash; return c; });
 
 
@@ -59,6 +57,67 @@ function mergeAudit(cur, next, s) {
   return next.audit;
 }
 
+// Thông báo cho người liên quan (lỗi ở đây không làm hỏng việc lưu)
+async function tell(context, before, next) {
+  const { env, data: { session: s } } = context;
+  try {
+    const who = { id: s.user.id, name: s.user.name, role: s.viaSuper ? 'Superadmin' : s.user.role }, events = notifyEvents(before, next, who);
+    context.waitUntil(pushEvents(env, s.tid, who, events, next));
+    await saveNotifications(env.DB, s.tid, who, events);
+  } catch (e) { console.error('notify', e); }
+}
+
+// Một giao dịch ngân hàng chỉ được đối chiếu với một phiếu thu/chi còn hiệu lực.
+function bankProblem(next) {
+  const seen = new Set();
+  for (const p of Array.isArray(next.payments) ? next.payments : []) {
+    if (!p || p.status === 'CANCELLED' || !p.bankTxnId) continue;
+    const k = String(p.bankTxnId);
+    if (seen.has(k)) return 'Giao dịch ngân hàng #' + k + ' đã được đối chiếu với một phiếu khác.';
+    seen.add(k);
+  }
+  return null;
+}
+
+// Lưu phần vừa đổi. Người khác lưu cùng lúc thì ghép lại trên bản mới nhất, chỉ báo trùng khi hai người sửa cùng một bản ghi.
+async function patchState(context, patch) {
+  const { env, data: { session: s } } = context, db = env.DB;
+  const no = (code, message, status = 403, more = {}) => json({ ok: false, code, message, ...more }, status);
+  for (let i = 0; i < 6; i++) {
+    const cur = await ensureState(db, s.tid);
+    // Quyền lấy theo dữ liệu đang lưu, không tin dữ liệu gửi lên.
+    const perms = s.isOwner ? ['*'] : permsOf(cur.state, (cur.state.users || []).find((u) => u.id === s.user.id));
+    const r = applyPatch(cur.state, patch, { perms, user: s.user });
+    if (r.bad) return no('INVALID', r.bad, 400);
+    if (r.conflicts) return json({ ok: false, code: 'CONFLICT', conflicts: r.conflicts });
+    const { next, touched, renamed } = r;
+    next.users = (next.users || []).filter((u) => u && u.id !== OWNER_ID && !u.virtual);
+    const wrong = statusProblem(cur.state, next); if (wrong) return no('INVALID', wrong, 400);
+    const denied = permProblem(cur.state, next, perms) || rightsProblem(cur.state, next, perms); if (denied) return no('NO_PERM', denied);
+    if (isAdminPerms(perms) && !s.isOwner) {
+      const meNext = next.users.find((u) => u.id === s.user.id);
+      if (!meNext || meNext.status !== 'Active' || !isAdminPerms(permsOf(next, meNext))) return no('NO_PERM', 'Không thể xóa, khóa hoặc bỏ quyền quản trị của chính bạn.');
+    }
+    const dup = bankProblem(next); if (dup) return no('DUP_BANK', dup, 409);
+    stampDocs(cur.state, next, s.user);
+    const stock = stockProblem(cur.state, next); if (stock) return no('STOCK', stock, 409);
+    const logs = (Array.isArray(patch.logs) ? patch.logs : []).filter((x) => x && typeof x === 'object' && x.id).slice(0, FRESH_MAX);
+    const known = new Set((next.recalcLogs || []).map((x) => x && x.id));
+    next.recalcLogs = logs.filter((x) => !known.has(x.id)).map((x) => ({ id: String(x.id).slice(0, 40), ts: x.ts, user: s.user.name, trigger: String(x.trigger || '').slice(0, 200), docNo: String(x.docNo || '').slice(0, 60), productId: x.productId, warehouseId: x.warehouseId, affected: Array.isArray(x.affected) ? x.affected.slice(0, 500) : [], layers: +x.layers || 0, ms: +x.ms || 0 })).concat(next.recalcLogs || []).slice(0, 300);
+    const before = new Set((cur.state.audit || []).map((x) => x && x.id));
+    next.audit = Array.isArray(patch.audit) ? patch.audit : [];
+    const audit = mergeAudit(cur.state, next, s).filter((x) => !before.has(x.id));
+    const scope = scopeOf(perms), find = (c, id) => (c in next.docs ? next.docs[c] : next[c]).find((x) => x && x.id === id);
+    const nothing = !touched.length && !audit.length && !logs.length && canon(cur.state) === canon(next);
+    const rev = nothing ? cur.rev : await writeState(db, s.tid, next, cur.rev, s.account.email);
+    if (rev == null) continue; // người khác vừa lưu: đọc lại rồi ghép tiếp
+    if (!nothing) await tell(context, cur.state, next);
+    const recs = touched.filter(([c]) => !['settings', 'roles', 'bankMarks'].includes(c)).map(([c, id]) => ({ c, id, r: viewRecord(c, find(c, id), scope, s.user) }));
+    return json({ ok: true, rev, base: cur.rev, recs, renamed, audit: scope.audit ? audit : [] });
+  }
+  return no('BUSY', 'Nhiều người đang lưu cùng lúc, sẽ tự thử lại.', 503);
+}
+
 export async function onRequestPost(context) {
   const { request, env, params, data } = context;
   const s = data.session;
@@ -78,7 +137,7 @@ export async function onRequestPost(context) {
         await logAccount(db, s.tid, 'system:sample_pending', t.code, 'Nạp dữ liệu mẫu', label).catch(() => {});
       }
       const cur = await ensureState(db, s.tid);
-      const state = stripSecrets(cur.state);
+      const state = viewFor(stripSecrets(cur.state), s.perms, s.user), scope = scopeOf(s.perms);
       if (s.isOwner) state.users = (state.users || []).concat([s.user]); // Owner: hồ sơ ảo, không lưu
       state.currentUser = s.user.id; // mỗi người dùng thấy chính mình là người đang đăng nhập
       let accountLog = [];
@@ -86,13 +145,20 @@ export async function onRequestPost(context) {
         const r = await db.prepare('SELECT id, at, actor, target, action, detail FROM account_log WHERE tenant_id = ? ORDER BY id DESC LIMIT 500').bind(s.tid).all();
         accountLog = r.results || [];
       }
-      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms, tenant: s.tenant, viaSuper: s.viaSuper, canExport: s.canExport, accountLog });
+      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms, tenant: s.tenant, viaSuper: s.viaSuper, canExport: s.canExport, scope: { pay: scope.pay, field: scope.field }, accountLog });
+    }
+
+    if (params.fn === 'mi_patch') {
+      if (!body.p_patch || typeof body.p_patch !== 'object') return fail(400, 'Thiếu nội dung cần lưu.');
+      return await patchState(context, body.p_patch);
     }
 
     if (params.fn === 'mi_put_state') {
       const next = body.p_state;
       if (!validState(next)) return json({ ok: false, code: 'INVALID' });
       const cur = await ensureState(db, s.tid);
+      // Bản ứng dụng cũ còn mở trên máy: bắt tải lại, vì bộ dữ liệu của vai trò thường đã được lọc bớt.
+      if (!s.perms.includes('*')) return fail(409, 'Phần mềm vừa cập nhật. Hãy tải lại trang rồi nhập lại phần vừa sửa.', { code: 'RELOAD' });
       if (body.p_rev == null || +body.p_rev !== +cur.rev) return json({ ok: false, code: 'CONFLICT', rev: cur.rev });
 
       // Hồ sơ ảo của Owner không bao giờ được lưu vào danh sách nhân sự.
@@ -127,26 +193,14 @@ export async function onRequestPost(context) {
         const o = u && old.find((x) => x.id === u.id);
         return o && o.passHash && u.passHash === undefined ? Object.assign({}, u, { passHash: o.passHash }) : u;
       });
-      // Một giao dịch ngân hàng chỉ được đối chiếu với một phiếu thu/chi còn hiệu lực.
-      const seen = new Set();
-      for (const p of Array.isArray(next.payments) ? next.payments : []) {
-        if (!p || p.status === 'CANCELLED' || !p.bankTxnId) continue;
-        const k = String(p.bankTxnId);
-        if (seen.has(k)) return json({ ok: false, code: 'DUP_BANK', message: 'Giao dịch ngân hàng #' + k + ' đã được đối chiếu với một phiếu khác.' }, 409);
-        seen.add(k);
-      }
+      const dup = bankProblem(next); if (dup) return json({ ok: false, code: 'DUP_BANK', message: dup }, 409);
       const audit = mergeAudit(cur.state, next, s);
       const rev = await writeState(db, s.tid, next, cur.rev, s.account.email);
       if (rev == null) {
         const now = await db.prepare('SELECT rev FROM mi_state WHERE id = ?').bind(s.tid).first();
         return json({ ok: false, code: 'CONFLICT', rev: now ? now.rev : null });
       }
-      // Thông báo cho người liên quan (lỗi ở đây không làm hỏng việc lưu)
-      try {
-        const who = { id: s.user.id, name: s.user.name, role: s.viaSuper ? 'Superadmin' : s.user.role }, events = notifyEvents(cur.state, next, who);
-        context.waitUntil(pushEvents(env, s.tid, who, events, next));
-        await saveNotifications(db, s.tid, who, events);
-      } catch (e) { console.error('notify', e); }
+      await tell(context, cur.state, next);
       return json({ ok: true, rev, audit: audit.slice(0, 1500) });
     }
     return fail(404, 'Không có hàm ' + params.fn);

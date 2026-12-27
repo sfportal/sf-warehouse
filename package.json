@@ -9,7 +9,7 @@
     "astro": "astro",
     "db:migrate:local": "wrangler d1 migrations apply sf-warehouse --local",
     "db:migrate": "wrangler d1 migrations apply sf-warehouse --remote",
-    "test": "esbuild test/webpush.test.js test/guard.test.js test/field.test.js --bundle --platform=node --format=esm --log-level=warning --out-extension:.js=.mjs --outdir=.wrangler/test && node --test .wrangler/test/webpush.test.mjs .wrangler/test/guard.test.mjs .wrangler/test/field.test.mjs test/draftsim.test.js test/quy-trinh.test.js test/huong-dan.test.js",
+    "test": "esbuild test/webpush.test.js test/guard.test.js test/field.test.js test/sync.test.js --bundle --platform=node --format=esm --log-level=warning --out-extension:.js=.mjs --outdir=.wrangler/test && node --test .wrangler/test/webpush.test.mjs .wrangler/test/guard.test.mjs .wrangler/test/field.test.mjs .wrangler/test/sync.test.mjs test/draftsim.test.js test/quy-trinh.test.js test/huong-dan.test.js",
     "deploy": "npm run build && wrangler pages deploy",
     "build:kyso": "esbuild src/kyso/browser-crypto.js --bundle --format=esm --minify --outfile=public/app/kyso/kyso-crypto.js && node scripts/copy-pdfjs.mjs",
     "build:pdf": "esbuild src/bk02/pdf.js --bundle --format=esm --minify --outfile=public/app/bk02-pdf.js && esbuild src/docs/pdf.js --bundle --format=esm --minify --outfile=public/app/doc-pdf.js",
@@ -30,7 +30,7 @@
     "node-forge": "^1.4.5",
     "pdf-lib": "^1.17.1"
   },
-  "version": "2.33.0",
+  "version": "2.34.0",
   "engines": {
     "node": ">=22.23.4"
   },

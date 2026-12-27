@@ -51,6 +51,7 @@ function ledgerOf(party,id){
   const docs=party==='supplier'
     ? S.docs.receipts.filter(d=>d.status==='POSTED'&&d.supplierId===id).map(d=>({kind:'receipts',d,amt:rcAmt(d),due:dueOf(d,0)}))
     : S.docs.outbounds.filter(d=>d.status==='POSTED'&&d.outType==='Sales'&&d.customerId===id).map(d=>({kind:'outbounds',d,amt:obAmt(d),due:dueOf(d,7)}));
+  if(!SCOPE.pay) docs.length=0; // vai trò không nhận phiếu thu chi: không suy ra công nợ sai
   docs.sort((a,b)=>a.d.date<b.d.date?-1:a.d.date>b.d.date?1:a.d.seq-b.d.seq);
   docs.forEach(x=>{ x.paid=0; });
   const ps=pays().filter(p=>p.status!=='CANCELLED'&&p.party===party&&p.partyId===id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);

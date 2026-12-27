@@ -539,3 +539,5 @@ body.fd-on .sync-bar{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
 /* Link riêng /hien-truong: bỏ menu văn phòng, giữ quét mã, chuông, tài khoản */
 :root[data-app="field"] .app{grid-template-columns:minmax(0,1fr)}
 :root[data-app="field"] :is(.side,.burger,.qk,.hb,.help-btn,.sx-btn,#tour-offer){display:none}
+/* Trang hiện trường không tải phần ký số nên không có nút gửi sang Ký số. */
+[data-app=field] [data-act=docPdf][data-c$="|sign"],[data-app=field] [data-act=bkPdf][data-a=sign]{display:none}

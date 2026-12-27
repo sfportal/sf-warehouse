@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.34.0',
+    date: '2026-12-28',
+    title: 'Lưu từng phiếu, máy chủ kiểm quyền từng thay đổi',
+    changes: [
+      'Mỗi lần lưu chỉ gửi phần vừa sửa nên nhanh hơn nhiều khi mạng yếu. Nhiều người cùng lưu thì hệ thống tự ghép, trùng số phiếu thì tự đổi số.',
+      'Bỏ nút Ghi đè. Hai người sửa cùng một phiếu thì giữ bản lưu trước và báo cho người sau.',
+      'Máy chủ kiểm quyền tạo, sửa, duyệt, ghi sổ, đảo, thu chi. Phiếu đã ghi sổ không sửa hay xóa được, chỉ được đảo. Tồn kho được kiểm lại lúc ghi sổ.',
+      'Mỗi vai trò chỉ nhận phần dữ liệu của mình: hiện trường nhận danh mục, tồn kho và phiếu tự lập; thu chi, CCCD và số tài khoản chỉ gửi cho người cần. Tệp đính kèm mở theo quyền trên phiếu.',
+      'Tải lên Excel: người không có quyền ghi sổ thì phiếu vào trạng thái Chờ duyệt.',
+      'Trang hiện trường nhẹ hơn, từ lần mở thứ hai gần như không phải tải lại phần mềm.',
+    ],
+  },
+  {
     version: '2.33.0',
     date: '2026-12-28',
     title: 'Hiện trường không mất phiếu khi mất mạng, siết bảo mật',

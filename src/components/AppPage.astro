@@ -4,7 +4,7 @@
 import '../styles/tokens.css';
 import '../styles/app.css';
 import '../styles/theme.css';
-import { APP_VERSION } from '../lib/version';
+import { APP_VERSION, ASSET_V } from '../lib/version';
 interface Props { title: string; app?: string; manifest?: string; appTitle?: string }
 const { title, app, manifest = '/manifest.webmanifest', appTitle = 'SF Kho' } = Astro.props;
 ---
@@ -25,31 +25,32 @@ const { title, app, manifest = '/manifest.webmanifest', appTitle = 'SF Kho' } = 
 </head>
 <body>
   <div id="app"></div>
-  <script is:inline src={`/assets/errlog.js?v=${APP_VERSION}`}></script>
-  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script is:inline src={`/app/app.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/biz.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/debt.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/htx.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/ux.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/draftsim.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/dash.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/viewer.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/attach.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/bank.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/ops.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/search.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/print.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/onboard.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/archive.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/navorder.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/guard.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/combo.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/fieldq.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/field.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/scan.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/notify.js?v=${APP_VERSION}`}></script>
-  <script is:inline src={`/app/push.js?v=${APP_VERSION}`}></script>
-  <script is:inline type="module" src={`/app/kyso/kyso.js?v=${APP_VERSION}`}></script>
+  <script is:inline src={`/assets/errlog.js?v=${ASSET_V}`}></script>
+  {app !== 'field' && <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>}
+  <script is:inline src={`/app/app.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/sync.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/biz.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/debt.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/htx.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/ux.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/draftsim.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/dash.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/viewer.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/attach.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/bank.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/ops.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/search.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/print.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/onboard.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/archive.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/navorder.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/guard.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/combo.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/fieldq.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/field.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/scan.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/notify.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/push.js?v=${ASSET_V}`}></script>
+  {app !== 'field' && <script is:inline type="module" src={`/app/kyso/kyso.js?v=${ASSET_V}`}></script>}
 </body>
 </html>

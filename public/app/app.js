@@ -85,9 +85,10 @@ const lotOf = l => (l.lot && String(l.lot).trim()) || NOLOT;
 const cmpLayer = (a,b)=> a.receiptDate<b.receiptDate?-1 : a.receiptDate>b.receiptDate?1 : a.seq-b.seq;
 const round0 = x => Math.round(x);
 
+/* Đuôi ngẫu nhiên để hai máy cùng lập phiếu không ra cùng một id. */
 /* Id mới không trùng id đã có (dữ liệu nhập từ ngoài hoặc dữ liệu mẫu có thể có meta.idn thấp hơn id thực tế) */
 function idTaken(S,id){ if(['products','warehouses','suppliers','customers','locations','users'].some(k=>(S[k]||[]).some(x=>x&&x.id===id))) return true; return Object.values(S.docs||{}).some(a=>(a||[]).some(d=>d&&d.id===id)); }
-function nextId(S,prefix){ let id; do{ S.meta.idn=(+S.meta.idn||0)+1; id=prefix+S.meta.idn; } while(idTaken(S,id)); return id; }
+function nextId(S,prefix){ let id; do{ S.meta.idn=(+S.meta.idn||0)+1; id=prefix+S.meta.idn+'-'+Math.random().toString(36).slice(2,7); } while(idTaken(S,id)); return id; }
 
 /* ---------- Chi phí thu mua ---------- */
 function costReceiptIds(d){ return (d.receiptIds&&d.receiptIds.length)?d.receiptIds:(d.receiptId?[d.receiptId]:[]); }
@@ -302,8 +303,8 @@ function diffAlloc(before,after){
     out.push({id,no,before:ba.filter(a=>a.outboundId===id).reduce((s,a)=>s+a.totalCost,0),after:aa.filter(a=>a.outboundId===id).reduce((s,a)=>s+a.totalCost,0)}); } });
   return out;
 }
-function pushLog(S,rec){ S.recalcLogs.unshift(Object.assign({id:'RC'+String(S.recalcLogs.length+1).padStart(4,'0'),ts:new Date().toISOString()},rec)); if(S.recalcLogs.length>300) S.recalcLogs.length=300; }
-function pushAudit(S,rec){ S.audit.unshift(Object.assign({id:'A'+(S.meta.idn=S.meta.idn+1),ts:new Date().toISOString()},rec)); if(S.audit.length>1500) S.audit.length=1500; }
+function pushLog(S,rec){ S.recalcLogs.unshift(Object.assign({id:'RC'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:new Date().toISOString()},rec)); if(S.recalcLogs.length>300) S.recalcLogs.length=300; }
+function pushAudit(S,rec){ S.audit.unshift(Object.assign({id:'A'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:new Date().toISOString()},rec)); if(S.audit.length>1500) S.audit.length=1500; }
 
 /* ---------- Đổi trạng thái chứng từ (POST / ĐẢO) – có khóa & tính lại FIFO ---------- */
 const TRANS={DRAFT:['SUBMITTED','POSTED'],SUBMITTED:['APPROVED','DRAFT'],APPROVED:['POSTED','DRAFT'],POSTED:['CANCELLED'],CANCELLED:[]};
@@ -484,8 +485,8 @@ const CREATE_PERM={receipts:'create_receipt',costs:'create_cost',outbounds:'crea
 
 /* =====================  STORE / API  ===================== */
 let S;
-const SYNC_KEY='YOUR_SYNC_KEY';
 const API_BASE='/api/rpc/'; // Cloudflare Pages Functions + D1 (cùng tên miền với web)
+let FULL_PUT=false; // thay cả bộ dữ liệu (nạp mẫu, xóa trắng), chỉ vai trò toàn quyền
 let API_REV=null, API_READY=false, INITED=false;
 let SAVE_T=null, SAVE_BUSY=false, SAVE_AGAIN=false, SAVE_BLOCKED=false, SAVE_ERR='', SAVE_ERR_SHOWN=false, SYNC_T=null, RETRY_T=null, RETRY_N=0;
 const sbHeaders=()=>({'Content-Type':'application/json'});
@@ -493,27 +494,29 @@ async function sbRpc(fn,body){
   const r=await fetch(API_BASE+fn,{method:'POST',headers:sbHeaders(),body:JSON.stringify(body||{}),credentials:'same-origin'});
   if(r.status===401){ API_READY=false; location.href='/login?next='+encodeURIComponent(location.pathname+location.hash); throw new Error('Phiên đăng nhập đã hết hạn.'); }
   const j=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.message||j.error||j.details||('HTTP '+r.status));
+  if(!r.ok){ const e=new Error((r.status<500&&(j.message||j.error||j.details))||('HTTP '+r.status)); e.refused=r.status>=400&&r.status<500&&r.status!==408&&r.status!==429; throw e; }
   return j;
 }
 function save(){ if(!API_READY) return; clearTimeout(SAVE_T); SAVE_T=setTimeout(()=>{ SAVE_T=null; flushSave(); },300); }
-async function flushSave(force){
+async function flushSave(){
   clearTimeout(SAVE_T); SAVE_T=null; clearTimeout(RETRY_T);
   if(!API_READY||SAVE_BLOCKED) return;
   if(SAVE_BUSY){ SAVE_AGAIN=true; return; }
-  SAVE_BUSY=true; SAVE_AGAIN=false; SAVE_ERR=''; if(!force) syncBadge('busy');
-  const payload=JSON.parse(JSON.stringify(Object.assign({},S,{derived:{}})));
+  SAVE_BUSY=true; SAVE_AGAIN=false; SAVE_ERR=''; syncBadge('busy');
   try{
-    const j=await sbRpc('mi_put_state',{p_state:payload,p_rev:API_REV,p_key:SYNC_KEY});
+    const whole=FULL_PUT&&JSON.parse(JSON.stringify(Object.assign({},S,{derived:{}}))), P=whole?null:SYNC.diff(S);
+    const j=whole?await sbRpc('mi_put_state',{p_state:whole,p_rev:API_REV}):P?await sbRpc('mi_patch',{p_patch:P.patch}):{ok:true,rev:API_REV,base:API_REV,recs:[]};
     if(j&&j.ok===false){
-      if(j.code==='CONFLICT'){ SAVE_BLOCKED=true; syncBadge('error'); showConflict(j.rev); return; }
+      if(j.code==='CONFLICT'&&j.conflicts){ SYNC.take(S,j.conflicts); SAVE_AGAIN=true; return; } // lấy bản mới của phiếu trùng, phần còn lại lưu tiếp
+      if(j.code==='CONFLICT'){ SAVE_BLOCKED=true; syncBadge('error'); showConflict(); return; }
       const msg=j.message||{FORBIDDEN:'Khóa đồng bộ không đúng.',INVALID:'Dữ liệu không hợp lệ.',NO_STATE:'Chưa có dữ liệu trên máy chủ.',READONLY:'Tài khoản của bạn chỉ có quyền xem, thay đổi không được lưu.',NO_PERM:'Bạn không có quyền thay đổi phần này.'}[j.code]||j.code||'Không lưu được.';
       throw new Error(msg);
     }
-    if(j.rev!=null) API_REV=j.rev; SAVE_ERR_SHOWN=false; RETRY_N=0; syncBadge('saved');
-    if(Array.isArray(j.audit)){ const sent=new Set((payload.audit||[]).map(x=>x.id)); S.audit=S.audit.filter(x=>!sent.has(x.id)).concat(j.audit); }
+    if(whole){ FULL_PUT=false; API_REV=j.rev; await loadStateFromApi(); render(); } else { if(P) SYNC.done(S,P,j); if(j.base===API_REV) API_REV=j.rev; } // có người khác lưu xen giữa: giữ mốc cũ để thông báo tự tải bản mới
+    SAVE_ERR_SHOWN=false; RETRY_N=0; syncBadge('saved');
   }catch(e){
     SAVE_ERR=e.message||String(e); syncBadge('error');
+    if(e.refused){ showRefused(SAVE_ERR); return; }
     if(!SAVE_ERR_SHOWN){ SAVE_ERR_SHOWN=true; toast('Chưa lưu được lên máy chủ. Sẽ tự lưu lại khi có mạng, đừng đóng trang.',true); }
     if(e instanceof TypeError||/^HTTP 5/.test(SAVE_ERR)) RETRY_T=setTimeout(()=>flushSave(),Math.min(60000,4000*2**RETRY_N++)); // mất mạng, máy chủ bận: tự thử lại
   }finally{
@@ -534,12 +537,13 @@ function applyState(o){
   if(!o||o.ver!==3||!o.docs) throw new Error('Dữ liệu máy chủ không hợp lệ.');
   S=o; ensureRoles(S); ensureProducts(S); ensureLocations(S); rebuildAll(S);
 }
+let SCOPE={pay:true}; // phần dữ liệu vai trò này được nhận từ máy chủ
 let ACCOUNT=null, TENANT=null, VIA_SUPER=null, ACCLOG=[], CAN_EXPORT=false; // CAN_EXPORT: Superadmin bật cho từng doanh nghiệp, mặc định tắt
 async function loadStateFromApi(){
   const j=await sbRpc('mi_get_state',{});
   ACCOUNT=j.account||null; TENANT=j.tenant||null; VIA_SUPER=j.viaSuper||null; CAN_EXPORT=j.canExport===true; ACCLOG=Array.isArray(j.accountLog)?j.accountLog:[];
   if(!j||!j.state) throw new Error('Chưa có dữ liệu trên máy chủ.');
-  applyState(j.state); API_REV=j.rev; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
+  SCOPE=j.scope||{pay:true}; SYNC.base(j.state); applyState(j.state); SYNC.settle(S); API_REV=j.rev; FULL_PUT=false; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
 }
 function startApp(){
   API_READY=true;
@@ -563,11 +567,14 @@ function showBootError(msg){
     +'</div></div>';
   const b=document.getElementById('retryBoot'); if(b) b.addEventListener('click',()=>{ b.disabled=true; b.textContent='Đang kết nối…'; boot(); });
 }
-function showConflict(rev){
-  openModal({title:'Dữ liệu đã thay đổi ở nơi khác',html:'<div class="alert warn" style="margin:0">Một phiên khác vừa lưu dữ liệu. Chọn <b>Tải bản mới nhất</b> để bỏ thay đổi trên máy này, hoặc <b>Ghi đè</b> để thay thế dữ liệu máy chủ bằng dữ liệu hiện tại.</div>',actions:[
-    {label:'Tải bản mới nhất',fn:async()=>{ try{ await loadStateFromApi(); UI.modal=null; render(); syncBadge('saved'); toast('Đã tải bản mới nhất'); }catch(e){ toast('Không tải được: '+e.message,true); } }},
-    {label:'Ghi đè bằng dữ liệu này',cls:'p',fn:async()=>{ try{ const j=await sbRpc('mi_get_state',{}); API_REV=j.rev; SAVE_BLOCKED=false; UI.modal=null; await flushSave(true); render(); }catch(e){ toast('Không ghi đè được: '+e.message,true); } }}
-  ]});
+const canReplace=()=>{ const r=RL()[me().role]; if(r&&r.perms.includes('*')) return true; toast('Chỉ vai trò toàn quyền được thay toàn bộ dữ liệu.',true); return false; };
+const loadLatest=async()=>{ try{ await loadStateFromApi(); UI.modal=null; ED=null; render(); syncBadge('saved'); toast('Đã tải bản mới nhất'); }catch(e){ toast('Không tải được: '+e.message,true); } };
+function showConflict(){
+  openModal({title:'Dữ liệu đã thay đổi ở nơi khác',html:'<div class="alert warn" style="margin:0">Một phiên khác vừa lưu dữ liệu. Hãy tải bản mới nhất rồi làm lại thao tác vừa rồi.</div>',actions:[{label:'Tải bản mới nhất',cls:'p',fn:loadLatest}]});
+}
+// Máy chủ từ chối (thiếu quyền, tồn vừa thay đổi…): gửi lại cũng vô ích, cần người dùng xem.
+function showRefused(msg){
+  openModal({title:'Máy chủ không nhận thay đổi',html:'<div class="alert bad" style="margin:0">'+esc(msg)+'</div><p>Phần vừa sửa chưa được lưu. Bạn có thể đóng hộp này để xem lại và sửa, hoặc bỏ phần chưa lưu và tải dữ liệu mới nhất.</p>',actions:[{label:'Xem lại',fn:closeModal},{label:'Bỏ và tải bản mới nhất',cls:'p',fn:loadLatest}]});
 }
 window.addEventListener('online',()=>{ if(SAVE_ERR&&!SAVE_BLOCKED){ RETRY_N=0; flushSave(); } });
 // Còn thay đổi chưa lên máy chủ thì giữ người dùng lại (dữ liệu quá lớn để gửi kịp lúc đóng trang).
@@ -1376,7 +1383,7 @@ function vImport(tab){
      +(bad?'<div class="pb"><div class="alert bad" style="margin:0"><b>Cần sửa tệp và tải lại.</b><ul>'+res.issues.slice(0,40).map(x=>'<li>'+(x.row==='—'?'':'Dòng '+x.row+': ')+esc(x.msg)+'</li>').join('')+(bad>40?'<li>… và '+(bad-40)+' lỗi khác</li>':'')+'</ul></div></div>':'')
      +'<div class="tw"><table class="t"><thead><tr><th>Dòng</th>'+spec.cols.map(c=>'<th>'+c[0]+'</th>').join('')+'<th>Kiểm tra</th></tr></thead><tbody>'
      +res.rows.slice(0,200).map(o=>'<tr><td>'+o._row+'</td>'+spec.cols.map(c=>'<td>'+esc(c[1]==='date'?(normDate(o[c[1]]).replace(/^INVALID:/,'')?fd(normDate(o[c[1]]).replace(/^INVALID:/,'')):''):o[c[1]])+'</td>').join('')+'<td>'+(rowsBad.has(o._row)?'<span class="pill bad" title="'+esc(rowsBad.get(o._row).join('; '))+'">Lỗi</span> <span class="hint">'+esc(rowsBad.get(o._row)[0])+'</span>':'<span class="pill ok">OK</span>')+'</td></tr>').join('')+'</tbody></table></div>'
-     +'<div class="ph" style="border-top:1px solid var(--line-2);border-bottom:0"><span class="sp"></span><button class="btn" data-act="impClear">Hủy bỏ</button><button class="btn p" data-act="impConfirm" '+(bad||!can('import')?'disabled':'')+'>Xác nhận và ghi sổ (chạy FIFO)</button></div></div>'; }
+     +'<div class="ph" style="border-top:1px solid var(--line-2);border-bottom:0"><span class="sp"></span><button class="btn" data-act="impClear">Hủy bỏ</button><button class="btn p" data-act="impConfirm" '+(bad||!can('import')?'disabled':'')+'>'+(UI.imp.tab==='product'?'Xác nhận':impPosts()?'Xác nhận và ghi sổ (chạy FIFO)':'Xác nhận và gửi duyệt')+'</button></div></div>'; }
   return head('Tải lên '+spec.label.toLowerCase()+' từ Excel','Quy trình: tải tệp → kiểm tra cột, kiểu dữ liệu, danh mục, trùng lặp, số lượng, tồn kho → xem trước → xác nhận → ghi sổ → chạy FIFO.')
    +tabs+'<div class="panel"><div class="ph"><h2>Cột bắt buộc</h2><span class="sp"></span><button class="btn sm" data-act="impTemplate">'+ico('dl')+'Tải tệp mẫu</button></div><div class="pb"><p style="margin:0 0 12px">'+spec.cols.map(c=>'<span class="pill '+(c[2]?'':'mute')+'" style="margin:0 6px 6px 0">'+c[0]+(c[2]?'':' (tùy chọn)')+'</span>').join('')+'</p>'
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input type="file" id="impFile" accept=".xlsx,.xls,.csv,.txt" style="max-width:340px"'+(can('import')?'':' disabled')+'>'
@@ -1451,15 +1458,17 @@ function guideAoa(tab){
   } else { R.push([g('Nhóm đã có','Existing groups')]); S.categories.forEach(c=>R.push([c])); R.push([]); R.push([g('Đơn vị đã có','Existing units')]); S.units.forEach(u=>R.push([u])); }
   return R;
 }
+// Tải Excel: có quyền ghi sổ thì ghi sổ luôn, không thì chuyển sang chờ duyệt.
+const impPosts=()=>can('post')&&(!S.settings.requireApproval||can('approve'));
 function impConfirm(){
   const I=UI.imp, res=I.res; if(!res||res.issues.length) return; const tab=I.tab; const U=me().name; let n=0;
   if(tab==='product'){ res.docs.forEach(o=>{ if(!S.categories.includes(String(o.cat).trim())) S.categories.push(String(o.cat).trim()); if(!S.units.includes(String(o.unit).trim())) S.units.push(String(o.unit).trim());
       const au=String(o.altUnit||'').trim(); if(au&&!S.units.includes(au)) S.units.push(au);
       S.products.push({id:nextId(S,'P'),code:String(o.code).trim(),name:String(o.name).trim(),category:String(o.cat).trim(),unit:String(o.unit).trim(),spec:o.spec||'',vat:o.vat||'',altUnit:au,altFactor:au?num(o.altFactor):'',weightVal:'',weightUnit:'Kg',weightKg:'',minStock:num(o.min)>0?num(o.min):0,trackLot:true,trackFifo:true,status:'Active',createdBy:U,createdAt:new Date().toISOString(),kind:'',alias:'',defSupplier:'',barcode:String(o.barcode==null?'':o.barcode).split(/[,;\s]+/).filter(Boolean).join(', '),altBarcode:''}); n++; }); aud('Tải lên sản phẩm','—','',n+' sản phẩm','Tải lên Excel'); }
-  else { const kind=tab==='in'?'receipts':'outbounds'; const fails=[];
-    res.docs.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(x=>{ const d=createDoc(S,kind,Object.assign({},x,{note:'Tải lên Excel: '+I.file}),U); delete d._rows; const r=changeStatus(S,kind,d,'POSTED',{user:U,confirmed:true}); if(r.ok){ n++; aud('Tải lên + ghi sổ',d.no,'',d.lines.length+' dòng','Tải lên Excel'); } else fails.push(d.no+': '+(r.messages||[]).join(' ')); });
+  else { const kind=tab==='in'?'receipts':'outbounds', toPost=impPosts(); const fails=[];
+    res.docs.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(x=>{ const d=createDoc(S,kind,Object.assign({},x,{note:'Tải lên Excel: '+I.file}),U); delete d._rows; const r=changeStatus(S,kind,d,toPost?'POSTED':'SUBMITTED',{user:U,confirmed:true}); if(r.ok){ n++; aud(toPost?'Tải lên + ghi sổ':'Tải lên + gửi duyệt',d.no,'',d.lines.length+' dòng','Tải lên Excel'); } else fails.push(d.no+': '+(r.messages||[]).join(' ')); });
     if(fails.length) toast('Một số phiếu chưa ghi sổ: '+fails.join(' | '),true); }
-  I.res=null; I.file=''; save(); toast('Đã import '+n+(tab==='product'?' sản phẩm':' chứng từ và chạy FIFO')); render();
+  I.res=null; I.file=''; save(); toast('Đã import '+n+(tab==='product'?' sản phẩm':' chứng từ'+(impPosts()?' và chạy FIFO':', đang chờ duyệt'))); render();
 }
 /* =====================  TÍNH LẠI FIFO / KIỂM THỬ  ===================== */
 function vRecalc(){
@@ -1954,7 +1963,7 @@ const ACT={
   sampleMenu:()=>openModal({title:'Chọn bộ dữ liệu mẫu',fn:()=>'<div class="optcards">'+[['ok','Mẫu hợp lệ','Một ít dữ liệu hợp lệ để xem nhanh quy trình tải lên.'],['big','Mẫu lớn','Nhiều dữ liệu hơn (khoảng 100 dòng), có ngày lùi và đơn vị quy đổi để thử khối lượng lớn.'],['bad','Mẫu có lỗi','Cố tình có nhiều loại lỗi để xem hệ thống chặn và báo lỗi thế nào.']].map(x=>'<button class="optcard" data-act="impSample" data-a="'+x[0]+'"><b>'+x[1]+'</b><span>'+x[2]+'</span></button>').join('')+'</div>',actions:[{label:'Đóng',fn:closeModal}]}),
   pickSample:d=>{ UI.sampleSel=d.a; render(); },
   sampleData:()=>{ UI.sampleSel=UI.sampleSel||'basic'; openModal({title:'Nạp dữ liệu mẫu',fn:()=>'<div class="alert warn" style="margin-bottom:14px">Thao tác này thay toàn bộ dữ liệu hiện tại và không thể hoàn tác. Hãy xuất bản sao lưu trước nếu cần giữ dữ liệu.</div><div class="optcards">'+[['basic','Dữ liệu mẫu cơ bản','2 kho, 4 sản phẩm và khoảng 20 chứng từ theo đúng ví dụ trong đặc tả FIFO (xuất 180, hoàn 50, nhập lùi ngày…).'],['big','Bộ dữ liệu kiểm thử lớn','4 kho, 16 sản phẩm có quy đổi đơn vị và đủ loại VAT, hơn 150 chứng từ đã ghi sổ với đủ nghiệp vụ, chứng từ lùi ngày và chứng từ đang chờ xử lý.']].map(x=>'<button class="optcard'+(UI.sampleSel===x[0]?' sel':'')+'" data-act="pickSample" data-a="'+x[0]+'" aria-pressed="'+(UI.sampleSel===x[0])+'"><b>'+x[1]+'</b><span>'+x[2]+'</span></button>').join('')+'</div>',
-    actions:[{label:'Quay lại',fn:closeModal},{label:'Nạp dữ liệu',cls:'p',fn:()=>{ const n=emptyState(); seed(n); if(UI.sampleSel==='big') seedBig(n); S=n; ED=null; UI.modal=null; commit(); toast(UI.sampleSel==='big'?'Đã nạp bộ dữ liệu kiểm thử lớn: '+S.bigStats.ok+' chứng từ đã ghi sổ, '+S.recalcLogs.length+' lần tính lại FIFO.':'Đã nạp dữ liệu mẫu cơ bản.'); }}]}); },
+    actions:[{label:'Quay lại',fn:closeModal},{label:'Nạp dữ liệu',cls:'p',fn:()=>{ const n=emptyState(); seed(n); if(!canReplace()) return; if(UI.sampleSel==='big') seedBig(n); S=n; FULL_PUT=true; ED=null; UI.modal=null; commit(); toast(UI.sampleSel==='big'?'Đã nạp bộ dữ liệu kiểm thử lớn: '+S.bigStats.ok+' chứng từ đã ghi sổ, '+S.recalcLogs.length+' lần tính lại FIFO.':'Đã nạp dữ liệu mẫu cơ bản.'); }}]}); },
   recalcRun:()=>{ const R=UI.recalc; let pairs=allPairs(S).filter(([p,w])=>(!R.pid||p===R.pid)&&(!R.wid||w===R.wid)); const rs=recalcPairs(S,pairs,{user:me().name});
     const errs=rs.flatMap(x=>x.errors.map(e=>errMsg(S,e))); R.res={n:rs.length,changed:rs.reduce((s,x)=>s+x.diff.length,0),errors:errs.length,msg:errs.join(' ')}; aud('Tính lại FIFO thủ công','—','',rs.length+' cặp','Chạy thủ công'); commit(); },
   testsRun:()=>{ render(); toast(LANG==='en'?'Check completed':'Đã kiểm tra lại'); },
@@ -1975,8 +1984,8 @@ const ACT={
   catDel:d=>{ S.categories=S.categories.filter(c=>c!==d.a); commit(); },
   unitAdd:()=>{ const v=(document.getElementById('newUnit').value||'').trim(); if(v&&!S.units.includes(v)){ S.units.push(v); commit(); } },
   backup:()=>noExport()||saveFile('management-inventory-backup-'+todayISO()+'.json',JSON.stringify(Object.assign({},S,{derived:{}}),null,1)),
-  resetSeed:()=>openModal({title:'Nạp lại dữ liệu mẫu',html:'<p>Toàn bộ dữ liệu hiện tại sẽ bị thay bằng dữ liệu mẫu. Tiếp tục?</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Nạp lại',cls:'p',fn:()=>{ const n=emptyState(); seed(n); S=n; ED=null; UI.modal=null; commit(); }}]}),
-  resetEmpty:()=>openModal({title:'Xóa toàn bộ dữ liệu',html:'<p>Hệ thống sẽ về trạng thái trống (chỉ giữ một tài khoản Quản trị viên). Không thể hoàn tác.</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Xóa tất cả',cls:'d',fn:()=>{ const n=emptyState(); ensureRoles(n); n.categories=['Hàng hóa']; n.users=[{id:'U1',name:'Quản trị viên',role:'Quản trị viên',status:'Active'}]; n.currentUser='U1'; S=n; ED=null; UI.modal=null; commit(); }}]})
+  resetSeed:()=>openModal({title:'Nạp lại dữ liệu mẫu',html:'<p>Toàn bộ dữ liệu hiện tại sẽ bị thay bằng dữ liệu mẫu. Tiếp tục?</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Nạp lại',cls:'p',fn:()=>{ const n=emptyState(); if(!canReplace()) return; seed(n); S=n; FULL_PUT=true; ED=null; UI.modal=null; commit(); }}]}),
+  resetEmpty:()=>openModal({title:'Xóa toàn bộ dữ liệu',html:'<p>Hệ thống sẽ về trạng thái trống (chỉ giữ một tài khoản Quản trị viên). Không thể hoàn tác.</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Xóa tất cả',cls:'d',fn:()=>{ const n=emptyState(); ensureRoles(n); n.categories=['Hàng hóa']; n.users=[{id:'U1',name:'Quản trị viên',role:'Quản trị viên',status:'Active'}]; if(!canReplace()) return; n.currentUser='U1'; S=n; FULL_PUT=true; ED=null; UI.modal=null; commit(); }}]})
 };
 function afterRender(){ const f=document.getElementById('impFile'); if(f) f.onchange=()=>{ if(f.files[0]) impFromFile(f.files[0]); }; document.querySelectorAll('.nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('side').classList.remove('open'))); }
 function prevConv(){ if(!UI.mf||UI.mf.ent!=='products') return; const e=document.getElementById('mfPrev'); if(e) e.textContent=convPreview(UI.mf.data); }
