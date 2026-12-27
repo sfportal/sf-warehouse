@@ -87,7 +87,7 @@ const measure = (m) => {
   const root = document.querySelector('.modal') || document, out = {}, miss = [];
   const find = (q) => {
     if (q === 'menu') return all('.side a.on, .nav a.on').filter(vis).slice(0, 1);
-    const i = q.indexOf(':'), k = q.slice(0, i), v = q.slice(i + 1).toLowerCase(), st = (e) => e.textContent.replace('*', '').trim().toLowerCase().startsWith(v);
+    const i = q.indexOf(':'), k = q.slice(0, i), v = q.slice(i + 1).toLowerCase(), st = (e) => e.textContent.replace(/\*/g, '').trim().toLowerCase().startsWith(v);
     if (k === 'nhãn' || k === 'nhãnf') return all('.f', root).filter((e) => { const l = e.querySelector('label'); return l && st(l) && vis(e); }).slice(0, k === 'nhãnf' ? 1 : 2);
     if (k === 'nhãnfd') return all('.fd-f').filter((e) => { const l = e.querySelector('span'); return l && st(l) && vis(e); }).slice(0, 1);
     if (k === 'khung') return all('.panel').filter((e) => { const h = e.querySelector('h2'); return h && st(h) && vis(e); }).slice(0, 1);
@@ -135,8 +135,8 @@ async function nganh(g) {
       await q.evaluate(() => { document.activeElement && document.activeElement.blur(); const on = document.querySelector('.nav a.on'); if (on) on.scrollIntoView({ block: 'nearest' }); document.querySelectorAll('.toast, .sync-bar, #tour-offer').forEach((e) => e.remove()); });
       const { out, miss } = await q.evaluate(measure, x.m), size = q.viewportSize(), ten = k + '.' + g;
       await sharp(await q.screenshot({ animations: 'disabled', caret: 'hide' })).webp({ quality: 55, effort: 4 }).toFile(OUT + ten + '.webp');
-      map[ten] = { w: size.width, h: size.height, m: out }; if (miss.length) console.log(ten, 'không thấy:', miss.join(', ')); if (tmp) await tmp.close();
-    } catch (e) { at = ''; console.log(k + '.' + g, 'HỎNG', e.message.split('\n')[0]); }
+      map[ten] = { w: size.width, h: size.height, m: out }; if (miss.length) console.log(`${ten} không thấy: ${miss.join(', ')}`); if (tmp) await tmp.close();
+    } catch (e) { at = ''; console.log(`${k}.${g} HỎNG ${e.message.split('\n')[0]}`); }
   }
   console.log(g, list.length, 'ảnh'); await c.close();
 }
