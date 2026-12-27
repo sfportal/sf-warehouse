@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.32.0',
+    date: '2026-12-27',
+    title: 'Trang hướng dẫn sử dụng theo nhóm ngành trong Superadmin',
+    changes: [
+      'Mục Hướng dẫn sử dụng trong Superadmin, riêng cho trái cây tươi, nhà máy chế biến, phân bón và thuốc BVTV, hàng tiêu dùng nhanh, hợp tác xã.',
+      'Mỗi nhóm ngành có luồng chính, bảng thiết lập nên chọn và việc của từng người: chủ, quản lý, thu mua, thủ kho, kinh doanh, kế toán, nhân viên thực địa.',
+      'Mỗi việc đi từng bước trên ảnh màn hình thật, tự phóng tới chỗ cần bấm. Xem được trên điện thoại.',
+    ],
+  },
+  {
     version: '2.31.0',
     date: '2026-12-26',
     title: 'Roadmap thành trang riêng trong Superadmin',
