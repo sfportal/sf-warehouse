@@ -120,7 +120,7 @@ const partyName=p=>{ const x=p.party==='supplier'?sup(p.partyId):cus(p.partyId);
 function payRow(p,showParty){
   return '<tr'+(p.status==='CANCELLED'?' style="opacity:.55"':'')+'><td><b>'+esc(p.no)+'</b>'+(p.status==='CANCELLED'?' <span class="pill bad">Đã hủy</span>':'')+'</td><td>'+fd(p.date)+'</td>'
    +(showParty?'<td>'+(p.type==='PAY'?'<span class="pill warn">Chi</span>':'<span class="pill ok">Thu</span>')+'</td><td>'+lk('goDebt',(p.party==='supplier'?'sup/':'cus/')+p.partyId,'',partyName(p))+'</td>':'')
-   +'<td>'+esc(p.method||'')+(p.account?'<div class="hint">'+esc(p.account)+'</div>':'')+'</td><td>'+esc(p.note||'')+((p.docIds||[]).length?'<div class="hint">Cho: '+p.docIds.map(id=>{ const d=(S.docs.receipts.find(x=>x.id===id)||S.docs.outbounds.find(x=>x.id===id)); return d?d.no:id; }).join(', ')+'</div>':'')+'</td>'
+   +'<td>'+esc(p.method||'')+(p.account?'<div class="hint">'+esc(p.account)+'</div>':'')+'</td><td>'+esc(p.note||'')+((p.docIds||[]).length?'<div class="hint">Cho: '+p.docIds.map(id=>{ const d=(S.docs.receipts.find(x=>x.id===id)||S.docs.outbounds.find(x=>x.id===id)); return esc(d?d.no:id); }).join(', ')+'</div>':'')+'</td>'
    +'<td class="n"><b>'+fm(p.amount)+'</b></td><td>'+(p.status!=='CANCELLED'&&canDebt()?'<button class="btn ghost sm" data-act="payCancel" data-a="'+esc(p.id)+'">Hủy phiếu</button>':'')+'</td></tr>';
 }
 

@@ -1,8 +1,9 @@
 // PATCH  /api/accounts/:id  → đổi email, khóa/mở khóa, đặt lại mật khẩu, đổi vai trò/chức vụ nhân sự
 // DELETE /api/accounts/:id  → thu hồi tài khoản đăng nhập (giữ nguyên hồ sơ nhân sự)
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, pushAudit, permsOf, isAdminPerms } from '../../_lib/auth.js';
-import { mutateState, SKIP } from '../../_lib/store.js';
-import { requireAdmin, handle, HttpErr, logAccount } from '../../_lib/admin.js';
+import { ensureState, mutateState, SKIP } from '../../_lib/store.js';
+import { covers } from '../../_lib/guard.js';
+import { requireAccounts, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 
 async function load(db, tid, id) {
   const a = await db.prepare('SELECT id, email, user_id, status, is_owner FROM accounts WHERE id = ? AND tenant_id = ?').bind(+id, tid).first();
@@ -10,8 +11,15 @@ async function load(db, tid, id) {
   return a;
 }
 
+// Không sửa, thu hồi được tài khoản của người có quyền cao hơn mình.
+async function guardHigher(db, tid, a, s) {
+  if (a.is_owner || s.perms.includes('*')) return;
+  const { state } = await ensureState(db, tid), u = (state.users || []).find((x) => x.id === a.user_id);
+  if (!covers(s.perms, permsOf(state, u))) throw new HttpErr(403, 'Người này có quyền cao hơn bạn. Hãy nhờ người toàn quyền hoặc chủ doanh nghiệp.');
+}
+
 export const onRequestPatch = handle(async (context) => {
-  const deny = requireAdmin(context); if (deny) return deny;
+  const deny = requireAccounts(context); if (deny) return deny;
   const { env, request, params, data } = context;
   const db = env.DB;
   const tid = data.session.tid;
@@ -21,6 +29,7 @@ export const onRequestPatch = handle(async (context) => {
   const self = a.id === data.session.account.id;
   if (a.is_owner && !self && !data.session.isOwner) throw new HttpErr(403, 'Chỉ Owner mới được sửa tài khoản Owner.');
   if (a.is_owner && (b.role !== undefined || b.title !== undefined || b.name !== undefined)) throw new HttpErr(400, 'Tài khoản Owner không gắn với nhân sự nên không đổi vai trò được.');
+  await guardHigher(db, tid, a, data.session);
   const me = data.session.user;
   const sets = [], binds = [], notes = [];
 
@@ -52,6 +61,7 @@ export const onRequestPatch = handle(async (context) => {
       const before = JSON.stringify(u);
       if (b.role !== undefined) {
         if (!(s.roles || {})[b.role]) throw new HttpErr(400, 'Vai trò không tồn tại.');
+        if (!covers(data.session.perms, s.roles[b.role].perms)) throw new HttpErr(403, 'Vai trò này có quyền mà bạn không có.');
         if (self && !isAdminPerms((s.roles[b.role].perms) || [])) throw new HttpErr(409, 'Không thể bỏ quyền quản trị của chính bạn.');
         if (u.role !== b.role) { pushAudit(s, me, 'Đổi vai trò', u.name, u.role, b.role); u.role = b.role; }
       }
@@ -74,13 +84,14 @@ export const onRequestPatch = handle(async (context) => {
 });
 
 export const onRequestDelete = handle(async (context) => {
-  const deny = requireAdmin(context); if (deny) return deny;
+  const deny = requireAccounts(context); if (deny) return deny;
   const { env, params, data } = context;
   const db = env.DB;
   const tid = data.session.tid;
   const a = await load(db, tid, params.id);
   if (a.id === data.session.account.id) throw new HttpErr(409, 'Không thể thu hồi tài khoản bạn đang dùng.');
   if (a.is_owner && !data.session.isOwner) throw new HttpErr(403, 'Chỉ Owner mới được thu hồi tài khoản Owner.');
+  await guardHigher(db, tid, a, data.session);
   await db.batch([
     db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id),
     db.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id),

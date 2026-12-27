@@ -17,5 +17,7 @@
     if(e.target&&e.target!==window&&(e.target.src||e.target.href)){ var s=e.target.src||e.target.href; if(/\/app\//.test(s)) send('resource','Không tải được '+s.replace(location.origin,''),''); return; }
     send('error',e.message,e.error&&e.error.stack||(e.filename?e.filename.replace(location.origin,'')+':'+e.lineno+':'+e.colno:''));
   },true);
+  // Chính sách bảo mật nội dung chặn nhầm (hoặc chặn mã lạ) thì Superadmin thấy ở trang Hệ thống.
+  document.addEventListener('securitypolicyviolation',function(e){ if(/extension:/.test(e.blockedURI+e.sourceFile)) return; send('csp',e.effectiveDirective+' chặn '+(e.blockedURI||'inline'),(e.sourceFile||'')+':'+e.lineNumber); });
   window.addEventListener('unhandledrejection',function(e){ var r=e.reason; send('promise',r&&r.message||String(r),r&&r.stack); });
 })();

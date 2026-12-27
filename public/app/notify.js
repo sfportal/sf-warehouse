@@ -82,7 +82,7 @@ document.addEventListener('pointerdown',()=>{ try{ actx=actx||new (window.AudioC
 
 /* ---- Hỏi máy chủ ---- */
 function canReload(){
-  if(SAVE_T||SAVE_BUSY||SAVE_BLOCKED) return false;              // còn thay đổi của mình chưa lưu xong
+  if(SAVE_T||SAVE_BUSY||SAVE_BLOCKED||SAVE_ERR) return false;              // còn thay đổi của mình chưa lưu xong
   if(UI.modal) return false;                                    // đang mở hộp sửa
   if(window.SF_GUARD&&SF_GUARD.isDirty()) return false;          // đang nhập dở phiếu
   const a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('#app')) return false; // đang gõ

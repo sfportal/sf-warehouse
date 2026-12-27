@@ -105,7 +105,7 @@ try {
   let seen;
   await t('trang quy trình: đúng PIN mới xem được, cookie giả bị từ chối', async () => {
     const s = await (await share({ pin: '204816' })).json(); assert.equal(s.enabled, true); assert.ok(!/204816|pbkdf2|secret/.test(JSON.stringify(s)));
-    const f = await guide(); assert.equal(f.status, 200); const h = await f.text(); assert.match(h, /name="pin"/); assert.ok(!SECRET.test(h));
+    const f = await guide(); assert.equal(f.status, 200); const h = await f.text(); const nonce = (/'nonce-([^']+)'/.exec(f.headers.get('content-security-policy')) || [])[1]; assert.ok(nonce && h.includes(`<script nonce="${nonce}">`) && !h.includes('<script>'), 'script của trang PIN phải mang nonce khớp CSP'); assert.match(h, /name="pin"/); assert.ok(!SECRET.test(h));
     const w = await enter('204817'); assert.equal(w.status, 401); assert.ok(!SECRET.test(await w.text()));
     assert.equal((await enter('204816', { Origin: 'https://evil.example' })).status, 403);
     const ok = await enter('204816'); assert.equal(ok.status, 303); seen = ok.headers.get('set-cookie').split(';')[0];
@@ -159,6 +159,47 @@ try {
     const link = (c) => fetch(site + '/api/files?link=' + fid, { headers: { cookie: c } });
     assert.equal((await open((await J(await link(A1))).url, A1)).status, 200); assert.equal((await link(B)).status, 404, 'xin link tệp của doanh nghiệp khác');
     await post('/api/auth/logout', {}, { cookie: A1 }); assert.equal((await open(f.url, A1)).status, 401, 'đã đăng xuất');
+  });
+  await t('phiếu hiện trường, quyền, nhật ký và phiên Superadmin do máy chủ kiểm', async () => {
+    const J = async (r, code = 200) => { const x = await r.text(); assert.equal(r.status, code, r.url + ' ' + x.slice(0, 300)); return JSON.parse(x); };
+    const id = (await J(await post('/api/super/tenants', { code: 'HTRG', name: 'HTRG', ownerEmail: 'chu@mau.vn', password: 'matkhau-123', mustChange: false }, { cookie }), 201)).id;
+    await J(await post('/api/super/tenants/' + id + '/sample', { sample: 'durian-30d', confirm: 'NAP-MAU' }, { cookie }));
+    const login = async (email, password = 'matkhau-123') => (await post('/api/auth/login', { tenant: 'HTRG', email, password })).headers.get('set-cookie').split(';')[0];
+    const get = async (c) => J(await post('/api/rpc/mi_get_state', {}, { cookie: c })), put = (c, g) => post('/api/rpc/mi_put_state', { p_state: { ...g.state, derived: {} }, p_rev: g.rev }, { cookie: c });
+    const chu = await login('chu@mau.vn'); let g = await get(chu);
+    Object.assign(g.state.roles, { HT: { perms: ['field', 'create_receipt'], desc: '' }, CH: { perms: ['settings'], desc: '' } }); await J(await put(chu, g));
+    const full = Object.keys(g.state.roles).find((k) => g.state.roles[k].perms.includes('*')), acc = {};
+    for (const [k, role] of [['ht', 'HT'], ['ht2', 'HT'], ['ch', 'CH'], ['qt', full]]) acc[k] = (await J(await post('/api/accounts', { email: k + '@mau.vn', password: 'matkhau-123', name: 'NV ' + k, role, mustChange: false }, { cookie: chu }), 201)).id;
+    const [ht, ht2, ch] = await Promise.all(['ht', 'ht2', 'ch'].map((x) => login(x + '@mau.vn')));
+    const phieu = (uid, x = {}) => ({ uid: uid.repeat(20), flow: 'buy', submit: true, doc: { date: '2026-12-28', warehouseId: g.state.warehouses[0].id, supplierId: g.state.suppliers[0].id, lines: [{ productId: g.state.products[0].id, qty: 10, price: 1000 }] }, ...x });
+    // Nhiều người gửi cùng lúc: không phiếu nào mất, số phiếu không trùng; gửi lặp trả về đúng phiếu cũ
+    const send = async (c, b) => { for (let i = 0; i < 10; i++) { const r = await post('/api/field/submit', b, { cookie: c }); if (r.status !== 409) return J(r); } throw new Error('bận mãi'); };
+    const out = await Promise.all(['a', 'b', 'c', 'd'].map((u, i) => send(i % 2 ? ht : ht2, phieu(u)))); assert.equal(new Set(out.map((x) => x.no)).size, 4); assert.equal(new Set(out.map((x) => x.id)).size, 4);
+    assert.equal((await send(ht2, phieu('a'))).id, out[0].id); g = await get(chu); for (const x of out) assert.equal(g.state.docs.receipts.find((d) => d.id === x.id).status, 'SUBMITTED');
+    await J(await post('/api/field/submit', phieu('e', { flow: 'sell' }), { cookie: ht }), 403); await J(await post('/api/field/submit', phieu('e')), 401);
+    // Trạng thái lạ
+    g = await get(ht); g.state.docs.receipts[0].status = '<img src=x onerror=1>'; await J(await put(ht, g), 400);
+    // Xóa phiếu kèm nhật ký giả: máy chủ vẫn ghi
+    g = await get(ht); const xoa = g.state.docs.receipts.pop(); g.state.audit.unshift({ id: 'GIA1', action: 'Xem báo cáo', srv: 'giả' }); await J(await put(ht, g));
+    g = await get(chu); const a = g.state.audit.find((x) => x.id === 'GIA1'); assert.ok(a.srv.includes('Xóa ' + xoa.no), a.srv);
+    // Quyền Cấu hình
+    g = await get(ch); g.state.roles.CH.perms = ['*']; await J(await put(ch, g), 403);
+    const patch = (c, i, b) => fetch(site + '/api/accounts/' + i, { method: 'PATCH', headers: { cookie: c, 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+    await J(await patch(ch, acc.qt, { password: 'chiemquyen-1' }), 403); await J(await patch(ch, acc.ch, { role: full }), 403);
+    await J(await post('/api/accounts', { email: 'm@mau.vn', password: 'matkhau-123', name: 'M', role: full }, { cookie: ch }), 403);
+    await J(await patch(chu, acc.ht, { title: 'Cân' }));
+    const snap = (await J(await post('/api/versions', { label: 'thử' }, { cookie: chu }), 201)).id, del = (c) => fetch(site + '/api/versions/' + snap, { method: 'DELETE', headers: { cookie: c } });
+    await J(await post('/api/versions/' + snap, { action: 'restore', confirm: 'KHOI-PHUC' }, { cookie: ch }), 403); await J(await del(ch), 403); await J(await del(chu));
+    // Nhân sự Superadmin chỉ có quyền Vào làm việc
+    const { id: hoTro } = await J(await post('/api/super/staff', { name: 'Hỗ trợ', email: 'hotro@mau.vn', password: 'matkhau-123', perms: ['enter'], allTenants: true, tenants: [], mustChange: false }, { cookie }), 201);
+    let sp = (await post('/api/super/login', { email: 'hotro@mau.vn', password: 'matkhau-123' })).headers.get('set-cookie').split(';')[0];
+    const pw = await post('/api/super/password', { oldPassword: 'matkhau-123', newPassword: 'matkhau-456' }, { cookie: sp }); if (pw.ok) sp = pw.headers.get('set-cookie').split(';')[0];
+    const vao = async (c) => (await post('/api/super/tenants/' + id + '/enter', {}, { cookie: c })).headers.get('set-cookie').split(';')[0], moi = (c, e) => post('/api/accounts', { email: e, password: 'matkhau-123', owner: true }, { cookie: c });
+    const v = await vao(sp); assert.ok((await get(v)).viaSuper); await J(await moi(v, 'lui@mau.vn'), 403); await J(await moi(await vao(cookie), 'chu2@mau.vn'), 201);
+    await J(await fetch(site + '/api/super/staff/' + hoTro, { method: 'DELETE', headers: { cookie } }));
+  });
+  await t('trang HTML có CSP chặn script viết thẳng trong trang', async () => {
+    for (const p of ['/login', '/super/login']) { const c = (await fetch(site + p)).headers.get('content-security-policy'); const s = c.split('; ').find((x) => x.startsWith('script-src')); assert.ok(s && !/unsafe-inline|'unsafe-eval'/.test(s), p + ' ' + c); }
   });
   await t('hướng dẫn sử dụng: chỉ tài khoản Superadmin xem được trang và ảnh', async () => {
     const P = '/super/huong-dan/', ANH = P + 'ton-kho.fmcg.webp', get = (p, c) => fetch(site + p, { redirect: 'manual', headers: c ? { cookie: c } : {} });

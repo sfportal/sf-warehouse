@@ -177,6 +177,7 @@ export async function getSession(env, request, opts = {}) {
     user: Object.assign({ id: user.id, name: user.name, title: user.title || '', role: user.role, status: user.status }, isOwner ? { virtual: true } : {}),
     perms,
     isAdmin: isAdminPerms(perms),
+    superAccounts: superCan(sup, 'password'), // phiên do Superadmin mở: có được quản lý tài khoản đăng nhập không
     canExport: !!row.x_export || superCan(sup, 'export'), // xuất CSV, Excel, bản lưu, API key: mặc định tắt, Superadmin bật cho từng doanh nghiệp
     cur,
   };

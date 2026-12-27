@@ -70,8 +70,8 @@ function vBank(){
       const col=st==='done'?'<span class="pill ok">'+esc(p.no)+'</span> <span class="hint">'+esc(D().partyName?D().partyName(p):'')+'</span>'
         :st==='skip'?'<span class="pill mute">Bỏ qua</span> <span class="hint">'+esc(marks()[t.id].note||'')+'</span>'
         :sg?'<span class="hint">Gợi ý: <b>'+esc(who)+'</b> ('+esc(sg.why)+')</span>':'<span class="hint">Chưa xác định đối tượng</span>';
-      const btn=st==='open'&&canBank()?'<button class="btn sm p" data-act="bankMatch" data-a="'+t.id+'">Đối chiếu</button> <button class="btn sm" data-act="bankSkip" data-a="'+t.id+'">Bỏ qua</button>'
-        :st==='skip'&&canBank()?'<button class="btn sm" data-act="bankUnskip" data-a="'+t.id+'">Khôi phục</button>':'';
+      const btn=st==='open'&&canBank()?'<button class="btn sm p" data-act="bankMatch" data-a="'+esc(t.id)+'">Đối chiếu</button> <button class="btn sm" data-act="bankSkip" data-a="'+esc(t.id)+'">Bỏ qua</button>'
+        :st==='skip'&&canBank()?'<button class="btn sm" data-act="bankUnskip" data-a="'+esc(t.id)+'">Khôi phục</button>':'';
       return '<tr><td>'+esc(String(t.transaction_date||'').slice(0,16))+'</td><td><b>'+esc(t.bank||'')+'</b><div class="hint">'+esc(t.account_number||'')+'</div></td><td style="max-width:360px">'+esc(t.content||'')+(t.reference_code?'<div class="hint">Mã GD: '+esc(t.reference_code)+'</div>':'')+'</td>'
         +'<td class="n">'+(isIn?'<b style="color:var(--ok)">+'+fm(t.amount)+'</b>':'')+'</td><td class="n">'+(!isIn?'<b style="color:var(--bad)">−'+fm(t.amount)+'</b>':'')+'</td><td>'+col+'</td><td class="n" style="white-space:nowrap">'+btn+'</td></tr>'; }).join('')||'<tr><td colspan="7">'+empty('Không có giao dịch phù hợp')+'</td></tr>')
     +'</tbody></table></div>'+(B.meta&&B.meta.has_more?'<p class="hint" style="padding:0 16px 12px">Chỉ hiện 1.000 giao dịch đầu; thu hẹp khoảng ngày để xem thêm.</p>':'')+'</div>';

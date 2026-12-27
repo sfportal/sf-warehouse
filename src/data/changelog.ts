@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.33.0',
+    date: '2026-12-28',
+    title: 'Hiện trường không mất phiếu khi mất mạng, siết bảo mật',
+    changes: [
+      'Hiện trường: bấm Gửi về là phiếu và ảnh được giữ trên máy tới khi máy chủ nhận xong. Mất mạng, tắt ứng dụng đều không mất, có mạng thì tự gửi.',
+      'Hiện trường: gửi từng phiếu riêng nên không còn bị hỏi ghi đè khi nhiều người cùng nhập. Ảnh chụp dở cũng được giữ khi tải lại trang.',
+      'Hiện trường: màn báo đã gửi có nút lập tiếp cho cùng người bán hoặc khách, nút bấm to hơn, nhãn trạng thái không còn che nút Gửi về.',
+      'Ứng dụng văn phòng tự lưu lại khi có mạng và hỏi trước khi đóng trang nếu còn thay đổi chưa lưu.',
+      'Bảo mật: chặn mã lạ chèn vào phiếu; không ai cấp hoặc sửa được quyền cao hơn mình; nhật ký luôn có phần máy chủ tự đối chiếu; chỉ chủ doanh nghiệp xóa được bản lưu.',
+      'Superadmin đang vào doanh nghiệp cần có quyền Mật khẩu chủ mới thêm, sửa được tài khoản đăng nhập.',
+    ],
+  },
+  {
     version: '2.32.0',
     date: '2026-12-27',
     title: 'Trang hướng dẫn sử dụng theo nhóm ngành trong Superadmin',

@@ -2,6 +2,7 @@
 // Superadmin đang đăng nhập xem được ngay, kể cả khi link đang tắt.
 import KHUNG from './_lib/quy-trinh/khung.html';
 import { dungTrang } from './_lib/quy-trinh/render.js';
+import { csp } from './_lib/csp.js';
 import pkg from '../package.json';
 import { getSuperSession } from './_lib/auth.js';
 import { superCan } from './_lib/super.js';
@@ -9,9 +10,13 @@ import { PIN_MAX, cleanPin, readShare, tryPin, viewCookie, canView } from './_li
 
 const GUIDE = dungTrang(KHUNG, pkg.version); // roadmap là trang riêng: /super/roadmap
 
-const page = (body, status = 200, headers = {}) => new Response(body, {
-  status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...headers },
-});
+// Script trong trang này đều là mã của hệ thống (không có dữ liệu người dùng), mỗi lần trả về gắn một nonce mới.
+const page = (body, status = 200, headers = {}) => {
+  const nonce = crypto.randomUUID();
+  return new Response(body.replaceAll('<script>', `<script nonce="${nonce}">`), {
+    status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Content-Security-Policy': csp(nonce), ...headers },
+  });
+};
 
 const shell = (inner) => `<!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">

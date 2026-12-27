@@ -1,4 +1,5 @@
 // Chặn mọi trang và API khi chưa đăng nhập (trừ trang đăng nhập, thiết lập lần đầu và file tĩnh công khai).
+import { csp } from './_lib/csp.js';
 import { getSession, getSuperSession, fail } from './_lib/auth.js';
 import { areaPerm, superCan } from './_lib/super.js';
 import { logError, logRequest, noteDeploy, serverFault } from './_lib/syslog.js';
@@ -33,7 +34,6 @@ const HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000',
   'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
 };
-const CSP = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'";
 
 // Bọc mọi yêu cầu: gắn mã yêu cầu, ghi log, ghi lại lỗi máy chủ (ngoại lệ và mã 5xx), ghi nhận bản triển khai đang chạy.
 export async function onRequest(context) {
@@ -64,7 +64,7 @@ function withHeaders(res, requestId) {
   if (res.status === 101) return res;
   const r = new Response(res.body, res);
   for (const [k, v] of Object.entries(HEADERS)) r.headers.set(k, v);
-  if ((r.headers.get('Content-Type') || '').includes('text/html')) r.headers.set('Content-Security-Policy', CSP);
+  if ((r.headers.get('Content-Type') || '').includes('text/html') && !r.headers.has('Content-Security-Policy')) r.headers.set('Content-Security-Policy', csp());
   r.headers.set('X-Request-Id', requestId);
   return r;
 }

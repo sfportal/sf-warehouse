@@ -5,7 +5,8 @@
  *  - Phân bón, thuốc BVTV; hàng tiêu dùng nhanh (FMCG): Đơn bán / giao hàng cho đại lý, nông dân (xem tồn, hạn dùng) → ảnh phiếu giao có chữ ký → gửi về;
  *    Nhận hàng nhập kho (số hóa đơn GTGT, LOT, ngày SX, hạn dùng) → ảnh hóa đơn, phiếu giao, nhãn → gửi về.
  * Phiếu tạo ra là chứng từ thường (nháp hoặc chờ duyệt), văn phòng xử lý tiếp như mọi phiếu khác.
- * Bản đang nhập được lưu tạm trên máy (localStorage) nên tải lại trang, mất sóng không mất dữ liệu; ảnh chờ giữ trong bộ nhớ tới khi gửi. */
+ * Bản đang nhập lưu trên máy (chữ ở localStorage, ảnh ở IndexedDB) nên tải lại trang, mất sóng không mất.
+ * Bấm gửi thì phiếu vào hàng chờ trên máy (fieldq.js), chỉ rời máy khi máy chủ xác nhận đã nhận. */
 (function(){
 IC.camera='M3 8a2 2 0 012-2h2l2-2h6l2 2h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2zM12 17a4 4 0 100-8 4 4 0 000 8z';
 IC.phone='M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zM11 18h2';
@@ -65,6 +66,7 @@ function blank(flow){
   if(flow==='recv') return {date:todayISO(),warehouseId:w,supplierId:'',invoiceNo:'',invoiceDate:todayISO(),note:'',lines:[Object.assign({},l,{lot:'',mfgDate:'',expDate:''})]};
   return {date:todayISO(),warehouseId:w,customerId:'',pay:'Công nợ',note:'',lines:[l]};
 }
+const NEWP='__moi', pkOf=flow=>flow==='sell'?'customerId':'supplierId'; // NEWP: người bán, khách vừa thêm tại chỗ, máy chủ tạo hồ sơ khi nhận phiếu
 const lineQty=(flow,l)=>flow==='buy'?Math.max(0,r3((l.weighs||[]).reduce((s,x)=>s+num(x),0)-num(l.tare))):num(l.qty);
 
 /* ---- Gợi ý ---- */
@@ -86,7 +88,7 @@ function vHome(){
   const s=st(), F=flows(), mode=BIZ.type();
   const steps='<div class="fd-flow">'+STEPS[mode].map((t,i)=>'<div><b>'+(i+1)+'</b><span>'+esc(t)+'</span></div>').join('')+'</div>';
   const draft=s.flow&&s.f?'<button class="fd-resume" data-act="fdOpen" data-a="'+s.flow+'">'+ico('log')+'<span><b>Đang nhập dở: '+esc((F.find(x=>x[0]===s.flow)||[,''])[1])+'</b><small>Bấm để nhập tiếp. Bản nháp được giữ trên máy này.</small></span>'+ico('chev')+'</button>':'';
-  return '<div class="fd-hero"><h1>Nhập liệu hiện trường</h1><p>'+esc(BIZ?BIZ.label():'')+'</p></div>'+draft+(window.SF_PUSH?SF_PUSH.card():'')
+  return '<div class="fd-hero"><h1>Nhập liệu hiện trường</h1><p>'+esc(BIZ?BIZ.label():'')+'</p></div>'+queueBox()+draft+(window.SF_PUSH?SF_PUSH.card():'')
     +(F.length?'<div class="fd-tiles">'+F.map(([k,t,d,ic])=>'<button class="fd-tile" data-act="fdNew" data-a="'+k+'"><i>'+ico(ic)+'</i><span><b>'+esc(t)+'</b><small>'+esc(d)+'</small></span></button>').join('')+'</div>'
       :'<div class="alert warn">Tài khoản chưa được cấp quyền tạo phiếu nhập hoặc phiếu xuất. Nhờ quản trị viên cấp quyền.</div>')
     +'<div class="panel fd-p"><div class="ph"><h2>Quy trình '+(mode!=='fresh'?'bán hàng, nhận hàng':'thu mua')+'</h2></div><div class="pb">'+steps+'</div></div>'
@@ -106,7 +108,7 @@ function roleTpl(){
 function vForm(){
   const s=st(), flow=s.flow, f=s.f, F=flows().find(x=>x[0]===flow); if(!F||!f) { s.flow=null; s.f=null; keep(); return vHome(); }
   const isSell=flow==='sell', parts=isSell?S.customers:S.suppliers, pk=isSell?'customerId':'supplierId';
-  const pOpts=parts.filter(x=>x.status==='Active'||x.id===f[pk]).map(x=>({v:x.id,l:x.name+(x.phone?' · '+x.phone:'')}));
+  const pOpts=parts.filter(x=>x.status==='Active'||x.id===f[pk]).map(x=>({v:x.id,l:x.name+(x.phone?' · '+x.phone:'')})); if(f.newParty) pOpts.unshift({v:NEWP,l:f.newParty.name+(f.newParty.phone?' · '+f.newParty.phone:'')+' (mới)'});
   const whO=actWh().map(w=>({v:w.id,l:w.code+' – '+w.name}));
   const P=prodList().map(p=>({v:p.id,l:p.name+' ('+p.unit+')'}));
   let tot=0, tq=0;
@@ -148,16 +150,24 @@ function vForm(){
 }
 
 function vDone(){
-  const s=st(), x=s.done; const k=x.k;
-  return '<div class="fd-ok">'+ico('check')+'<h1>'+(x.sent?'Đã gửi về văn phòng':'Đã lưu nháp')+'</h1><p>Phiếu <b>'+esc(x.no)+'</b>'+(x.up?' · '+x.up+' ảnh đã tải lên':'')+(x.err?'<br><span class="failc">'+esc(x.err)+'</span>':'')+'</p>'
-    +'<div class="fd-oka"><button class="btn p" data-act="fdNew" data-a="'+x.flow+'">'+ico('plus')+'Lập phiếu mới</button><a class="btn" href="#/doc/'+k+'/'+x.id+'">Xem phiếu</a><button class="btn ghost" data-act="fdTab" data-a="mine">Phiếu của tôi</button></div></div>';
+  const s=st(), x=s.done, q=FDQ.list().find(z=>z.uid===x.uid), ok=FDQ.sent(x.uid), a=x.again||{};
+  const partner=a.party?((x.flow==='sell'?cus(a.party):sup(a.party))||{}).name:'';
+  const head=ok?[ok.warn?'Đã lưu nháp':x.sent?'Đã gửi về văn phòng':'Đã lưu nháp','Phiếu <b>'+esc(ok.no)+'</b>'+(ok.up?' · '+ok.up+' ảnh đã tải lên':'')+(ok.warn?'<br><span class="failc">'+esc(ok.warn)+'</span>':''),'check','']
+    :q&&q.state!=='wait'?['Chưa gửi được',esc(q.err),'x',' bad']
+    :q&&FDQ.sending()===x.uid?['Đang gửi…',(q.no?'Phiếu <b>'+esc(q.no)+'</b> · ':'')+(q.photos.length?'còn '+q.photos.length+' ảnh':'')+'<br>Bạn lập phiếu tiếp được ngay.','log',' wait']
+    :q?['Đã giữ trên máy, chờ mạng','Phiếu và '+q.photos.length+' ảnh sẽ tự gửi khi có mạng. Bạn lập phiếu tiếp hoặc đóng ứng dụng đều được.','log',' wait']
+    :['Đã xử lý','Xem trong Phiếu của tôi.','check',''];
+  return '<div class="fd-ok'+head[3]+'" role="status">'+ico(head[2])+'<h1>'+head[0]+'</h1><p>'+head[1]+'</p>'
+    +'<div class="fd-oka">'+(q&&q.state==='fix'&&!q.id?'<button class="btn p" data-act="fdQEdit" data-a="'+esc(x.uid)+'">Sửa phiếu</button>':'')+(q&&q.state==='login'?'<a class="btn p" href="/login?next='+(SOLO?'/hien-truong':'/')+'">Đăng nhập lại</a>':'')
+    +'<button class="btn p" data-act="fdNew" data-a="'+x.flow+'">'+ico('plus')+'Lập phiếu mới</button>'+(partner?'<button class="btn" data-act="fdAgain">Lập tiếp cho '+esc(partner)+'</button>':'')
+    +(ok?'<a class="btn" href="#/doc/'+esc(ok.kind)+'/'+esc(ok.id)+'">Xem phiếu</a>':'')+'<button class="btn ghost" data-act="fdTab" data-a="mine">Phiếu của tôi</button></div></div>';
 }
 
 function vMine(){
   const name=me().name, from=addD(todayISO(),-30), F=window.DOC_FILES; if(F&&!F.ready()) F.loadSum();
   const rows=['receipts','outbounds'].flatMap(k=>S.docs[k].filter(d=>d.createdBy===name&&d.date>=from).map(d=>({k,d}))).sort((a,b)=>(b.d.createdAt||b.d.date)<(a.d.createdAt||a.d.date)?-1:1).slice(0,60);
   const s=st();
-  return '<div class="fd-hero"><h1>Phiếu của tôi</h1><p>30 ngày gần nhất · '+rows.length+' phiếu</p></div>'
+  return '<div class="fd-hero"><h1>Phiếu của tôi</h1><p>30 ngày gần nhất · '+rows.length+' phiếu</p></div>'+queueBox()
     +(rows.length?rows.map(({k,d})=>{ const p=k==='outbounds'?cus(d.customerId):sup(d.supplierId), ms=F&&F.ready()?F.missing(k,d):[], open=s.open===k+'/'+d.id;
       return '<div class="fd-doc'+(open?' on':'')+'"><button class="fd-dh" data-act="fdDoc" data-a="'+k+'/'+d.id+'"><span><b>'+esc(d.no)+'</b> '+pill(d.status,d)+'<small>'+fd(d.date)+' · '+esc((p||{}).name||'')+' · '+fq(d.lines.reduce((t,l)=>t+(+l.qty||0),0))+'</small>'+(ms&&ms.length?'<small class="failc">Thiếu: '+ms.map(c=>F.label(c)).join(', ')+'</small>':'')+'</span>'+ico('chev')+'</button>'
         +(open?'<div class="fd-dx"><div class="fd-dxa"><label class="btn sm">'+ico('camera')+'Bổ sung ảnh<input type="file" accept="image/*,application/pdf" multiple data-fdadd="'+k+'/'+d.id+'" hidden></label>'
@@ -220,10 +230,11 @@ function addWeigh(i,v){ const f=st().f, l=f&&f.lines[i]; if(!l) return; const n=
 async function addPhotos(cat,files){
   const F=window.DOC_FILES; const L=PH[cat]=PH[cat]||[];
   const room=Math.max(0,3-L.length), list=[...files]; if(list.length>room) toast('Mỗi nhóm tối đa 3 ảnh.',true);
-  for(const f0 of list.slice(0,room)){ try{ const f=F&&F.prep?await F.prep(f0):f0; if(f) L.push({file:f,url:/^image\//.test(f.type)?URL.createObjectURL(f):''}); }catch(e){ toast(e.message||String(e),true); } }
-  render(); }
-async function upMore(kid,files){ const [k,id]=kid.split('/'), s=st(); const cat=(s.cat&&s.cat[kid])||PHOTO[k==='outbounds'?'sell':INP()?'recv':'buy'][0][0]; const F=window.DOC_FILES; let n=0;
-  toast('Đang tải ảnh…'); try{ for(const f0 of [...files].slice(0,3)){ const f=await F.prep(f0); if(f){ await F.post(k,id,cat,f,3); n++; } } toast('Đã bổ sung '+n+' ảnh'); F.loadSum(); }catch(e){ toast(e.message||String(e),true); } render(); }
+  for(const f0 of list.slice(0,room)){ try{ const f=F&&F.prep?await F.prep(f0):f0; if(f) L.push({pid:crypto.randomUUID(),file:f,url:/^image\//.test(f.type)?URL.createObjectURL(f):''}); }catch(e){ toast(e.message||String(e),true); } }
+  keepPhotos(); render(); }
+async function upMore(kid,files){ const [k,id]=kid.split('/'), s=st(), cat=(s.cat&&s.cat[kid])||PHOTO[k==='outbounds'?'sell':INP()?'recv':'buy'][0][0], F=window.DOC_FILES, d=S.docs[k].find(x=>x.id===id)||{}, L=[];
+  for(const f0 of [...files].slice(0,3)){ try{ const f=await F.prep(f0); if(f) L.push({cat,file:f}); }catch(e){ toast(e.message||String(e),true); } }
+  if(!L.length) return; try{ await FDQ.add({type:'photo',kind:k,id,no:d.no,title:'Ảnh cho phiếu '+(d.no||'')},L); toast('Đã nhận '+L.length+' ảnh, đang gửi'); }catch(e){ console.error(e); toast('Máy không còn chỗ lưu ảnh.',true); } render(); }
 
 /* ---- Gửi phiếu ---- */
 function toDoc(flow,f){
@@ -237,10 +248,8 @@ function toDoc(flow,f){
     if(flow==='recv') d.purchaseDoc='invoice';
     if(flow==='buy'){ const w=f.lines.filter(l=>l.productId&&(l.weighs||[]).length).map(l=>(prod(l.productId)||{}).name+': '+(l.weighs||[]).map(x=>fq(num(x))).join(' + ')+(num(l.tare)?' − bì '+fq(num(l.tare)):''));
       d.note=[f.note,w.length?'Cân: '+w.join('; '):'',f.pay?'Thanh toán: '+f.pay:''].filter(Boolean).join(' · '); d.payMethod=f.pay; } }
-  // LOT để trống: tự sinh theo mã người bán + ngày (sản phẩm theo dõi LOT bắt buộc có LOT).
-  if(flow!=='sell'){ const used=new Set(allLayers(S).map(L=>L.lot).concat(S.docs.receipts.flatMap(r=>r.lines.map(l=>l.lot)))), pre=String((sup(f.supplierId)||{}).code||'LOT').replace(/[^\w-]/g,'')+'-'+String(f.date||todayISO()).slice(2).replace(/-/g,'');
-    let n=1; d.lines.forEach(x=>{ if(String(x.lot||'').trim()) return; let c; do{ c=pre+'-'+String(n++).padStart(2,'0'); }while(used.has(c)); used.add(c); x.lot=c; }); }
-  d.fieldBy=me().name; d.fieldAt=new Date().toISOString();
+  // LOT để trống thì máy chủ tự sinh theo mã người bán và ngày.
+  d.fieldAt=new Date().toISOString();
   return d;
 }
 function check(flow,f,send){
@@ -255,39 +264,63 @@ function check(flow,f,send){
   }
   return e;
 }
+/* Gửi: đưa phiếu và ảnh vào hàng chờ trên máy (fieldq.js) rồi mới bỏ bản nháp. Hàng chờ tự gửi, tự thử lại; máy chủ cấp số phiếu. */
 async function send(mode){
-  const s=st(), flow=s.flow, f=s.f, k=KIND[flow]; if(!f||s.busy) return;
-  const sendIt=mode==='send'; const e=check(flow,f,sendIt); s.msgs=e; if(e.length){ render(); document.getElementById('page').scrollTop=0; return; }
+  const s=st(), flow=s.flow, f=s.f; if(!f||s.busy) return;
+  const sendIt=mode==='send', e=check(flow,f,sendIt); s.msgs=e; if(e.length){ render(); document.getElementById('page').scrollTop=0; return; }
   s.busy=true; render();
-  let d=null, err='';
-  try{
-    ED=makeED(k,'new'); Object.assign(ED.doc,toDoc(flow,f)); d=ensureSaved();
-    if(!d){ s.msgs=ED.msgs.slice(); ED=null; s.busy=false; render(); return; }
-    if(sendIt&&S.settings.requireApproval){ const ve=validateDoc(S,k,d); if(ve.length) err='Phiếu đã lưu nháp nhưng chưa gửi duyệt được: '+ve[0];
-      else { const r=changeStatus(S,k,d,'SUBMITTED',{user:me().name}); if(r.ok) aud('Gửi duyệt',d.no,'Nháp','Chờ duyệt','Hiện trường'); else err=r.messages[0]; } }
-    ED=null; save();
-  }catch(x){ console.error(x); if(window.SF_LOG) SF_LOG(x,'field:send'); err=x.message; ED=null; }
-  if(!d){ s.busy=false; s.msgs=[err||'Không lưu được phiếu.']; render(); return; }
-  // Ảnh: chứng từ vừa lưu cần vài giây để đồng bộ lên máy chủ, post() tự thử lại khi gặp 404.
-  let up=0; const F=window.DOC_FILES;
-  for(const [c] of PHOTO[flow]) for(const x of (PH[c]||[])){ try{ await F.post(k,d.id,c,x.file,8); up++; }catch(z){ err=err||('Chưa tải được ảnh: '+(z.message||z)+'. Vào Phiếu của tôi để bổ sung.'); } }
-  Object.keys(PH).forEach(c=>{ (PH[c]||[]).forEach(x=>x.url&&URL.revokeObjectURL(x.url)); delete PH[c]; });
-  if(F&&F.loadSum) F.loadSum();
-  s.done={flow,k,id:d.id,no:d.no,sent:sendIt,up,err}; s.flow=null; s.f=null; s.busy=false; s.msgs=[]; keep(); render();
+  const np=f[pkOf(flow)]===NEWP?f.newParty:null, who=np?np.name:((flow==='sell'?cus(f.customerId):sup(f.supplierId))||{}).name||'';
+  const photos=PHOTO[flow].flatMap(([c])=>(PH[c]||[]).map(x=>({pid:x.pid,cat:c,file:x.file})));
+  let id;
+  try{ id=await FDQ.add({type:'doc',flow,submit:sendIt,doc:toDoc(flow,f),party:np,form:f,title:who,qty:r3(f.lines.reduce((t,l)=>t+lineQty(flow,l),0))},photos); }
+  catch(x){ console.error(x); if(window.SF_LOG) SF_LOG(x,'field:queue'); s.busy=false; s.msgs=['Máy không còn chỗ lưu phiếu. Phiếu vẫn ở đây, hãy giải phóng bộ nhớ rồi bấm lại.']; render(); return; }
+  clearPhotos();
+  s.done={flow,uid:id,sent:sendIt,n:photos.length,again:{date:f.date,warehouseId:f.warehouseId,pay:f.pay,party:np?'':f[pkOf(flow)]}}; s.flow=null; s.f=null; s.busy=false; s.msgs=[]; keep(); render(); document.getElementById('page').scrollTop=0;
 }
+function clearPhotos(){ Object.keys(PH).forEach(c=>{ (PH[c]||[]).forEach(x=>x.url&&URL.revokeObjectURL(x.url)); delete PH[c]; }); FDQ.saveDraft({}).catch(e=>console.warn(e)); }
+function keepPhotos(){ FDQ.saveDraft(PH).catch(e=>{ console.warn(e); toast('Máy không đủ chỗ giữ ảnh. Hãy gửi phiếu trước khi đóng ứng dụng.',true); }); }
+async function takePhotos(L){ L.forEach(p=>{ (PH[p.cat]=PH[p.cat]||[]).push({pid:p.pid,file:p.file,url:/^image\//.test(p.file.type)?URL.createObjectURL(p.file):''}); }); }
+// Mở lại phiếu máy chủ từ chối để sửa: trả nội dung và ảnh về form.
+async function editQueued(id){ const s=st(), x=FDQ.list().find(z=>z.uid===id); if(!x||x.type!=='doc'||x.id) return;
+  if(s.flow&&s.f&&s.f.lines.some(l=>l.productId)&&!confirm('Bỏ phiếu đang nhập dở để sửa phiếu này?')) return;
+  const y=await FDQ.remove(id); if(!y){ toast('Phiếu đang được gửi, chờ một chút.',true); return; }
+  clearPhotos(); takePhotos(y.photos.map(p=>({pid:p.pid,cat:p.cat,file:FDQ.unpack(p)}))); keepPhotos();
+  s.done=null; s.tab='new'; s.flow=y.flow; s.f=y.form; s.msgs=y.err?[y.err]:[]; keep(); render(); }
 
-if(SOLO) ACT.logout=async()=>{ try{ await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}); }catch(e){} location.href='/login?next=/hien-truong'; }; // đăng nhập lại vẫn về đúng link này
+/* ---- Trạng thái hàng chờ ---- */
+const qState=x=>x.state==='fix'?['Cần sửa','bad']:x.state==='login'?['Cần đăng nhập lại','bad']:FDQ.sending()===x.uid?['Đang gửi…','warn']:['Chờ mạng, tự gửi','warn'];
+function queueBox(){ const L=FDQ.list(); if(!L.length) return '';
+  return '<div class="fd-q"><h2>Chưa gửi xong ('+L.length+')</h2><p>Phiếu và ảnh đang nằm trên máy này, có mạng là tự gửi. Đừng xóa dữ liệu trình duyệt.</p>'
+    +L.map(x=>{ const [t,c]=qState(x);
+      return '<div class="fd-qi"><div><b>'+esc(x.title||'Phiếu')+'</b><small>'+(x.type==='photo'?'Ảnh bổ sung':esc(fd(x.doc.date))+' · '+fq(x.qty||0))+(x.no?' · '+esc(x.no):'')+(x.photos.length?' · còn '+x.photos.length+' ảnh':'')+'</small>'+(x.err&&x.state!=='wait'?'<small class="failc">'+esc(x.err)+'</small>':'')+'</div><span class="pill '+c+'">'+t+'</span>'
+        +'<div class="fd-qa">'+(x.state==='login'?'<a class="btn" href="/login?next='+(SOLO?'/hien-truong':'/')+'">Đăng nhập</a>':'<button class="btn" data-act="fdQRetry" data-a="'+esc(x.uid)+'">Gửi lại</button>')
+        +(x.type==='doc'&&!x.id?'<button class="btn" data-act="fdQEdit" data-a="'+esc(x.uid)+'">Sửa</button>':'')+'<button class="btn ghost" data-act="fdQDel" data-a="'+esc(x.uid)+'">Bỏ</button></div></div>'; }).join('')+'</div>'; }
+const acctKey=()=>((typeof TENANT!=='undefined'&&TENANT&&TENANT.code)||'')+'/'+(me().id||'');
+let qT=0;
+FDQ.on(()=>{ clearTimeout(qT); qT=setTimeout(()=>{ if(!document.querySelector('#page .fd')) return; const s=st(); if(UI.modal) return;
+  if(s.tab==='new'&&!s.flow||s.tab==='mine') render(); },60); });
+// Gửi xong thì lấy dữ liệu mới về, trừ khi còn thay đổi chưa lưu.
+FDQ.onsent=()=>{ if(window.DOC_FILES) DOC_FILES.loadSum(); if(window.SF_NOTIFY) SF_NOTIFY.poll(); };
+(function wait(){ if(typeof API_READY==='undefined'||!API_READY){ setTimeout(wait,300); return; }
+  FDQ.init(acctKey()).then(async()=>{ const s=st(); if(s.flow&&s.f&&!Object.keys(PH).length){ const L=await FDQ.loadDraft(); if(L.length&&s.flow&&s.f){ takePhotos(L); if(document.querySelector('#page .fd')&&!UI.modal) render(); } } })
+    .catch(e=>{ console.error(e); if(window.SF_LOG) SF_LOG(e,'field:idb'); }); })();
+
+if(SOLO) ACT.logout=async()=>{ if(FDQ.list().length&&!confirm('Còn '+FDQ.list().length+' phiếu chưa gửi. Phiếu vẫn ở trên máy và chỉ gửi khi bạn đăng nhập lại đúng tài khoản này. Đăng xuất?')) return; try{ await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}); }catch(e){} location.href='/login?next=/hien-truong'; }; // đăng nhập lại vẫn về đúng link này
 Object.assign(ACT,{
   fdTab:d=>{ const s=st(); s.tab=d.a; if(d.a==='new') s.done=null; if(ROUTE[0]!=='field'&&!fieldOnly()) go('field'); else render(); },
   fdHome:()=>{ const s=st(); s.flow=null; s.msgs=[]; render(); },
   fdNew:d=>{ const s=st(); if(s.flow&&s.f&&s.flow!==d.a&&(s.f.lines||[]).some(l=>l.productId)&&!confirm('Bỏ phiếu đang nhập dở?')) return;
-    s.done=null; s.tab='new'; if(s.flow!==d.a||!s.f){ s.flow=d.a; s.f=blank(d.a); Object.keys(PH).forEach(c=>delete PH[c]); } s.msgs=[]; keep(); if(ROUTE[0]!=='field'&&!fieldOnly()) go('field'); else render(); },
+    s.done=null; s.tab='new'; if(s.flow!==d.a||!s.f){ s.flow=d.a; s.f=blank(d.a); clearPhotos(); } s.msgs=[]; keep(); if(ROUTE[0]!=='field'&&!fieldOnly()) go('field'); else render(); },
   fdOpen:d=>{ const s=st(); s.done=null; s.flow=d.a; render(); },
   fdLAdd:()=>{ const s=st(); s.f.lines.push(blank(s.flow).lines[0]); keep(); render(); },
   fdLDel:d=>{ const s=st(); s.f.lines.splice(+d.a,1); keep(); render(); },
   fdWAdd:d=>{ const x=document.querySelector('[data-fdw="'+d.a+'"]'); addWeigh(+d.a,x?x.value:''); },
   fdWDel:d=>{ const l=st().f.lines[+d.a]; l.weighs.splice(+d.b,1); keep(); render(); },
-  fdPhDel:d=>{ const L=PH[d.a]||[]; const x=L.splice(+d.b,1)[0]; if(x&&x.url) URL.revokeObjectURL(x.url); render(); },
+  fdPhDel:d=>{ const L=PH[d.a]||[]; const x=L.splice(+d.b,1)[0]; if(x&&x.url) URL.revokeObjectURL(x.url); keepPhotos(); render(); },
+  fdAgain:()=>{ const s=st(), a=s.done.again, fl=s.done.flow; clearPhotos(); s.done=null; s.flow=fl; s.f=Object.assign(blank(fl),{date:a.date,warehouseId:a.warehouseId,[pkOf(fl)]:a.party},a.pay?{pay:a.pay}:{}); s.msgs=[]; keep(); render(); },
+  fdQRetry:d=>FDQ.retry(d.a),
+  fdQEdit:d=>editQueued(d.a),
+  fdQDel:async d=>{ const x=FDQ.list().find(z=>z.uid===d.a); if(!x) return; if(!confirm(x.id?'Bỏ '+x.photos.length+' ảnh chưa gửi? Phiếu '+(x.no||'')+' vẫn còn trên hệ thống.':'Bỏ hẳn phiếu này và ảnh kèm theo? Không lấy lại được.')) return; if(!(await FDQ.remove(d.a))) toast('Phiếu đang được gửi, chờ một chút.',true); },
   fdSend:d=>send(d.a),
   fdLink:async()=>{ try{ await navigator.clipboard.writeText(LINK); toast('Đã sao chép link'); }catch(e){ toast('Không sao chép được, hãy giữ vào link để chép.',true); } },
   fdDoc:d=>{ const s=st(); s.open=s.open===d.a?null:d.a; render(); },
@@ -299,9 +332,7 @@ Object.assign(ACT,{
       +'<div class="f"><label>Loại</label><select id="fdpK">'+opt(kinds,kinds[0])+'</select></div>'
       +(sell?'':'<div class="f"><label>Số CCCD (người bán cá nhân)</label><input id="fdpI" inputmode="numeric"></div>')+'<div class="f"><label>Địa chỉ</label><input id="fdpA"></div></div>',
       actions:[{label:'Hủy',fn:closeModal},{label:'Thêm và chọn',cls:'p',fn:()=>{ const v=id=>((document.getElementById(id)||{}).value||'').trim(); const n=v('fdpN'); if(!n){ toast('Nhập họ tên.',true); return; }
-        const list=sell?S.customers:S.suppliers, pre=sell?'C':'S', code=nextCode(list,pre);
-        const o={id:nextId(S,pre),code,name:n,phone:v('fdpP'),kind:v('fdpK'),address:v('fdpA'),status:'Active',createdBy:me().name,createdAt:new Date().toISOString()}; if(!sell) o.idNo=v('fdpI');
-        list.push(o); aud('Tạo '+(sell?'khách hàng':'nhà cung cấp')+' (hiện trường)',code,'',n); s.f[sell?'customerId':'supplierId']=o.id; keep(); UI.modal=null; save(); render(); }}]});
+        s.f.newParty={name:n,phone:v('fdpP'),kind:v('fdpK'),address:v('fdpA')}; if(!sell) s.f.newParty.idNo=v('fdpI'); s.f[pkOf(s.flow)]=NEWP; keep(); UI.modal=null; render(); }}]});
     setTimeout(()=>{ const i=document.getElementById('fdpN'); if(i) i.focus(); },50); },
   fdRole:d=>{ if(!isAdm()) return; const t=roleTpl().find(x=>x[0]===d.a); if(!t||S.roles[t[0]]) return;
     S.roles[t[0]]={perms:t[1].slice(),desc:t[2]}; aud('Tạo vai trò',t[0],'',t[1].join(', '),''); toast('Đã tạo vai trò '+t[0]); commit(); },
@@ -330,5 +361,4 @@ function scanApply(r,mult){
 function scanFind(r,code){ const s=st(); if(r&&r.p){ s.q=r.p.name; s.qPid=r.p.id; } else { s.q=code; s.qPid=''; } render(); }
 Object.assign(window.SF_FIELD,{scanTarget,scanApply,scanFind,scanMult:()=>st().flow!=='buy'});
 
-function nextCode(list,pre){ let mx=0; list.forEach(x=>{ const m=new RegExp('^'+pre+'(\\d+)$').exec(String(x.code||'')); if(m) mx=Math.max(mx,+m[1]); }); let n=mx+1, c; do{ c=pre+String(n).padStart(3,'0'); n++; }while(list.some(x=>x.code===c)); return c; }
 })();
