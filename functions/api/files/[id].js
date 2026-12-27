@@ -2,14 +2,15 @@
 import { json, fail } from '../../_lib/auth.js';
 import { logAccount } from '../../_lib/admin.js';
 import { openLink } from '../../_lib/filelink.js';
-import { canWrite, findDoc } from '../../_lib/files.js';
+import { fileFilter, findDoc } from '../../_lib/files.js';
+import { editsFiles } from '../../_lib/sync.js';
 
 export async function onRequestGet({ env, params, data, request }) {
   const dl = new URL(request.url).searchParams.get('dl') ? 'attachment' : 'inline';
   const id = await openLink(request, data.session.tid, String(params.id));
   if (!id) return fail(404, 'Link không dùng được. Hãy mở tệp từ chứng từ trong phần mềm.');
-  const row = await env.DB.prepare('SELECT name, mime, data FROM attachments WHERE id = ? AND tenant_id = ?').bind(id, data.session.tid).first();
-  if (!row) return fail(404, 'Không tìm thấy tệp.');
+  const row = await env.DB.prepare('SELECT name, mime, data, doc_kind, doc_id FROM attachments WHERE id = ? AND tenant_id = ?').bind(id, data.session.tid).first();
+  if (!row || !(await fileFilter(env.DB, data.session))(row.doc_kind, row.doc_id)) return fail(404, 'Không tìm thấy tệp.');
   return new Response(row.data instanceof ArrayBuffer ? row.data : new Uint8Array(row.data), { headers: {
     'Content-Type': row.mime, 'Content-Disposition': dl + "; filename*=UTF-8''" + encodeURIComponent(row.name),
     'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" } });
@@ -17,10 +18,10 @@ export async function onRequestGet({ env, params, data, request }) {
 
 export async function onRequestDelete({ env, params, data }) {
   const s = data.session; const db = env.DB;
-  if (!canWrite(s)) return fail(403, 'Tài khoản chỉ có quyền xem.');
   const row = await db.prepare('SELECT id, doc_kind, doc_id, name FROM attachments WHERE id = ? AND tenant_id = ?').bind(+params.id, s.tid).first();
   if (!row) return fail(404, 'Không tìm thấy tệp.');
   const d = await findDoc(db, s.tid, row.doc_kind, row.doc_id);
+  if (!editsFiles(row.doc_kind, d, s.perms, s.user)) return fail(403, 'Bạn không có quyền xóa tệp của chứng từ này.');
   if (d && d.status === 'POSTED' && !s.isAdmin) return fail(403, 'Chứng từ đã ghi sổ: chỉ quản trị viên được xóa tệp đính kèm.');
   await db.prepare('DELETE FROM attachments WHERE id = ?').bind(row.id).run();
   await logAccount(db, s.tid, s.viaSuper ? 'super:' + s.viaSuper : s.account.email, (d && d.no) || row.doc_id, 'Xóa tệp đính kèm', row.name);

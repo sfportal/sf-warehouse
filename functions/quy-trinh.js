@@ -13,7 +13,7 @@ const GUIDE = dungTrang(KHUNG, pkg.version); // roadmap là trang riêng: /super
 // Script trong trang này đều là mã của hệ thống (không có dữ liệu người dùng), mỗi lần trả về gắn một nonce mới.
 const page = (body, status = 200, headers = {}) => {
   const nonce = crypto.randomUUID();
-  return new Response(body.replaceAll('<script>', `<script nonce="${nonce}">`), {
+  return new Response(body.replaceAll('%NONCE%', nonce), {
     status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Content-Security-Policy': csp(nonce), ...headers },
   });
 };
@@ -29,7 +29,7 @@ button{width:100%;min-height:52px;margin-top:14px;border:0;border-radius:12px;ba
 
 // Script nhỏ giữ phần #trang trong link (ví dụ #fmcg) khi chuyển sang nội dung.
 const form = (err = '') => shell(`<h1>Quy trình quản lý kho</h1><p>Nhập mã PIN bạn được cấp để xem trang này.</p>
-<form method="post" action="/quy-trinh"><label for="pin">Mã PIN</label><input id="pin" name="pin" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="${PIN_MAX}" required autofocus${err ? ' aria-describedby="err" aria-invalid="true"' : ''}>${err ? `<p class="err" id="err" role="alert">${err}</p>` : ''}<label class="show"><input type="checkbox" id="show">Hiện mã</label><button type="submit">Xem trang</button></form><script>document.forms[0].action+=location.hash;document.getElementById('show').onchange=e=>{document.getElementById('pin').type=e.target.checked?'text':'password'}</script>`);
+<form method="post" action="/quy-trinh"><label for="pin">Mã PIN</label><input id="pin" name="pin" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="${PIN_MAX}" required autofocus${err ? ' aria-describedby="err" aria-invalid="true"' : ''}>${err ? `<p class="err" id="err" role="alert">${err}</p>` : ''}<label class="show"><input type="checkbox" id="show">Hiện mã</label><button type="submit">Xem trang</button></form><script nonce="%NONCE%">document.forms[0].action+=location.hash;document.getElementById('show').onchange=e=>{document.getElementById('pin').type=e.target.checked?'text':'password'}</script>`);
 
 const CLOSED = shell('<h1>Link đang tắt</h1><p style="margin:0">Trang này hiện không mở cho người xem. Hãy hỏi người đã gửi link cho bạn.</p>');
 
