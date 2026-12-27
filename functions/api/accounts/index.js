@@ -3,6 +3,7 @@
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, nextUserId, pushAudit, permsOf } from '../../_lib/auth.js';
 import { ensureState, mutateState } from '../../_lib/store.js';
 import { covers } from '../../_lib/guard.js';
+import { lockedSql } from '../../_lib/login-limit.js';
 import { requireAdmin, requireAccounts, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 
 export const onRequestGet = handle(async (context) => {
@@ -12,7 +13,7 @@ export const onRequestGet = handle(async (context) => {
   const cur = await ensureState(db, tid);
   const r = await db.prepare(
     `SELECT a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.last_login_at, a.created_at,
-            (a.locked_until > datetime('now')) AS temp_locked,
+            ${lockedSql("'t:' || a.tenant_id || ':' || lower(a.email)")} AS temp_locked,
             (SELECT COUNT(*) FROM sessions s WHERE s.account_id = a.id AND s.expires_at > datetime('now')) AS sessions
      FROM accounts a WHERE a.tenant_id = ? ORDER BY a.created_at`
   ).bind(tid).all();

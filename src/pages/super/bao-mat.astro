@@ -1,0 +1,88 @@
+---
+import Base from '../../layouts/Base.astro';
+import SuperTop from '../../components/SuperTop.astro';
+---
+<Base title="Superadmin · Bảo mật tài khoản">
+  <SuperTop active="security" />
+  <main class="page">
+    <div class="page-h"><div><h1>Bảo mật tài khoản</h1><p>Áp dụng cho tài khoản Superadmin bạn đang đăng nhập.</p></div></div>
+    <section class="card">
+      <div class="card-h"><h2>Xác thực hai lớp</h2><span class="pill" id="state">Đang tải…</span></div>
+      <div class="card-b" id="body"></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Đăng xuất mọi máy</h2></div>
+      <div class="card-b">
+        <p>Nút "Đăng xuất" ở góc trên đóng máy này và mọi doanh nghiệp bạn đã vào từ máy này. Nút dưới đây đóng thêm mọi máy khác, dùng khi mất máy hoặc nghi lộ mật khẩu.</p>
+        <button class="btn" id="allBtn" type="button">Đăng xuất mọi máy</button>
+      </div>
+    </section>
+  </main>
+</Base>
+<script>
+  import { api, bindPwToggles, superMe, toast } from '../../lib/client';
+  import Encoder from '@zxing/library/esm/core/qrcode/encoder/Encoder';
+  import EcLevel from '@zxing/library/esm/core/qrcode/decoder/ErrorCorrectionLevel';
+  const $ = (id: string) => document.getElementById(id)!;
+  const val = (id: string) => ($(id) as HTMLInputElement).value;
+  const PW = '<div class="field"><label for="pw">Mật khẩu hiện tại</label><div class="pw"><input class="input" id="pw" type="password" autocomplete="current-password" /><button type="button">Hiện</button></div></div>';
+  const CODE = (l: string) => `<div class="field"><label for="code">${l}</label><input class="input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" /></div>`;
+
+  function form(html: string, buttons: { t: string; p?: boolean; fn: () => Promise<void> | void }[]) {
+    $('body').innerHTML = `<form class="bm-f" novalidate>${html}<div class="alert bad" id="err" role="alert"></div><div class="bm-a"></div></form>`; // HTML cố định của trang này
+    bindPwToggles($('body'));
+    const box = $('body').querySelector('.bm-a')!, f = $('body').querySelector('form')!;
+    const run = async (fn: () => Promise<void> | void) => {
+      const all = [...box.querySelectorAll('button')]; all.forEach((b) => (b.disabled = true)); if ($('err')) $('err').textContent = '';
+      try { await fn(); } catch (e) { const x = document.getElementById('err'); if (x) x.textContent = e instanceof Error ? e.message : 'Lỗi'; } finally { all.forEach((b) => (b.disabled = false)); }
+    };
+    buttons.forEach((b, i) => { const x = document.createElement('button'); x.type = i ? 'button' : 'submit'; x.className = 'btn' + (b.p ? ' p' : ''); x.textContent = b.t; if (i) x.addEventListener('click', () => run(b.fn)); box.append(x); });
+    f.addEventListener('submit', (e) => { e.preventDefault(); run(buttons[0].fn); });
+  }
+  function qr(text: string) {
+    const m = Encoder.encode(text, EcLevel.M).getMatrix(), n = m.getWidth(), NS = 'http://www.w3.org/2000/svg'; let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m.get(x, y) === 1) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+    const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', `0 0 ${n + 8} ${n + 8}`); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Mã QR cho ứng dụng xác thực'); s.setAttribute('shape-rendering', 'crispEdges');
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('fill', '#000'); s.append(p); return s;
+  }
+  function pill(on: boolean) { $('state').textContent = on ? 'Đang bật' : 'Chưa bật'; $('state').className = 'pill ' + (on ? 'ok' : 'warn'); }
+
+  function showOff() {
+    pill(false);
+    form(`<p>Khi bật, đăng nhập cần thêm mã 6 số trên điện thoại của bạn. Người biết mật khẩu mà không có điện thoại thì không vào được. Cần ứng dụng Google Authenticator, Microsoft Authenticator hoặc tương tự.</p>${PW}`, [{ t: 'Bắt đầu bật', p: true, fn: start }]);
+  }
+  async function start() {
+    const r = await api<{ secret: string; uri: string }>('/api/super/2fa-start', { body: { password: val('pw') } });
+    form(`<ol class="bm-s"><li>Mở ứng dụng xác thực, chọn thêm tài khoản, quét mã này.<div class="bm-qr"></div></li>
+      <li>Đang dùng chính điện thoại này: <a id="uri"><b>mở trong ứng dụng xác thực</b></a>, hoặc gõ khóa: <code id="key"></code></li><li>Nhập mã 6 số ứng dụng đang hiện.</li></ol>${CODE('Mã 6 số')}`, [
+      { t: 'Bật', p: true, fn: async () => { const x = await api<{ codes: string[] }>('/api/super/2fa-on', { body: { code: val('code') } }); toast('Đã bật xác thực hai lớp'); showCodes(x.codes); } },
+      { t: 'Hủy', fn: showOff },
+    ]);
+    $('body').querySelector('.bm-qr')!.append(qr(r.uri)); ($('uri') as HTMLAnchorElement).href = r.uri; $('key').textContent = r.secret.replace(/(.{4})(?=.)/g, '$1 '); $('code').focus();
+  }
+  function showCodes(codes: string[]) {
+    pill(true);
+    form('<p><b>Lưu 8 mã dự phòng này ở nơi an toàn, ngoài điện thoại.</b> Mất điện thoại thì dùng một mã thay cho mã 6 số. Mỗi mã dùng một lần. Trang này chỉ hiện một lần.</p><ul class="bm-c"></ul>', [
+      { t: 'Tôi đã lưu', p: true, fn: showOn },
+      { t: 'Sao chép', fn: async () => { await navigator.clipboard.writeText(codes.join('\n')); toast('Đã sao chép'); } },
+    ]);
+    for (const c of codes) { const li = document.createElement('li'); li.textContent = c; $('body').querySelector('.bm-c')!.append(li); }
+  }
+  function showOn() {
+    pill(true);
+    form(`<p>Mỗi lần đăng nhập cần mật khẩu và mã trên điện thoại. Sắp hết mã dự phòng thì tạo bộ mới, bộ cũ hết dùng được.</p>${PW}${CODE('Mã 6 số hoặc mã dự phòng')}`, [
+      { t: 'Tạo lại mã dự phòng', fn: async () => { const x = await api<{ codes: string[] }>('/api/super/2fa-codes', { body: { password: val('pw'), code: val('code') } }); showCodes(x.codes); } },
+      { t: 'Tắt xác thực hai lớp', fn: async () => { await api('/api/super/2fa-off', { body: { password: val('pw'), code: val('code') } }); toast('Đã tắt xác thực hai lớp'); showOff(); } },
+    ]);
+  }
+  $('allBtn').addEventListener('click', async () => {
+    if (!confirm('Đăng xuất khỏi mọi máy, kể cả máy này?')) return;
+    try { await api('/api/super/logout-all', { method: 'POST' }); location.href = '/super/login'; } catch (e) { toast(e instanceof Error ? e.message : 'Lỗi', true); }
+  });
+  superMe().then((me) => (me.twoFactor ? showOn() : showOff())).catch(() => {});
+</script>
+<style is:global>
+  .bm-f{max-width:520px} .bm-a{display:flex;flex-wrap:wrap;gap:8px} .bm-f .alert:empty{display:none}
+  .bm-s{padding-left:20px} .bm-s li{margin-bottom:12px;overflow-wrap:anywhere} .bm-qr svg{display:block;width:220px;height:220px;background:#fff;border-radius:10px;margin-top:8px}
+  .bm-c{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px} .bm-c li{font-family:ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-align:center}
+</style>

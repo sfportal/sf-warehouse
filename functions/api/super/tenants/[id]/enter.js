@@ -1,6 +1,6 @@
 // POST /api/super/tenants/:id/enter {to}
 // Superadmin mở một phiên làm việc trong doanh nghiệp (quyền chủ sở hữu, 8 giờ), mọi thao tác ghi tên Superadmin.
-import { json, readJson, createSession } from '../../../../_lib/auth.js';
+import { json, readJson, createSession, sessionHash } from '../../../../_lib/auth.js';
 import { handle, needSuper, HttpErr, logAccount } from '../../../../_lib/admin.js';
 
 const PAGES = { dashboard: '/#/dashboard', debt: '/#/debt/payable', container: '/#/debt/container', audit: '/#/admin/audit', accounts: '/admin/accounts', versions: '/versions', receipts: '/#/list/receipts', outbounds: '/#/list/outbounds' };
@@ -17,7 +17,7 @@ export const onRequestPost = handle(async (context) => {
   const b = (await readJson(request)) || {};
   const to = PAGES[b.to] || PAGES.dashboard;
   const email = data.superSession.account.email;
-  const cookie = await createSession(db, request, acc.id, 'tenant', { viaSuper: email, hours: 8 });
+  const cookie = await createSession(db, request, acc.id, 'tenant', { viaSuper: email, superHash: await sessionHash(request, 'super'), hours: 8 });
   await logAccount(db, t.id, 'super:' + email, t.code, 'Superadmin vào doanh nghiệp', to);
   return json({ ok: true, to }, 200, { 'Set-Cookie': cookie });
 });

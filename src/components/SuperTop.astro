@@ -1,7 +1,7 @@
 ---
 // Thanh trên cùng của khu vực Superadmin. Mục nào tài khoản không có quyền thì không hiện (máy chủ vẫn kiểm tra riêng).
 import Logo from './Logo.astro';
-interface Props { active: 'tenants' | 'staff' | 'system' | 'help' | 'guide' | 'roadmap' }
+interface Props { active: 'tenants' | 'staff' | 'system' | 'help' | 'guide' | 'roadmap' | 'security' }
 const { active } = Astro.props;
 const nav = [
   { href: '/super', label: 'Doanh nghiệp', key: 'tenants' },
@@ -19,12 +19,17 @@ const nav = [
   </nav>
   <span class="sp"></span>
   <div class="who">
-    <span class="av" id="whoAv">S</span>
-    <span class="txt"><b id="whoName">Superadmin</b><small id="whoRole">Quản lý hệ thống</small></span>
+    <a class="who-l" href="/super/bao-mat" title="Bảo mật tài khoản" aria-label="Bảo mật tài khoản" aria-current={active === 'security' ? 'page' : undefined}>
+      <span class="av" id="whoAv">S</span>
+      <span class="txt"><b id="whoName">Superadmin</b><small><span id="whoRole">Quản lý hệ thống</span> · Bảo mật</small></span>
+    </a>
     <slot />
     <button class="btn sm" id="logoutBtn" type="button">Đăng xuất</button>
   </div>
 </header>
+<style>
+  .who-l{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;border-radius:10px;min-height:40px} .who-l:hover small{text-decoration:underline} .who-l:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
 <script>
   import { api, superMe, superCan } from '../lib/client';
   const $ = (id: string) => document.getElementById(id)!;

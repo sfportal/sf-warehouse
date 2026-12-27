@@ -7,7 +7,7 @@ import { json, fail } from '../../_lib/auth.js';
 import { logAccount } from '../../_lib/admin.js';
 import { editsFiles, scopeOf } from '../../_lib/sync.js';
 import { withLinks } from '../../_lib/filelink.js';
-import { MAX_SIZE, MAX_PER_DOC, MAX_PER_CAT, CATEGORIES, MIMES, KINDS, fileFilter, findDoc } from '../../_lib/files.js';
+import { MAX_SIZE, MAX_PER_DOC, MAX_PER_CAT, CATEGORIES, MIMES, KINDS, fileFilter, findDoc, sniffMime } from '../../_lib/files.js';
 
 export async function onRequestGet({ request, env, data }) {
   const s = data.session; const u = new URL(request.url);
@@ -45,6 +45,8 @@ export async function onRequestPost({ request, env, data }) {
   if (!file || typeof file === 'string') return fail(400, 'Chưa chọn tệp.');
   if (!MIMES[file.type]) return fail(400, 'Chỉ nhận ảnh (JPG, PNG, WEBP) hoặc PDF.');
   if (file.size > MAX_SIZE) return fail(400, 'Tệp vượt quá 1 MB.');
+  const buf = await file.arrayBuffer(), mime = sniffMime(buf);
+  if (!mime) return fail(400, 'Nội dung tệp không phải ảnh (JPG, PNG, WEBP) hoặc PDF.');
   const d = await findDoc(db, s.tid, kind, docId);
   if (!d) return fail(404, 'Không tìm thấy chứng từ. Hãy lưu nháp trước khi đính kèm.');
   if (!editsFiles(kind, d, s.perms, s.user)) return fail(403, 'Bạn không có quyền đính kèm tệp vào chứng từ này.');
@@ -53,9 +55,8 @@ export async function onRequestPost({ request, env, data }) {
   const nc = await db.prepare("SELECT COUNT(*) AS n FROM attachments WHERE tenant_id = ? AND doc_kind = ? AND doc_id = ? AND COALESCE(category, 'other') = ?").bind(s.tid, kind, docId, category).first();
   if (nc && nc.n >= MAX_PER_CAT) return fail(400, 'Mỗi nhóm tệp tối đa ' + MAX_PER_CAT + ' tệp.');
   const name = String(file.name || 'tep').replace(/[\\/\r\n]/g, '_').slice(0, 120);
-  const buf = await file.arrayBuffer();
   const r = await db.prepare('INSERT INTO attachments (tenant_id, doc_kind, doc_id, name, mime, size, data, created_by, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(s.tid, kind, docId, name, file.type, buf.byteLength, buf, s.user.name, category).run();
+    .bind(s.tid, kind, docId, name, mime, buf.byteLength, buf, s.user.name, category).run();
   await logAccount(db, s.tid, s.viaSuper ? 'super:' + s.viaSuper : s.account.email, d.no || docId, 'Đính kèm tệp', name + ' (' + Math.round(buf.byteLength / 1024) + ' KB)');
   return json({ ok: true, id: r.meta.last_row_id });
 }

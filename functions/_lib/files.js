@@ -6,6 +6,15 @@ export const MAX_PER_DOC = 30;
 export const MAX_PER_CAT = 3;
 export const CATEGORIES = ['contract', 'cash', 'delivery', 'invoice', 'photo', 'bol', 'vat', 'commercial', 'customs', 'phyto', 'co', 'lab', 'cert', 'other'];
 export const MIMES = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1, 'image/gif': 1, 'application/pdf': 1 };
+/** Loại thật của tệp theo các byte đầu, null nếu không phải ảnh hay PDF. Không tin loại do trình duyệt khai. */
+export function sniffMime(buf) {
+  const b = new Uint8Array(buf, 0, Math.min(buf.byteLength, 1024)), s = String.fromCharCode(...b);
+  if (s.startsWith('\xFF\xD8\xFF')) return 'image/jpeg';
+  if (s.startsWith('\x89PNG\r\n\x1A\n')) return 'image/png';
+  if (s.startsWith('GIF87a') || s.startsWith('GIF89a')) return 'image/gif';
+  if (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') return 'image/webp';
+  return s.startsWith('%PDF-') ? 'application/pdf' : null;
+}
 export const KINDS = ['receipts', 'costs', 'outbounds', 'returns', 'disposals', 'adjustments', 'openings'];
 /** Hàm kiểm nhanh nhiều tệp: (loại chứng từ, mã chứng từ) → người này có được xem không. */
 export async function fileFilter(db, s) {

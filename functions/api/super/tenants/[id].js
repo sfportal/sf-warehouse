@@ -1,5 +1,6 @@
 // PATCH /api/super/tenants/:id → đổi tên, ghi chú, tạm ngừng / mở lại, bật / tắt quyền xuất dữ liệu, đặt lại mật khẩu hoặc thêm chủ doanh nghiệp
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, OWNER_ID } from '../../../_lib/auth.js';
+import { clearTries, tenantWho } from '../../../_lib/login-limit.js';
 import { superSees } from '../../../_lib/super.js';
 import { handle, needSuper, HttpErr, logAccount } from '../../../_lib/admin.js';
 
@@ -47,8 +48,8 @@ export const onRequestPatch = handle(async (context) => {
     const acc = await db.prepare('SELECT id, is_owner FROM accounts WHERE tenant_id = ? AND email = ?').bind(t.id, email).first();
     if (acc && !acc.is_owner) throw new HttpErr(409, 'Email này đang là tài khoản nhân sự của doanh nghiệp, không phải chủ doanh nghiệp.');
     if (acc) {
-      stmts.push(db.prepare("UPDATE accounts SET pass_hash = ?, must_change = 1, status = 'Active', failed_count = 0, locked_until = NULL, updated_at = datetime('now') WHERE id = ?").bind(hash, acc.id));
-      stmts.push(db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(acc.id));
+      stmts.push(db.prepare("UPDATE accounts SET pass_hash = ?, must_change = 1, status = 'Active', updated_at = datetime('now') WHERE id = ?").bind(hash, acc.id));
+      stmts.push(db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(acc.id), clearTries(db, tenantWho(t.id, email)));
       notes.push('đặt lại mật khẩu chủ ' + email);
     } else {
       stmts.push(db.prepare('INSERT INTO accounts (tenant_id, email, pass_hash, user_id, is_owner, must_change, created_by) VALUES (?, ?, ?, ?, 1, 1, ?)').bind(t.id, email, hash, OWNER_ID, by));

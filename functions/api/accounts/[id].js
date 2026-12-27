@@ -3,6 +3,7 @@
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, pushAudit, permsOf, isAdminPerms } from '../../_lib/auth.js';
 import { ensureState, mutateState, SKIP } from '../../_lib/store.js';
 import { covers } from '../../_lib/guard.js';
+import { clearTries, tenantWho } from '../../_lib/login-limit.js';
 import { requireAccounts, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 
 async function load(db, tid, id) {
@@ -45,7 +46,7 @@ export const onRequestPatch = handle(async (context) => {
   }
   if (b.password !== undefined) {
     const p = passwordProblem(b.password); if (p) throw new HttpErr(400, p);
-    sets.push('pass_hash = ?', 'must_change = ?', 'failed_count = 0', 'locked_until = NULL');
+    sets.push('pass_hash = ?', 'must_change = ?');
     binds.push(await hashPassword(b.password), b.mustChange === false ? 0 : 1);
     notes.push('đặt lại mật khẩu');
   }
@@ -76,6 +77,7 @@ export const onRequestPatch = handle(async (context) => {
   if (sets.length) {
     sets.push("updated_at = datetime('now')");
     const stmts = [db.prepare(`UPDATE accounts SET ${sets.join(', ')} WHERE id = ?`).bind(...binds, a.id)];
+    if (b.status === 'Active' || b.password !== undefined) stmts.push(clearTries(db, tenantWho(tid, a.email.toLowerCase())));
     if (b.status === 'Locked' || b.password !== undefined) stmts.push(db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id));
     await db.batch(stmts);
   }

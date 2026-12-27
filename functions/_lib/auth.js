@@ -6,8 +6,6 @@ export const COOKIE = 'sfw_sess';
 export const SUPER_COOKIE = 'sfw_super';
 const SESSION_DAYS = 7;
 const PBKDF2_ITER = 100000; // giới hạn tối đa của Cloudflare Workers
-const MAX_FAILS = 5;
-const LOCK_MINUTES = 15;
 
 const enc = new TextEncoder();
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
@@ -82,8 +80,8 @@ export async function createSession(db, request, accountId, kind = 'tenant', opt
   const expires = new Date(Date.now() + hours * 36e5).toISOString().replace('T', ' ').slice(0, 19);
   await db.batch([
     kind === 'tenant'
-      ? db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at, user_agent, via_super) VALUES (?, ?, ?, ?, ?)')
-        .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200), opts.viaSuper || null)
+      ? db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at, user_agent, via_super, super_hash) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200), opts.viaSuper || null, opts.superHash || null)
       : db.prepare(`INSERT INTO ${K.table} (token_hash, account_id, expires_at, user_agent) VALUES (?, ?, ?, ?)`)
         .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200)),
     db.prepare(`DELETE FROM ${K.table} WHERE expires_at < datetime('now')`),
@@ -104,8 +102,8 @@ export async function destroySession(db, request, kind = 'tenant') {
   return cookieHeader(request, '', 0, K.cookie);
 }
 
-const SUPER_COLS = "a.id, a.email, a.name, a.status, a.must_change, a.is_owner, a.perms, a.all_tenants, (SELECT group_concat(x.tenant_id) FROM super_tenants x WHERE x.account_id = a.id) AS tenant_ids";
-const superAccount = (r) => ({ id: r.id, email: r.email, name: r.name || '', mustChange: !!r.must_change, isOwner: !!r.is_owner, perms: parsePerms(r.perms), allTenants: !!r.all_tenants, tenants: String(r.tenant_ids || '').split(',').filter(Boolean).map(Number) });
+const SUPER_COLS = "a.id, a.email, a.name, a.status, a.must_change, a.is_owner, a.perms, a.all_tenants, a.totp_on, (SELECT group_concat(x.tenant_id) FROM super_tenants x WHERE x.account_id = a.id) AS tenant_ids";
+const superAccount = (r) => ({ id: r.id, email: r.email, name: r.name || '', mustChange: !!r.must_change, twoFactor: !!r.totp_on, isOwner: !!r.is_owner, perms: parsePerms(r.perms), allTenants: !!r.all_tenants, tenants: String(r.tenant_ids || '').split(',').filter(Boolean).map(Number) });
 
 /** Phiên Superadmin hiện tại, hoặc null. */
 export async function getSuperSession(env, request) {
@@ -150,7 +148,8 @@ export async function getSession(env, request, opts = {}) {
     `SELECT s.via_super, a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.tenant_id, t.code AS t_code, t.name AS t_name, t.status AS t_status,
             EXISTS (SELECT 1 FROM tenant_integrations i WHERE i.tenant_id = a.tenant_id AND i.kind = 'data_export' AND i.config = 'on') AS x_export
      FROM sessions s JOIN accounts a ON a.id = s.account_id JOIN tenants t ON t.id = a.tenant_id
-     WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
+     WHERE s.token_hash = ? AND s.expires_at > datetime('now')
+       AND (s.via_super IS NULL OR EXISTS (SELECT 1 FROM super_sessions p WHERE p.token_hash = s.super_hash AND p.expires_at > datetime('now')))` // Superadmin đã đăng xuất thì phiên họ mở trong doanh nghiệp cũng hết
   ).bind(await sha256(token)).first();
   if (!row || row.status !== 'Active' || row.t_status !== 'Active') return null;
   const cur = opts.state || (await readState(env.DB, row.tenant_id));
@@ -181,17 +180,6 @@ export async function getSession(env, request, opts = {}) {
     canExport: !!row.x_export || superCan(sup, 'export'), // xuất CSV, Excel, bản lưu, API key: mặc định tắt, Superadmin bật cho từng doanh nghiệp
     cur,
   };
-}
-
-/** Ghi nhận đăng nhập sai; khóa tạm sau nhiều lần sai liên tiếp. */
-export async function recordFailure(db, id, failed, table = 'accounts') {
-  const n = (failed || 0) + 1;
-  if (n >= MAX_FAILS) {
-    await db.prepare(`UPDATE ${table} SET failed_count = 0, locked_until = datetime('now', '+${LOCK_MINUTES} minutes') WHERE id = ?`).bind(id).run();
-    return { locked: true, minutes: LOCK_MINUTES };
-  }
-  await db.prepare(`UPDATE ${table} SET failed_count = ? WHERE id = ?`).bind(n, id).run();
-  return { locked: false, left: MAX_FAILS - n };
 }
 
 export async function accountsCount(db) {

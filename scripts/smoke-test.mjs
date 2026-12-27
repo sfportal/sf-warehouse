@@ -3,6 +3,7 @@
 //   npm run build && npm run test:smoke
 import assert from 'node:assert/strict';
 import { SYNC_HASH as hash } from './sync-hash.mjs';
+import { createHmac } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer as tcp } from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -31,6 +32,7 @@ try {
   let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('✓ ' + name); };
   const post = (p, body, headers = {}) => fetch(site + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
   let cookie;
+  const J = async (r, code = 0) => { const x = await r.text(); assert.ok(code ? r.status === code : r.ok, r.url + ' ' + r.status + ' ' + x.slice(0, 300)); return JSON.parse(x); };
 
   await t('trang đăng nhập mở được, có header bảo mật', async () => {
     const r = await fetch(site + '/login/'); assert.equal(r.status, 200);
@@ -161,6 +163,34 @@ try {
     assert.equal((await open((await J(await link(A1))).url, A1)).status, 200); assert.equal((await link(B)).status, 404, 'xin link tệp của doanh nghiệp khác');
     await post('/api/auth/logout', {}, { cookie: A1 }); assert.equal((await open(f.url, A1)).status, 401, 'đã đăng xuất');
   });
+  await t('đăng nhập: nhập sai chỉ chặn mạng đang nhập sai, tài khoản không có thật cũng bị chặn như vậy', async () => {
+    const id = (await J(await post('/api/super/tenants', { code: 'MANG', name: 'MANG', ownerEmail: 'chu@mau.vn', password: 'matkhau-123', mustChange: false }, { cookie }), 201)).id; assert.ok(id);
+    const vao = async (ip, password, email = 'chu@mau.vn') => (await post('/api/auth/login', { tenant: 'MANG', email, password }, { 'CF-Connecting-IP': ip })).status;
+    assert.equal(await vao('203.0.113.5', 'matkhau-123'), 200);
+    const sai = await Promise.all(Array.from({ length: 9 }, () => vao('198.51.100.7', 'sai'))); assert.equal(sai.filter((x) => x === 401).length, 5); assert.equal(sai.filter((x) => x === 429).length, 4);
+    assert.equal(await vao('198.51.100.7', 'matkhau-123'), 429); assert.equal(await vao('203.0.113.9', 'matkhau-123'), 200, 'chủ tài khoản ở mạng khác vẫn vào được');
+    const la = []; for (let i = 0; i < 6; i++) la.push(await vao('198.51.100.8', 'sai', 'khong-co@mau.vn')); assert.deepEqual(la, [401, 401, 401, 401, 401, 429]);
+    for (let k = 0; k < 10; k++) await Promise.all(Array.from({ length: 5 }, () => vao('192.0.2.' + k, 'sai'))); // dò từ nhiều mạng
+    assert.equal(await vao('192.0.2.200', 'matkhau-123'), 429); assert.equal(await vao('203.0.113.5', 'matkhau-123'), 200, 'mạng quen vẫn vào được');
+  });
+  await t('Superadmin hai lớp: mã dùng một lần, mã dự phòng, đăng xuất đóng cả phiên trong doanh nghiệp', async () => {
+    const vao = (b, ip = '203.0.113.30') => post('/api/super/login', { email: 'chu@congty.vn', password: 'matkhau123', ...b }, { 'CF-Connecting-IP': ip }), ck = (r) => r.headers.get('set-cookie').split(';')[0];
+    const me = async (path, c) => (await fetch(site + path, { headers: { cookie: c } })).status, sup = (a, b, c) => post('/api/super/' + a, b, { cookie: c });
+    const m1 = ck(await vao()), m2 = ck(await vao()), ten = (await J(await fetch(site + '/api/super/tenants', { headers: { cookie: m1 } }))).tenants.find((x) => x.code === 'MANG').id;
+    const dn1 = ck(await post('/api/super/tenants/' + ten + '/enter', {}, { cookie: m1 })), dn2 = ck(await post('/api/super/tenants/' + ten + '/enter', {}, { cookie: m2 })); assert.equal(await me('/api/auth/me', dn1), 200);
+    await J(await post('/api/super/logout', {}, { cookie: m1 })); assert.equal(await me('/api/auth/me', dn1), 401); assert.equal(await me('/api/auth/me', dn2), 200, 'máy khác không bị ảnh hưởng');
+    await J(await sup('2fa-start', { password: 'sai' }, m2), 400); const { secret } = await J(await sup('2fa-start', { password: 'matkhau123' }, m2));
+    const ma = async (lech = 0) => { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', bits = [...secret].map((c) => A.indexOf(c).toString(2).padStart(5, '0')).join(''), key = Buffer.from(bits.match(/.{8}/g).map((x) => parseInt(x, 2))), m = Buffer.alloc(8); m.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + lech));
+      const h = createHmac('sha1', key).update(m).digest(), o = h[19] & 15; return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0'); };
+    assert.equal((await J(await vao())).ok, true, 'chưa xác nhận mã thì chưa bật'); await J(await sup('2fa-on', { code: '000000' === (await ma()) ? '000001' : '000000' }, m2), 400);
+    const dung = await ma(-1), { codes } = await J(await sup('2fa-on', { code: dung }, m2)); assert.equal(codes.length, 8);
+    const r = await vao(); assert.equal((await r.clone().json()).needCode, true); assert.equal(r.headers.get('set-cookie'), null, 'đúng mật khẩu thôi thì chưa có phiên');
+    await J(await vao({ code: dung }), 401); const c0 = await ma(), hai = await Promise.all([vao({ code: c0 }), vao({ code: c0 })]); assert.deepEqual(hai.map((x) => x.status).sort(), [200, 401], 'một mã chỉ vào được một lần');
+    assert.equal((await vao({ code: codes[0].toLowerCase() })).status, 200); await J(await vao({ code: codes[0] }), 401);
+    const m3 = ck(await vao({ code: codes[1] })); await J(await sup('2fa-off', { password: 'matkhau123' }, m3), 400);
+    const dn3 = ck(await post('/api/super/tenants/' + ten + '/enter', {}, { cookie: m3 })); await J(await sup('logout-all', {}, m2)); assert.equal(await me('/api/super/me', m3), 401); assert.equal(await me('/api/auth/me', dn3), 401); assert.equal(await me('/api/super/me', cookie), 401);
+    const m4 = ck(await vao({ code: codes[2] })); await J(await sup('2fa-off', { password: 'matkhau123', code: codes[3] }, m4)); cookie = ck(await vao()); assert.equal(await me('/api/super/me', cookie), 200);
+  });
   await t('phiếu hiện trường, quyền, nhật ký và phiên Superadmin do máy chủ kiểm', async () => {
     const J = async (r, code = 200) => { const x = await r.text(); assert.equal(r.status, code, r.url + ' ' + x.slice(0, 300)); return JSON.parse(x); };
     const id = (await J(await post('/api/super/tenants', { code: 'HTRG', name: 'HTRG', ownerEmail: 'chu@mau.vn', password: 'matkhau-123', mustChange: false }, { cookie }), 201)).id;
@@ -198,8 +228,9 @@ try {
     const n0 = ba[1].recs[0].r; await J(await luu(ht, [], { del: [{ c: 'receipts', id: 'Dx2', was: was(n0) }], audit: [{ id: 'GIA1', action: 'Xem báo cáo', srv: 'giả' }] }));
     g = await get(chu); const a = g.state.audit.find((x) => x.id === 'GIA1'); assert.ok(a.srv.includes('Xóa ' + n0.no), a.srv);
     // Tệp: hiện trường chỉ mở được tệp phiếu của mình
-    const tep = async (c, doc) => { const f = new FormData(); f.append('kind', 'receipts'); f.append('doc', doc); f.append('file', new File([new Uint8Array([137, 80, 78, 71])], 'a.png', { type: 'image/png' })); return fetch(site + '/api/files', { method: 'POST', body: f, headers: { cookie: c } }); };
+    const tep = async (c, doc, gia) => { const f = new FormData(); f.append('kind', 'receipts'); f.append('doc', doc); f.append('file', new File([new Uint8Array(gia ? [60, 104, 116, 109, 108, 62] : [137, 80, 78, 71, 13, 10, 26, 10])], 'a.png', { type: 'image/png' })); return fetch(site + '/api/files', { method: 'POST', body: f, headers: { cookie: c } }); };
     const t1 = (await J(await tep(chu, ghiso.id))).id; await J(await tep(ht2, ghiso.id), 403); await J(await tep(ht2, cua.id));
+    assert.equal((await tep(ht2, cua.id, true)).status, 400, 'tệp không phải ảnh dù khai là ảnh');
     const xem = (q, code = 200) => fetch(site + '/api/files?' + q, { headers: { cookie: ht2 } }).then((r) => J(r, code)); await xem('link=' + t1, 404); assert.equal((await xem('all=1')).files.length, 1); assert.equal((await xem('kind=receipts&doc=' + ghiso.id)).files.length, 0);
     // Quyền Cấu hình
     g = await get(ch); await J(await luu(ch, [{ c: 'roles', id: 'CH', r: { ...g.state.roles.CH, perms: ['*'] }, was: was(g.state.roles.CH) }]), 403);

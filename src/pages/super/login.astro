@@ -14,6 +14,11 @@ import Auth from '../../layouts/Auth.astro';
       <label for="password">Mật khẩu</label>
       <div class="pw"><input class="input" id="password" name="password" type="password" autocomplete="current-password" required /><button type="button">Hiện</button></div>
     </div>
+    <div class="field" id="codeBox" hidden>
+      <label for="code">Mã xác thực</label>
+      <input class="input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" />
+      <small>Mã 6 số trong ứng dụng xác thực, hoặc một mã dự phòng.</small>
+    </div>
     <button class="btn p" style="width:100%;height:42px" id="go" type="submit">Đăng nhập</button>
   </form>
   <p class="auth-foot"><a href="/login">← Đăng nhập doanh nghiệp</a></p>
@@ -29,8 +34,14 @@ import Auth from '../../layouts/Auth.astro';
     const email = (f.email as HTMLInputElement).value.trim();
     const password = (f.password as HTMLInputElement).value;
     if (!email || !password) { err.textContent = 'Nhập email và mật khẩu.'; return; }
+    const box = document.getElementById('codeBox')!, code = document.getElementById('code') as HTMLInputElement;
+    if (!box.hidden && !code.value.trim()) { err.textContent = 'Nhập mã xác thực.'; code.focus(); return; }
     go.disabled = true;
-    try { await api('/api/super/login', { body: { email, password } }); location.href = '/super'; }
+    try {
+      const r = await api<{ ok?: boolean; needCode?: boolean }>('/api/super/login', { body: { email, password, code: box.hidden ? undefined : code.value } });
+      if (r.needCode) { box.hidden = false; code.focus(); go.disabled = false; return; }
+      location.href = '/super';
+    }
     catch (ex) { err.textContent = ex instanceof ApiError ? ex.message : 'Không kết nối được máy chủ.'; go.disabled = false; }
   });
 </script>
