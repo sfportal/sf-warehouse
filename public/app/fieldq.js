@@ -38,7 +38,7 @@ async function call(url,opt){ let r;
   throw new Stop('fix',m); }
 async function sendOne(x){
   if(x.type==='doc'&&!x.id){
-    const j=await call('/api/field/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:x.uid,flow:x.flow,submit:x.submit,doc:x.doc,party:x.party||undefined})});
+    const j=await call('/api/field/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:x.uid,flow:x.flow,submit:x.submit,quick:x.quick,edit:x.edit,base:x.base,doc:x.doc,party:x.party||undefined})});
     x.id=j.id; x.no=j.no; x.kind=j.kind; x.warn=j.warn||''; await put(x); tell(); }
   if(x.photos.length&&x.tried){ // lần trước có thể ảnh đã lên mà mất phản hồi: bỏ ảnh đã có trên máy chủ
     const j=await call('/api/files?kind='+encodeURIComponent(x.kind)+'&doc='+encodeURIComponent(x.id)); const have=new Set((j.files||[]).map(f=>f.name));

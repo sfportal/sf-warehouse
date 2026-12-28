@@ -694,6 +694,8 @@ function shell(content){
   +'<main class="page" id="page"><div class="wrap">'+content+'</div></main></div></div>'+drawerHtml()+modalHtml();
 }
 function render(){
+  const ae=document.activeElement, fk=ae&&ae.dataset?ae.dataset.fd:undefined; let sel=null; // ô đang gõ ở màn hiện trường: chốt giá trị trước khi thay khung, vẽ xong trả con trỏ về đúng ô
+  if(fk!==undefined){ try{ sel=[ae.selectionStart,ae.selectionEnd]; }catch(_){} ae.blur(); }
   ROUTE=parseRoute(); const pg=document.getElementById('page'); const sc=pg?pg.scrollTop:0; const same=render.last===ROUTE.join('/');
   const sd=document.getElementById('side'), sdT=sd?sd.scrollTop:0, nv=sd&&sd.querySelector('.nav'), nvT=nv?nv.scrollTop:0;
   let html; try{ html=view(ROUTE); }catch(e){ console.error(e); if(window.SF_LOG) SF_LOG(e,'render:'+ROUTE.join('/')); html='<div class="alert bad"><b>Lỗi hiển thị.</b> '+esc(e.message)+'</div>'; }
@@ -702,6 +704,7 @@ function render(){
   const sd2=document.getElementById('side'); if(sd2){ sd2.scrollTop=sdT; const nv2=sd2.querySelector('.nav'); if(nv2) nv2.scrollTop=nvT; }
   render.last=ROUTE.join('/');
   if(typeof afterRender==='function') afterRender();
+  if(fk!==undefined&&!UI.modal){ const n=[...document.querySelectorAll('[data-fd]')].find(x=>x.dataset.fd===fk&&x.tagName===ae.tagName); if(n){ n.focus({preventScroll:true}); if(sel&&sel[0]!=null) try{ n.setSelectionRange(sel[0],sel[1]); }catch(_){} } }
 }
 function view(r){
   switch(r[0]){ case 'dashboard': return vDashboard(); case 'm': return vMaster(r[1]); case 'stock': return vStock(); case 'layers': return vLayers();
@@ -1114,7 +1117,7 @@ function fReceipt(){
 /* ---- Phiếu xuất ---- */
 function fOutbound(){
   const d=ED.doc, posted=d.status==='POSTED';
-  const rows=d.lines.map((l,i)=>'<tr><td class="in">'+cellSel('l.'+i+'.productId',prodOpts(l.productId,'— chọn SP —',true),240)+'</td><td class="in">'+qtyPair('l.'+i+'.qty',l.qty,l.productId,100)+'</td><td>'+esc((prod(l.productId)||{}).unit||'')+'</td><td><span data-av="'+i+'" class="'+(+l.qty>availQty(l.productId,d.warehouseId)?'failc':'hint')+'" id="av-'+i+'">'+(l.productId?fq(availQty(l.productId,d.warehouseId)):'—')+'</span></td><td class="hint">'+(posted?'Xem phiếu nhập nguồn ở bảng phân bổ bên dưới':'Tự động theo FIFO. Bấm Xem trước để biết lấy từ phiếu nhập nào')+'</td><td>'+delBtn(i)+'</td></tr>').join('');
+  const rows=d.lines.map((l,i)=>'<tr><td class="in">'+cellSel('l.'+i+'.productId',prodOpts(l.productId,'— chọn SP —',true),240)+'</td><td class="in">'+qtyPair('l.'+i+'.qty',l.qty,l.productId,100)+'</td><td>'+esc((prod(l.productId)||{}).unit||'')+'</td><td><span data-av="'+i+'" class="'+(+l.qty>availQty(l.productId,d.warehouseId)?'failc':'hint')+'" id="av-'+i+'">'+(l.productId?fq(availQty(l.productId,d.warehouseId)):'—')+'</span></td><td class="hint">'+(posted?'Xem phiếu nhập nguồn ở bảng phân bổ bên dưới':'Tự động theo FIFO. Bấm Xem trước để biết lấy từ phiếu nhập nào')+(window.FIELD_DOC?FIELD_DOC.lotNote(d,l,i):'')+'</td><td>'+delBtn(i)+'</td></tr>').join('');
   return '<div class="panel"><div class="ph"><h2>Thông tin phiếu xuất</h2></div><div class="pb"><div class="fg">'
    +fIn('Số phiếu xuất','h.no',d.no||'','text',{ph:'Tự sinh khi lưu'}).replace('data-e="h.no"',ED.isNew?'data-e="h.no"':'data-e="h.no" disabled')+fIn('Ngày xuất','h.date',d.date,'date',{req:1})+fSel('Kho xuất','h.warehouseId',whOpts(d.warehouseId,'— chọn kho —',true),{req:1})
    +fSel('Loại xuất','h.outType',opt(Object.entries(OUT_TYPES).map(([v,l])=>({v,l})),d.outType),{req:1})

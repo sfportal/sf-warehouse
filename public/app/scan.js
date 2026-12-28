@@ -214,6 +214,8 @@ function applyDoc(r,mult){
   const p=r.p; if(p.status&&p.status!=='Active') return {ok:false,msg:p.code+' – '+p.name+' đang ngừng dùng (Inactive).'};
   const units=(r.count>0?r.count:1)*mult, add=r6(units*r.factor); if(!(add>0)) return {ok:false,msg:'Số lượng mỗi lần quét phải lớn hơn 0.'};
   let lot=k==='outbounds'?'':(r.lot||'');
+  const real=k==='outbounds'?r.lot||'':'', exp=k==='outbounds'?r.exp||(real&&(allLayers(S).find(L=>L.productId===p.id&&L.lot===real&&L.expDate)||{}).expDate)||'':'';
+  if(exp&&exp<(d.date||todayISO())&&d.outType==='Sales') return {ok:false,msg:'HẾT HẠN '+fd(exp)+'. Không giao lô này.',sub:p.name+(real?' · LOT '+real:'')};
   const qk=l=>k==='adjustments'&&l.adj==='qty'?'delta':'qty';
   let l, idx;
   if(k==='returns'){
@@ -221,12 +223,12 @@ function applyDoc(r,mult){
     if(idx<0) return {ok:false,msg:p.name+(lot?' (LOT '+lot+')':'')+' không có trong phiếu xuất gốc.'};
     l=d.lines[idx];
   } else {
-    const ok=x=>x.productId===p.id&&(k!=='adjustments'||x.adj!=='price')&&(!LOC_KINDS.includes(k)||!ED.scanLoc||(x.location||'')===ED.scanLoc)&&(k==='outbounds'||!lot||!x.lot||x.lot===lot);
+    const ok=x=>x.productId===p.id&&(k!=='adjustments'||x.adj!=='price')&&(!LOC_KINDS.includes(k)||!ED.scanLoc||(x.location||'')===ED.scanLoc)&&(k==='outbounds'?!real||!x.realLot||x.realLot===real:!lot||!x.lot||x.lot===lot);
     for(let i=d.lines.length-1;i>=0;i--){ if(ok(d.lines[i])&&(!lot||d.lines[i].lot===lot)){ idx=i; break; } }
     if(idx==null) for(let i=d.lines.length-1;i>=0;i--){ if(ok(d.lines[i])){ idx=i; break; } }
     if(idx==null){ idx=d.lines.findIndex(x=>!x.productId); if(idx<0){ d.lines.push(blankLine(k)); idx=d.lines.length-1; } const n=d.lines[idx]; n.productId=p.id; n[qk(n)]=''; }
     l=d.lines[idx];
-    if(lot&&'lot' in l&&!l.lot) l.lot=lot;
+    if(lot&&'lot' in l&&!l.lot) l.lot=lot; if(real){ l.realLot=real; if(exp) l.realExp=exp; }
     if(LOC_KINDS.includes(k)&&ED.scanLoc&&!l.location) l.location=ED.scanLoc;
     if(k==='receipts'){ if(r.mfg&&!l.mfgDate) l.mfgDate=r.mfg; if(r.exp&&!l.expDate) l.expDate=r.exp;
       if(l.mfgDate&&!l.expDate&&+p.shelfMonths>0){ const t=new Date(l.mfgDate+'T00:00:00Z'); t.setUTCMonth(t.getUTCMonth()+ +p.shelfMonths); l.expDate=t.toISOString().slice(0,10); } }
@@ -236,7 +238,7 @@ function applyDoc(r,mult){
   const u=r.unit||p.unit, packTxt=r.factor!==1?' (= '+fqx(add)+' '+p.unit+')':'';
   let warn='';
   if(k==='outbounds'||k==='disposals'){ const av=k==='disposals'&&l.lot?layersOf(p.id,d.warehouseId).filter(x=>x.lot===l.lot).reduce((s,x)=>s+x.remaining,0):availQty(p.id,d.warehouseId); if(+l[key]>av+1e-9) warn='Vượt tồn khả dụng (còn '+fqx(av)+' '+p.unit+').'; }
-  if(k==='outbounds'&&r.lot) warn=(warn?warn+' ':'')+'Phiếu xuất tự lấy LOT theo FIFO, đã cộng theo sản phẩm.';
+  if(real&&window.SF_FIELD){ const F=SF_FIELD.fifoLots(p.id,d.warehouseId,+l.qty); if(F.length&&!F.includes(real)) warn=(warn?warn+' ':'')+'LOT '+real+' khác LOT phần mềm chọn ('+F.join(', ')+').'; }
   return {ok:true,warn:!!warn,msg:'+'+fqx(units)+' '+u+packTxt+' · '+p.name,sub:'Dòng '+(idx+1)+(l.lot?' · LOT '+l.lot:'')+(l.location?' · '+l.location:'')+': '+fqx(+l[key])+' '+p.unit+(warn?'. '+warn:''),short:'+'+fqx(units)+' '+u+' '+p.name};
 }
 

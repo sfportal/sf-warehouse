@@ -125,12 +125,34 @@ function payRow(p,showParty){
    +'<td class="n"><b>'+fm(p.amount)+'</b></td><td>'+(p.status!=='CANCELLED'&&canDebt()?'<button class="btn ghost sm" data-act="payCancel" data-a="'+esc(p.id)+'">Hủy phiếu</button>':'')+'</td></tr>';
 }
 
+/* ---- Tiền nhân viên hiện trường đã thu, đã trả: chờ kế toán xác nhận mới thành phiếu thu, phiếu chi ---- */
+const settled=id=>pays().some(p=>p.collectDoc===id&&(p.status!=='CANCELLED'||p.collectNo));
+const collects=()=>!SCOPE.pay?[]:['outbounds','receipts'].flatMap(k=>S.docs[k].filter(d=>d.collect&&+d.collect.amount>0&&d.status!=='CANCELLED'&&!settled(d.id)).map(d=>({k,d}))).sort((a,b)=>a.d.collect.at<b.d.collect.at?-1:1);
+const collectBtns=d=>canDebt()?'<button class="btn sm p" data-act="colOk" data-a="'+esc(d.id)+'">Xác nhận</button> <button class="btn sm ghost" data-act="colNo" data-a="'+esc(d.id)+'">Không có khoản này</button>':'<span class="hint">Chờ kế toán</span>';
+function collectBox(){ const L=collects(); if(!L.length) return '';
+  return '<div class="panel" style="margin-bottom:14px"><div class="ph"><h2>Tiền hiện trường chờ xác nhận ('+L.length+')</h2><span class="hint">Đối chiếu tiền mặt, sao kê rồi xác nhận. Xác nhận xong mới trừ công nợ.</span></div><div class="tw"><table class="t"><thead><tr><th>Phiếu</th><th>Loại</th><th>Đối tượng</th><th>Người thu, trả</th><th>Hình thức</th><th class="n">Số tiền</th><th></th></tr></thead><tbody>'
+    +L.map(({k,d})=>'<tr><td>'+docLk(k,d.id,d.no)+'</td><td>'+(k==='receipts'?'<span class="pill warn">Đã trả</span>':'<span class="pill ok">Đã thu</span>')+'</td><td>'+esc(((k==='receipts'?sup(d.supplierId):cus(d.customerId))||{}).name||'')+'</td><td>'+esc(d.collect.by)+'<div class="hint">'+new Date(d.collect.at).toLocaleString(LOC())+'</div></td><td>'+esc(d.collect.method)+'</td><td class="n"><b>'+fm(d.collect.amount)+'</b></td><td style="white-space:nowrap">'+collectBtns(d)+'</td></tr>').join('')+'</tbody></table></div></div>'; }
+const colDoc=id=>{ for(const k of ['outbounds','receipts']){ const d=S.docs[k].find(x=>x.id===id); if(d) return {k,d}; } return null; };
+function colSave(id,o){ const x=colDoc(id); if(!x||settled(id)){ toast('Khoản này đã được xử lý.',true); return; } const {k,d}=x, type=k==='receipts'?'PAY':'RECEIPT';
+  // Mã phiếu cố định theo chứng từ: hai người cùng xác nhận thì máy chủ báo trùng, không ghi hai lần.
+  const p=Object.assign({id:'PAYC'+d.id+'-'+pays().filter(q=>q.collectDoc===id).length,no:nextPayNo(type),type,party:type==='PAY'?'supplier':'customer',partyId:type==='PAY'?d.supplierId:d.customerId,date:todayISO(),amount:+d.collect.amount,method:d.collect.method,account:'',note:(type==='PAY'?'Trả':'Thu')+' tại hiện trường, '+d.collect.by,
+    docIds:[d.id],collectDoc:d.id,status:'POSTED',createdBy:me().name,createdAt:new Date().toISOString()},o);
+  pays().push(p); aud(p.status==='POSTED'?(type==='PAY'?'Lập phiếu chi':'Lập phiếu thu'):'Từ chối tiền hiện trường',p.no,'',fm(p.amount)+' đ · '+partyName(p)+' · phiếu '+d.no,''); UI.modal=null; toast(p.status==='POSTED'?'Đã lập '+p.no:'Đã bỏ khoản này'); commit(); }
+Object.assign(ACT,{
+  colOk:q=>{ const x=colDoc(q.a); if(!x) return; const c=x.d.collect, out=x.k==='receipts';
+    openModal({title:'Xác nhận tiền '+(out?'đã trả':'đã thu')+' · '+x.d.no,html:'<p class="hint" style="margin-top:0">'+esc(c.by)+' báo '+(out?'đã trả ':'đã thu ')+fm(c.amount)+' đ. Sửa số tiền nếu thực nhận khác.</p><div class="fg"><div class="f"><label class="req">Số tiền (đ)</label><input id="colAmt" type="number" min="1" value="'+c.amount+'"></div><div class="f"><label class="req">Ngày</label><input id="colDate" type="date" value="'+todayISO()+'"></div></div>',
+      actions:[{label:'Hủy',fn:closeModal},{label:out?'Lập phiếu chi':'Lập phiếu thu',cls:'p',fn:()=>{ const v=Math.round(+document.getElementById('colAmt').value), day=document.getElementById('colDate').value; if(!(v>0)||!day){ toast('Nhập số tiền và ngày.',true); return; } colSave(x.d.id,Object.assign({amount:v,date:day},v!==+c.amount?{note:(out?'Trả':'Thu')+' tại hiện trường, '+c.by+' báo '+fm(c.amount)+' đ'}:{})); }}]}); },
+  colNo:q=>{ const x=colDoc(q.a); if(!x) return; openModal({title:'Không có khoản tiền này?',html:'<p>Khoản '+fm(x.d.collect.amount)+' đ do '+esc(x.d.collect.by)+' báo trên phiếu '+esc(x.d.no)+' sẽ được bỏ khỏi danh sách chờ và ghi vào nhật ký. Công nợ không đổi.</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Bỏ khoản này',cls:'d',fn:()=>colSave(x.d.id,{status:'CANCELLED',collectNo:true,cancelledBy:me().name,cancelledAt:new Date().toISOString(),cancelReason:'Kế toán không nhận được tiền'})}]}); },
+});
+window.COLLECT={list:collects,settled,btns:collectBtns};
+
 function vPayments(){
   const f=UI.debt; const list=pays().filter(p=>(!f.ptype||p.type===f.ptype)&&(!f.pfrom||p.date>=f.pfrom)&&(!f.pto||p.date<=f.pto)).slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
   const live=list.filter(p=>p.status!=='CANCELLED'), tin=live.filter(p=>p.type==='RECEIPT').reduce((s,p)=>s+ +p.amount,0), tout=live.filter(p=>p.type==='PAY').reduce((s,p)=>s+ +p.amount,0);
   return head('Phiếu thu / chi','Phiếu chi trả nhà vườn, lái; phiếu thu tiền khách hàng. Hủy phiếu thay vì xóa để giữ dấu vết.',
       canDebt()?'<button class="btn" data-act="payNew" data-a="RECEIPT">'+ico('plus')+'Lập phiếu thu</button> <button class="btn p" data-act="payNew" data-a="PAY">'+ico('plus')+'Lập phiếu chi</button>':'')
    +kpis([kpi('Tổng thu',money(tin)),kpi('Tổng chi',money(tout)),kpi('Chênh lệch thu − chi',money(tin-tout))])
+   +collectBox()
    +'<div class="panel"><div class="ph"><h2>Danh sách phiếu</h2><span class="sp"></span><select data-ui="debt.ptype" aria-label="Loại phiếu">'+opt([{v:'PAY',l:'Phiếu chi'},{v:'RECEIPT',l:'Phiếu thu'}],f.ptype,'Thu và chi')+'</select> '
    +'<input type="date" data-ui="debt.pfrom" value="'+esc(f.pfrom||'')+'" aria-label="Từ ngày"> <input type="date" data-ui="debt.pto" value="'+esc(f.pto||'')+'" aria-label="Đến ngày"></div>'
    +'<div class="tw"><table class="t"><thead><tr><th>Số phiếu</th><th>Ngày</th><th>Loại</th><th>Đối tượng</th><th>Hình thức</th><th>Nội dung</th><th class="n">Số tiền</th><th></th></tr></thead><tbody>'
