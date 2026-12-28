@@ -5,8 +5,11 @@ export const CHANGELOG: Release[] = [
   {
     version: '2.46.0',
     date: '2026-12-29',
-    title: 'Chọn hiện hoặc ẩn cột Giá vốn FIFO ở danh sách phiếu xuất',
+    title: 'Xuất phiếu nhập, phiếu xuất, chứng từ và Kho lưu trữ; chọn hiện cột Giá vốn FIFO',
     changes: [
+      'Danh sách Phiếu nhập, Phiếu xuất, Chi phí, Hoàn hàng, Hủy hàng, Điều chỉnh, Tồn đầu kỳ và Phiếu thu chi có nút Xuất dữ liệu: Excel gồm danh sách phiếu và chi tiết từng dòng hàng, hoặc CSV. Xuất đúng phần đang lọc trên màn hình.',
+      'Kho lưu trữ xuất được danh mục tệp ra Excel, CSV và tải tất cả ảnh, PDF đang lọc trong một tệp .zip, chia thư mục theo chứng từ.',
+      'Các nút này theo quyền Cho phép xuất dữ liệu do Superadmin bật, tắt cho từng doanh nghiệp. Khi tắt, nút không hiện.',
       'Danh sách Phiếu xuất ở mọi ngành có ô chọn "Hiện cột Giá vốn FIFO", đặt cạnh Tiền hàng bán. Mặc định hiện, trình duyệt nhớ lựa chọn của từng người.',
       'Phiếu chưa ghi sổ chưa có giá vốn nên cột này để dấu gạch.',
     ],

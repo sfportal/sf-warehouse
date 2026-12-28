@@ -17,7 +17,7 @@ import SuperTop from '../../components/SuperTop.astro';
         <h2>Danh sách doanh nghiệp</h2>
         <div class="toolbar"><input class="input" id="q" type="search" placeholder="Tìm mã, tên, email…" aria-label="Tìm kiếm" /></div>
       </div>
-      <p class="muted" style="margin:0;padding:0 18px 14px;font-size:13.5px">Quyền xuất dữ liệu gồm xuất CSV, Excel, tải bản sao lưu và tạo API key. Doanh nghiệp mới mặc định tắt. Người đang mở phần mềm thấy thay đổi sau khi tải lại trang.<br>Vào nhanh có hiệu lực 3 giờ mỗi lần và được ghi nhật ký. <a href="/super/staff#vao-nhanh" id="visitLink" hidden>Xem nhật ký vào nhanh</a></p>
+      <p class="muted" style="margin:0;padding:0 18px 14px;font-size:13.5px">Quyền xuất dữ liệu gồm xuất Excel, CSV danh sách và chi tiết phiếu nhập, phiếu xuất, các chứng từ khác, phiếu thu chi; tải hàng loạt tệp trong Kho lưu trữ; tải bản sao lưu và tạo API key. Doanh nghiệp mới mặc định tắt. Người đang mở phần mềm thấy thay đổi sau khi tải lại trang.<br>Vào nhanh có hiệu lực 3 giờ mỗi lần và được ghi nhật ký. <a href="/super/staff#vao-nhanh" id="visitLink" hidden>Xem nhật ký vào nhanh</a></p>
       <div class="tw"><table class="t">
         <thead><tr><th>Doanh nghiệp</th><th>Chủ doanh nghiệp</th><th>Tài khoản</th><th>Hoạt động gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
         <tbody id="rows"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody>
@@ -164,7 +164,7 @@ import SuperTop from '../../components/SuperTop.astro';
       ${contact ? `<section><h4>Người liên hệ</h4><div class="dn-g">${inp('cName', 'Họ tên', contact.name, 'maxlength="120"')}${inp('cTitle', 'Chức vụ', contact.title, 'maxlength="120"')}${inp('cPhone', 'Điện thoại', contact.phone, 'type="tel" maxlength="40"')}${inp('cEmail', 'Email', contact.email, 'type="email" maxlength="200"')}</div></section>` : ''}
       ${info || can('export') ? `<section><h4>Trạng thái và quyền</h4>
         ${info ? `<div class="dn-st" role="radiogroup" aria-label="Trạng thái tài khoản doanh nghiệp"><label><input type="radio" name="eStatus" value="Active"${on ? ' checked' : ''} /><span><b>Kích hoạt</b><small>Đăng nhập và làm việc bình thường</small></span></label><label><input type="radio" name="eStatus" value="Suspended"${on ? '' : ' checked'} /><span><b>Ngừng hoạt động</b><small>Mọi người bị đăng xuất, dữ liệu vẫn giữ</small></span></label></div>` : ''}
-        ${can('export') ? `<label class="dn-ck"><input type="checkbox" id="eExport"${t.data_export ? ' checked' : ''} /><span><b>Cho phép xuất dữ liệu</b><small>Xuất CSV, Excel, tải bản sao lưu, tạo API key</small></span></label>` : ''}</section>` : ''}
+        ${can('export') ? `<label class="dn-ck"><input type="checkbox" id="eExport"${t.data_export ? ' checked' : ''} /><span><b>Cho phép xuất dữ liệu</b><small>Xuất Excel, CSV phiếu nhập, phiếu xuất và mọi chứng từ; tải tệp trong Kho lưu trữ; bản sao lưu; API key</small></span></label>` : ''}</section>` : ''}
       ${d.owners ? `<details><summary>Đổi mật khẩu chủ doanh nghiệp</summary>
         <div class="field"><label for="pWho">Tài khoản</label><select class="input" id="pWho">${d.owners.map((e) => `<option value="${esc(e)}">${esc(e)}</option>`).join('')}<option value="">Thêm chủ doanh nghiệp khác…</option></select></div>
         <div class="field" id="pNewBox"${d.owners.length ? ' hidden' : ''}><label for="pEmail">Email chủ doanh nghiệp mới</label><input class="input" id="pEmail" type="email" autocomplete="off" /></div>

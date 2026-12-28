@@ -94,5 +94,5 @@ document.addEventListener('keydown',e=>{ if(!V) return;
 },true);
 window.addEventListener('resize',()=>{ if(V) size(); });
 window.addEventListener('hashchange',close);
-window.FV={img,open,save:f=>get(f).then(b=>save(f,b))};
+window.FV={img,open,link:linkOf,save:f=>get(f).then(b=>save(f,b))};
 })();
