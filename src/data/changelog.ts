@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.45.0',
+    date: '2026-12-29',
+    title: 'Danh sách phiếu xuất hiện tiền hàng bán',
+    changes: [
+      'Danh sách Phiếu xuất ở mọi ngành hiện cột Tiền hàng bán thay cho Giá vốn FIFO. Phiếu nháp cũng thấy tiền, không phải chờ ghi sổ.',
+      'Phiếu bán chưa nhập đơn giá hiện "Chưa có giá". Phiếu xuất nội bộ và xuất khác để dấu gạch.',
+      'Giá vốn FIFO vẫn xem trong từng phiếu đã ghi sổ và trong báo cáo lãi gộp.',
+    ],
+  },
+  {
     version: '2.44.0',
     date: '2026-12-28',
     title: 'Menu trái còn 14 mục, menu trên gọn lại',
