@@ -5,11 +5,11 @@
 import { DOC_KINDS } from './store.js';
 import { validateDoc, docPairs, replay, errMsg, pk, KIND_INFO, reverseBlockers } from './engine.js';
 
-export const LISTS = ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'users', 'payments'];
-export const MAPS = ['settings', 'roles', 'bankMarks'];
+export const LISTS = ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'users', 'payments', 'counts'];
+export const MAPS = ['settings', 'roles', 'bankMarks', 'taxBook'];
 export const SETS = ['categories', 'units'];
 export const CREATE_PERM = { receipts: 'create_receipt', costs: 'create_cost', outbounds: 'create_outbound', returns: 'create_return', disposals: 'create_disposal', adjustments: 'create_adjust', openings: 'create_opening' };
-const LABEL = { products: 'sản phẩm', warehouses: 'kho', suppliers: 'nhà cung cấp', customers: 'khách hàng', locations: 'vị trí kho', users: 'người dùng', payments: 'phiếu thu chi', settings: 'cấu hình', roles: 'phân quyền', bankMarks: 'đối chiếu ngân hàng', categories: 'nhóm sản phẩm', units: 'đơn vị tính' };
+const LABEL = { products: 'sản phẩm', warehouses: 'kho', suppliers: 'nhà cung cấp', customers: 'khách hàng', locations: 'vị trí kho', users: 'người dùng', payments: 'phiếu thu chi', settings: 'cấu hình', roles: 'phân quyền', bankMarks: 'đối chiếu ngân hàng', counts: 'phiếu kiểm kê', taxBook: 'số liệu thuế', categories: 'nhóm sản phẩm', units: 'đơn vị tính' };
 const BAD_KEY = /^(__proto__|constructor|prototype)$/;
 
 // So sánh JSON không phụ thuộc thứ tự khóa. public/app/sync.js dùng đúng hai hàm này.
@@ -38,7 +38,7 @@ export function scopeOf(perms) {
   const field = !wide && has('field');
   return { wide, viewer, field,
     pay: wide || viewer, audit: has('*', 'audit'), logs: wide,
-    buys: wide || has('create_receipt', 'create_cost'), sells: wide || has('create_outbound', 'create_return'), master: wide || has('master'), users: has('*', 'settings') };
+    buys: wide || has('create_receipt', 'create_cost'), sells: wide || has('create_outbound', 'create_return'), master: wide || has('master'), stock: wide || has('create_adjust', 'create_disposal'), users: has('*', 'settings') };
 }
 const mine = (d, user) => !!user && ((d.fieldUser && d.fieldUser === user.id) || (d.createdBy && d.createdBy === user.name));
 const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
@@ -57,7 +57,8 @@ export function viewRecord(c, r, scope, user) {
       { due: Math.round((r.lines || []).reduce((t, l) => t + (+l.qty || 0) * (+l.price || 0), 0)) }, r.delivery ? { delivery: pick(r.delivery, ['by', 'byId', 'at', 'short', 'status', 'planAt']) } : {}, r.collect ? { collect: pick(r.collect, ['amount']) } : {});
     return r.status === 'POSTED' ? cutDoc(r) : null; // phiếu của người khác: chỉ phần cần để tính tồn
   }
-  if (c === 'payments' || c === 'bankMarks') return scope.pay ? r : null;
+  if (c === 'payments' || c === 'bankMarks' || c === 'taxBook') return scope.pay ? r : null;
+  if (c === 'counts') return scope.stock || scope.viewer ? r : null;
   if (c === 'users') { const u = Object.assign({}, r); delete u.passHash; return scope.wide ? u : pick(u, ['id', 'name', 'title', 'role', 'status', 'virtual']); }
   if (c === 'suppliers' || c === 'customers') {
     if (scope.wide) return r;
@@ -66,7 +67,7 @@ export function viewRecord(c, r, scope, user) {
       return Object.assign(pick(r, ['id', 'code', 'name', 'kind', 'phone', 'address', 'status', 'member', 'createdBy']), r.idNo ? { idNo: '•••' + String(r.idNo).slice(-3) } : {}, { _cut: 1 });
     }
     if (!scope.viewer && (scope.master || (c === 'customers' ? scope.sells : scope.buys))) return r;
-    const x = Object.assign({}, r, { _cut: 1 }); delete x.idNo; delete x.bank; return x;
+    const x = Object.assign({}, r, { _cut: 1 }); delete x.idNo; delete x.bank; delete x.landDoc; return x;
   }
   return r;
 }
@@ -75,8 +76,8 @@ export function viewFor(state, perms, user) {
   const scope = scopeOf(perms), s = Object.assign({}, state, { docs: {} });
   const cut = (c, list) => (list || []).map((r) => viewRecord(c, r, scope, user)).filter((r) => r !== null);
   for (const k of DOC_KINDS) s.docs[k] = cut(k, state.docs[k]);
-  for (const k of LISTS) if (k !== 'payments' || Array.isArray(state.payments)) s[k] = cut(k, state[k]);
-  if (!scope.pay) s.bankMarks = {};
+  for (const k of LISTS) if ((k !== 'payments' && k !== 'counts') || Array.isArray(state[k])) s[k] = cut(k, state[k]);
+  if (!scope.pay) { s.bankMarks = {}; s.taxBook = {}; }
   if (!scope.audit) s.audit = [];
   if (!scope.logs) s.recalcLogs = [];
   s.derived = {};
@@ -130,14 +131,14 @@ export function applyPatch(cur, patch, { perms, user }) {
     }
     if (!isDoc(c) && !LISTS.includes(c)) return { bad: 'Không có mục ' + String(c).slice(0, 40) + '.' };
     if (!x.r || typeof x.r !== 'object' || x.r.id !== id || Object.keys(x.r).some((k) => BAD_KEY.test(k))) return { bad: 'Dữ liệu gửi lên không hợp lệ.' };
-    if (isDoc(c) && !(Array.isArray(x.r.lines) && x.r.lines.every((l) => l && typeof l === 'object'))) return { bad: 'Chứng từ thiếu dòng chi tiết.' };
+    if ((isDoc(c) || c === 'counts') && !(Array.isArray(x.r.lines) && x.r.lines.every((l) => l && typeof l === 'object'))) return { bad: 'Chứng từ thiếu dòng chi tiết.' };
     const o = at(c).get(id), r = clone(x.r); delete r._cut;
     if (!o) {
       if (was.length) { now(c, id); continue; } // bản ghi đã bị người khác xóa
-      const nk = isDoc(c) || c === 'payments' ? 'no' : c === 'users' ? null : 'code', key = (y) => (c === 'locations' ? y.warehouseId + '|' : '') + String(y[nk] || '').trim().toLowerCase();
+      const nk = isDoc(c) || c === 'payments' || c === 'counts' ? 'no' : c === 'users' ? null : 'code', key = (y) => (c === 'locations' ? y.warehouseId + '|' : '') + String(y[nk] || '').trim().toLowerCase();
       if (nk && r[nk] && listOf(next, c).some((y) => y && key(y) === key(r))) { const old = r[nk]; r[nk] = nextNo(listOf(next, c).map((y) => y[nk] || ''), old); renamed.push({ c, id, from: old, to: r[nk] }); }
       if (isDoc(c)) r.seq = ++next.meta.seq;
-      if ((isDoc(c) || c === 'payments') && !perms.includes('*')) r.createdBy = user.name;
+      if ((isDoc(c) || c === 'payments' || c === 'counts') && !perms.includes('*')) r.createdBy = user.name;
       listOf(next, c).push(r); at(c).set(id, r); touched.push([c, id]); continue;
     }
     const v = viewRecord(c, o, scope, user);
@@ -176,10 +177,40 @@ export function applyPatch(cur, patch, { perms, user }) {
 /* ---------- Đối chiếu quyền ---------- */
 const byId = (a) => new Map((a || []).filter((x) => x && x.id).map((x) => [x.id, x]));
 const STATUS_KEYS = ['status', 'history', 'postedAt', 'postedBy', 'reversed', 'reversedAt', 'reversedBy', 'reverseReason', 'returnReason'];
-const LOGISTICS = ['delivery', 'exportInfo', 'compliance']; // cập nhật được cả khi phiếu đã ghi sổ
+const LOGISTICS = ['delivery', 'exportInfo', 'compliance', 'taxInfo']; // cập nhật được cả khi phiếu đã ghi sổ
 const AUTO = ['purchaseDoc', 'pdAuto', 'pdFor']; // form tự điền khi mở phiếu
 const PAY_LATER = ['status', 'cancelledBy', 'cancelledAt', 'cancelReason'];
 const changedKeys = (a, b, eq = same) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !eq(a[k], b[k]));
+
+/* Phiếu kiểm kê: đếm và giải trình (DRAFT) → chờ duyệt (SUBMITTED) → đã duyệt (APPROVED). Duyệt xong mới lập phiếu điều chỉnh, phiếu hủy.
+ * Hai loại phiếu đó vẫn đi qua các bước duyệt, ghi sổ như mọi chứng từ, nên phiếu kiểm kê không tự làm đổi tồn kho. */
+const COUNT_FLOW = { DRAFT: ['SUBMITTED'], SUBMITTED: ['APPROVED', 'DRAFT'], APPROVED: ['DRAFT'] };
+const COUNT_AUTO = ['status', 'submittedBy', 'submittedAt', 'approvedBy', 'approvedAt'], COUNT_LINK = ['adjId', 'dispId'];
+// Trình duyệt tự bổ sung ô trọng lượng cho sản phẩm khai kiểu cũ khi mở (ensureProducts): không tính là sửa.
+const formKey = (o, x, k) => (k === 'weightUnit' && o[k] === undefined && x[k] === 'Kg') || (['weightKg', 'weightVal'].includes(k) && o[k] === undefined && sameSoft(x[k], o.weightKg ?? o.conversion)) || (k === 'conversion' && x[k] === undefined);
+const VAT_KEYS = ['vat', 'vatNext', 'vatFrom', 'vatBy'];
+function countProblem(cur, next, can) {
+  const A = byId(cur.counts), B = byId(next.counts), make = can('create_adjust', 'create_disposal');
+  const no = (t) => 'Bạn không có quyền ' + t + '.', num = (v) => v === null || v === '' || v === undefined || (Number.isFinite(+v) && +v >= 0);
+  for (const [id, d] of B) {
+    const o = A.get(id), n = d.no || id; if (o && same(o, d)) continue;
+    if (!COUNT_FLOW[d.status]) return 'Trạng thái phiếu kiểm kê không hợp lệ.';
+    if (!d.lines.every((l) => l.productId && l.lot && num(l.counted) && Number.isFinite(+l.book))) return 'Phiếu kiểm kê ' + n + ' có dòng không hợp lệ.';
+    if (!o) { if (!make) return no('lập phiếu kiểm kê'); if (d.status === 'APPROVED') return 'Phiếu kiểm kê mới phải qua bước duyệt.'; continue; }
+    const body = changedKeys(o, d, sameSoft).filter((x) => !COUNT_AUTO.includes(x) && !COUNT_LINK.includes(x)), link = COUNT_LINK.some((x) => !same(o[x], d[x]));
+    if (body.length && !make) return no('sửa phiếu kiểm kê ' + n);
+    if (body.length && o.status !== 'DRAFT') return 'Phiếu kiểm kê ' + n + ' đã gửi duyệt, không sửa được. Hãy trả về bước đếm.';
+    if (link && (!make || o.status !== 'APPROVED')) return 'Phiếu kiểm kê ' + n + ' chưa duyệt, chưa lập phiếu xử lý được.';
+    if (o.status === d.status) { if (COUNT_AUTO.some((x) => !same(o[x], d[x]))) return 'Không sửa được lịch sử của phiếu kiểm kê ' + n + '.'; continue; }
+    if (!COUNT_FLOW[o.status].includes(d.status)) return 'Phiếu kiểm kê ' + n + ' không chuyển được sang bước này.';
+    if (d.status === 'APPROVED' && !can('approve')) return no('duyệt phiếu kiểm kê ' + n);
+    if (d.status === 'DRAFT') { if (!can('approve') && !(make && o.status === 'SUBMITTED')) return no('trả phiếu kiểm kê ' + n + ' về bước đếm'); if (o.adjId || o.dispId) return 'Phiếu kiểm kê ' + n + ' đã lập phiếu xử lý, không trả về được.'; }
+    if (d.status !== 'DRAFT' && d.lines.some((l) => l.counted === '' || l.counted == null || (+l.counted !== +l.book && !l.cause))) return 'Phiếu kiểm kê ' + n + ' còn dòng chưa đếm hoặc chưa giải trình.';
+    if (d.status === 'SUBMITTED' && !make) return no('gửi duyệt phiếu kiểm kê');
+  }
+  for (const [id, o] of A) if (!B.has(id)) { if (o.status !== 'DRAFT') return 'Phiếu kiểm kê ' + (o.no || id) + ' đã gửi duyệt, không xóa được.'; if (!make) return no('xóa phiếu kiểm kê'); }
+  return null;
+}
 
 export function permProblem(cur, next, perms) {
   const full = perms.includes('*'), can = (...p) => full || p.some((x) => perms.includes(x));
@@ -200,7 +231,8 @@ export function permProblem(cur, next, perms) {
         if (from === 'POSTED' || from === 'CANCELLED') { if (body.length) return 'Chứng từ ' + n + ' đã ghi sổ, không sửa được. Hãy đảo chứng từ hoặc lập phiếu điều chỉnh.'; }
         else if (body.length && !edit) return no('sửa ' + n);
         else if (body.length && from !== 'DRAFT' && to !== 'DRAFT' && !redone) return 'Chứng từ ' + n + ' đang chờ xử lý. Hãy trả về nháp rồi sửa.';
-        if (keys.length > body.length && !can(CREATE_PERM[k], 'post', 'approve')) return no('cập nhật ' + n);
+        const taxOnly = keys.length > body.length && keys.filter((x) => !body.includes(x)).every((x) => x === 'taxInfo');
+        if (keys.length > body.length && !can(CREATE_PERM[k], 'post', 'approve') && !(taxOnly && can('debt'))) return no('cập nhật ' + n);
         if (from === to && !redone && changedKeys(o, d).some((x) => STATUS_KEYS.includes(x) && x !== 'returnReason')) return 'Không sửa được lịch sử của chứng từ ' + n + '.';
       }
       if (from === to) continue;
@@ -228,10 +260,12 @@ export function permProblem(cur, next, perms) {
     }
   }
   if (canon(cur.bankMarks || {}) !== canon(next.bankMarks || {}) && !can('debt', 'post')) return no('đối chiếu ngân hàng');
+  if (canon(cur.taxBook || {}) !== canon(next.taxBook || {}) && !can('debt', 'post')) return no('sửa số liệu thuế');
+  const wrongCount = countProblem(cur, next, can); if (wrongCount) return wrongCount;
   for (const k of ['products', 'warehouses', 'suppliers', 'customers', 'locations']) {
     if (can('master')) break;
     const A = byId(cur[k]), B = byId(next[k]);
-    for (const [id, x] of B) { const o = A.get(id); if (o ? !same(o, x) : !(can('import') && k === 'products')) return no((o ? 'sửa ' : 'thêm ') + LABEL[k]); }
+    for (const [id, x] of B) { const o = A.get(id); if (o ? !same(o, x) && !(k === 'products' && can('post') && changedKeys(o, x, sameSoft).every((y) => VAT_KEYS.includes(y) || formKey(o, x, y))) : !(can('import') && k === 'products')) return no((o ? 'sửa ' : 'thêm ') + LABEL[k]); }
     for (const id of A.keys()) if (!B.has(id)) return no('xóa ' + LABEL[k]);
   }
   for (const k of SETS) if (!same(cur[k] || [], next[k] || []) && !can('master', 'import', 'settings')) return no('sửa ' + LABEL[k]);
@@ -244,6 +278,10 @@ export function permProblem(cur, next, perms) {
 
 /** Đóng dấu tên thật của người thao tác vào phần lịch sử và ghi sổ vừa thêm. */
 export function stampDocs(cur, next, user) {
+  const C = byId(cur.counts);
+  for (const d of next.counts || []) { const o = C.get(d.id), at = new Date().toISOString(); if (o ? o.status === d.status : d.status === 'DRAFT') continue;
+    if (d.status === 'SUBMITTED') Object.assign(d, { submittedBy: user.name, submittedAt: at }); else if (d.status === 'APPROVED') Object.assign(d, { approvedBy: user.name, approvedAt: at });
+    else for (const k of ['submittedBy', 'submittedAt', 'approvedBy', 'approvedAt']) delete d[k]; }
   for (const k of DOC_KINDS) {
     const A = byId(cur.docs[k]);
     for (const d of next.docs[k]) {

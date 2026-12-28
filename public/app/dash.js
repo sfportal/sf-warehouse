@@ -103,7 +103,7 @@ function inputStock(add,lst,open,today,from,to,C){
 }
 
 /* ---- Cảnh báo & phân tích kinh doanh, kế toán, dòng tiền, kho ---- */
-const CASH_LIMIT=20000000, LOW_MARGIN=3, WEIGH_KG=80, WEIGH_PCT=0.5;
+const LOW_MARGIN=3, WEIGH_KG=80, WEIGH_PCT=0.5;
 function analyze(from,to){
   const out=[], add=(lvl,cat,t,d,go)=>out.push({lvl,cat,t,d,go});
   const C=calc(from,to), today=todayISO();
@@ -147,9 +147,6 @@ function analyze(from,to){
   if(low.length) add('warn','stock',low.length+' sản phẩm dưới tồn tối thiểu',lst(low.map(p=>p.name)),'stock');
 
   /* Kế toán & thuế */
-  const pays=(S.payments||[]).filter(p=>p.status!=='CANCELLED'&&p.date>=from&&p.date<=to);
-  const cash=pays.filter(p=>p.method==='Tiền mặt'&&+p.amount>=CASH_LIMIT&&p.type==='PAY');
-  if(cash.length) add('warn','acc',cash.length+' phiếu chi tiền mặt từ 20 triệu','Tổng '+fm(cash.reduce((s,p)=>s+(+p.amount),0))+' đ ('+lst(cash.map(p=>p.no))+'). Khoản chi lớn bằng tiền mặt có rủi ro bị loại khi quyết toán thuế; nên chuyển khoản vào tài khoản người bán. Kế toán đối chiếu quy định hiện hành.','debt/payments');
   const isBk=D().isBk||(()=>false);
   const bk=inp?C.rcs.filter(d=>d.purchaseDoc==='bk02'):C.rcs.filter(isBk), bkV=bk.reduce((s,d)=>s+C.rcAmt(d),0);
   if(bk.length) add('info','acc','Mua không hóa đơn (bảng kê 02): '+short(bkV)+' đ',pctS(C.vIn?bkV/C.vIn*100:0)+' giá trị mua vào, '+bk.length+' phiếu. Cần đủ bảng kê, CCCD, chứng từ thanh toán cho từng người bán.','debt/bk02');

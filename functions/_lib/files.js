@@ -4,7 +4,7 @@ import { scopeOf, seesFiles } from './sync.js';
 export const MAX_SIZE = 1024 * 1024;
 export const MAX_PER_DOC = 30;
 export const MAX_PER_CAT = 3;
-export const CATEGORIES = ['contract', 'cash', 'delivery', 'invoice', 'photo', 'bol', 'vat', 'commercial', 'customs', 'phyto', 'co', 'lab', 'cert', 'other'];
+export const CATEGORIES = ['contract', 'cash', 'delivery', 'invoice', 'photo', 'bol', 'vat', 'commercial', 'customs', 'phyto', 'co', 'lab', 'cert', 'count', 'value', 'decision', 'record', 'other'];
 export const MIMES = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1, 'image/gif': 1, 'application/pdf': 1 };
 /** Loại thật của tệp theo các byte đầu, null nếu không phải ảnh hay PDF. Không tin loại do trình duyệt khai. */
 export function sniffMime(buf) {

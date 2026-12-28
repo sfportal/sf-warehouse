@@ -4,7 +4,7 @@
  * Thư viện PDF (public/app/doc-pdf.js) chỉ nạp khi bấm nút. */
 (function(){
 const r0=n=>Math.round(+n||0);
-const docById=(k,id)=>(S.docs[k]||[]).find(d=>d.id===id);
+const docById=(k,id)=>(k==='counts'?S.counts||[]:S.docs[k]||[]).find(d=>d.id===id);
 const ver=()=>(document.querySelector('meta[name="app-version"]')||{content:''}).content;
 let LIB=null;
 const INFO_KEY=()=>'sf.printinfo.'+((typeof TENANT!=='undefined'&&TENANT&&TENANT.code)||'');
@@ -93,14 +93,41 @@ function specHandover(k,d,co){
     after:['Hai bên đã cùng kiểm đếm, cân và xác nhận số lượng, chất lượng hàng hóa như trên. Bên B đã nhận đủ hàng, không có khiếu nại khác ngoài phần ghi chú.','Biên bản lập thành 02 bản, mỗi bên giữ 01 bản có giá trị như nhau. Người ký đặt thẻ CCCD vào ô bên cạnh chữ ký và chụp ảnh biên bản lưu vào nhóm "Biên bản giao nhận" của chứng từ.'],
     date:d.date,signs:[{t:'ĐẠI DIỆN BÊN GIAO (A)',name:A.rep,idNo:A.id,idBox:true},{t:'ĐẠI DIỆN BÊN NHẬN (B)',name:Bp.rep,idNo:Bp.id,idBox:true}]};
 }
+/* Kiểm kê và hủy hàng. Tên, chữ ký để trống khi chưa có thông tin; bản in chỉ là mẫu, đơn vị kiểm tra trước khi ký. */
+const dayText=s=>s?'ngày '+s.slice(8,10)+' tháng '+s.slice(5,7)+' năm '+s.slice(0,4):'ngày …… tháng …… năm ……';
+const dots2='……………………………………';
+function specCount(d,co){
+  const C=(window.COUNTS||{}).CAUSE||{}, num=v=>v===''||v==null?'':nf(v), df=l=>l.counted===''||l.counted==null?null:Math.round((+l.counted-+l.book)*1000)/1000;
+  const rows=d.lines.map((l,i)=>{ const p=prod(l.productId)||{}, x=df(l); return [String(i+1),p.name||'',l.lot||'',unitOf(p),nf(l.book),num(l.counted),x===null?'':nf(x),x?nf(r0(x*(+l.cost||0)),0):'',[x?(C[l.cause]||[''])[0]:'',l.note||''].filter(Boolean).join('. ')]; });
+  const val=d.lines.reduce((t,l)=>t+(df(l)||0)*(+l.cost||0),0);
+  return {docTitle:'Biên bản kiểm kê '+d.no,title:'BIÊN BẢN KIỂM KÊ HÀNG HÓA',subtitle:'Chốt số '+dayText(d.date),company:co,right:baseRight(d),
+    paras:['Hôm nay, '+dayText('')+', tại '+([whOf(d.warehouseId).name,whOf(d.warehouseId).location].filter(Boolean).join(', ')||dots2)+', ban kiểm kê đã đếm thực tế từng LOT và đối chiếu với sổ kho đến hết '+dayText(d.date)+' như sau:'],
+    table:{cols:[{h:'STT',w:22,a:'center'},{h:'Tên hàng hóa',w:92},{h:'LOT',w:60},{h:'ĐVT',w:28,a:'center'},{h:'Sổ sách',w:46,a:'right'},{h:'Thực tế',w:46,a:'right'},{h:'Chênh lệch',w:46,a:'right'},{h:'Giá trị lệch (đ)',w:60,a:'right'},{h:'Nguyên nhân',w:96}],rows,total:['','Tổng cộng','','','','','',nf(r0(val),0),'']},
+    after:['Giá trị lệch tính theo giá vốn FIFO trên sổ kho. Chênh lệch chưa rõ nguyên nhân được theo dõi riêng để tiếp tục xử lý.'],date:'',
+    signs:[{t:'Người đếm kho',name:d.createdBy||''},{t:'Thủ kho',name:co.keeper||whOf(d.warehouseId).manager||''},{t:'Kế toán trưởng',name:co.accountant},{t:'Giám đốc',sub:'(Ký, họ tên, đóng dấu)',name:co.director}]};
+}
+function specDispose(form,d,co){
+  const led=allLedger(S), posted=d.status==='POSTED', cost=l=>{ if(posted){ const x=led.filter(z=>z.docId===d.id&&z.productId===l.productId&&z.lot===l.lot); const q=x.reduce((t,z)=>t+z.qdis,0); if(q>0) return x.reduce((t,z)=>t+z.qdis*z.unitCost,0)/q; }
+    const y=allLayers(S).filter(z=>z.productId===l.productId&&z.warehouseId===d.warehouseId&&z.lot===l.lot&&z.remaining>0), q=y.reduce((t,z)=>t+z.remaining,0); return q>0?y.reduce((t,z)=>t+z.remaining*z.unitCost,0)/q:0; };
+  let tv=0; const rows=d.lines.map((l,i)=>{ const p=prod(l.productId)||{}, u=cost(l), v=r0(u*(+l.qty||0)); tv+=v; return [String(i+1),p.name||'',l.lot||'',unitOf(p),nf(l.qty),nf(r0(u),0),nf(v,0),l.note||d.reason||'']; });
+  const T={value:['BIÊN BẢN XÁC ĐỊNH GIÁ TRỊ HÀNG HÓA HƯ HỎNG','Biên bản xác định giá trị'],decision:['QUYẾT ĐỊNH','Quyết định hủy'],record:['BIÊN BẢN HỦY HÀNG HÓA','Biên bản hủy']}[form], kk=(S.counts||[]).find(c=>c.id===d.countId), base='phiếu hủy '+(d.no||'')+(kk?' và biên bản kiểm kê '+kk.no+' '+dayText(kk.date):'');
+  const paras=form==='value'?['Hôm nay, '+dayText('')+', tại '+([whOf(d.warehouseId).name,whOf(d.warehouseId).location].filter(Boolean).join(', ')||dots2)+', chúng tôi kiểm tra và xác định giá trị hàng hóa hư hỏng, không còn sử dụng được theo '+base+':','Nguyên nhân hư hỏng: '+(d.reason||dots2)+'.']
+    :form==='decision'?['Căn cứ '+base+';','Căn cứ biên bản xác định giá trị hàng hóa hư hỏng;','Điều 1. Đồng ý hủy số hàng hóa dưới đây, tổng giá trị '+nf(tv,0)+' đồng, lý do: '+(d.reason||dots2)+'.','Điều 2. Bộ phận kho, kế toán tổ chức hủy, lập biên bản có người chứng kiến và ghi sổ theo quy định. Phần thiệt hại không được bồi thường: '+dots2+'.']
+    :['Hôm nay, '+dayText('')+', tại '+dots2+', chúng tôi đã tiến hành hủy hàng hóa theo quyết định hủy số '+dots2+', căn cứ '+base+':','Hình thức hủy: '+dots2+'.'];
+  return {docTitle:T[1]+' '+(d.no||''),title:T[0],subtitle:form==='decision'?'Về việc hủy hàng hóa hư hỏng':'',company:co,right:baseRight(d),paras,
+    table:{cols:[{h:'STT',w:22,a:'center'},{h:'Tên hàng hóa',w:110},{h:'LOT',w:64},{h:'ĐVT',w:30,a:'center'},{h:'Số lượng',w:52,a:'right'},{h:'Đơn giá vốn',w:58,a:'right'},{h:'Giá trị',w:72,a:'right'},{h:'Tình trạng, nguyên nhân',w:100}],rows,total:['','Tổng cộng','','','','',nf(tv,0),'']},
+    words:moneyWordsLocal(tv),after:form==='value'?['Kèm ảnh chụp hàng hỏng. Giá trị tính theo giá vốn FIFO trên sổ kho.']:form==='record'?['Hàng hóa đã được hủy toàn bộ, không còn giá trị thu hồi. Người chứng kiến xác nhận số lượng nêu trên.']:[],date:'',
+    signs:form==='decision'?[{t:'Nơi nhận: kho, kế toán, lưu hồ sơ',sub:'',name:''},{t:'Người đại diện theo pháp luật',sub:'(Ký, họ tên, đóng dấu)',name:co.director}]:[{t:'Thủ kho',name:co.keeper||whOf(d.warehouseId).manager||''},{t:'Kế toán trưởng',name:co.accountant},{t:form==='record'?'Người chứng kiến':'Người kiểm tra',name:''},{t:'Giám đốc',sub:'(Ký, họ tên, đóng dấu)',name:co.director}]};
+}
 function moneyWordsLocal(v){ return LIB&&LIB.moneyWords?LIB.moneyWords(v):''; }
 
 const FORMS={
   receipts:[['receipt','Phiếu nhập kho'],['handover','Biên bản giao nhận']],
   outbounds:[['outbound','Phiếu xuất kho'],['waybill','Vận đơn'],['handover','Biên bản giao nhận']],
+  disposals:[['value','Biên bản xác định giá trị'],['decision','Quyết định hủy'],['record','Biên bản hủy']],
 };
-const FNAME={receipt:'Phieu-nhap-kho',outbound:'Phieu-xuat-kho',waybill:'Van-don',handover:'Bien-ban-giao-nhan'};
-const FLABEL={receipt:'Phiếu nhập kho',outbound:'Phiếu xuất kho',waybill:'Vận đơn',handover:'Biên bản giao nhận'};
+const FNAME={receipt:'Phieu-nhap-kho',outbound:'Phieu-xuat-kho',waybill:'Van-don',handover:'Bien-ban-giao-nhan',count:'Bien-ban-kiem-ke',value:'Bien-ban-xac-dinh-gia-tri',decision:'Quyet-dinh-huy',record:'Bien-ban-huy'};
+const FLABEL={receipt:'Phiếu nhập kho',outbound:'Phiếu xuất kho',waybill:'Vận đơn',handover:'Biên bản giao nhận',count:'Biên bản kiểm kê',value:'Biên bản xác định giá trị',decision:'Quyết định hủy',record:'Biên bản hủy'};
 
 let PJOB=null;
 function dialog(k,id,form,mode){
@@ -118,7 +145,7 @@ async function go(){
   const btns=[...document.querySelectorAll('.modal button')]; btns.forEach(b=>b.disabled=true); toast('Đang tạo PDF…');
   try{
     LIB=LIB||await import('/app/doc-pdf.js?v='+ver());
-    const spec=j.form==='receipt'?specReceipt(d,co):j.form==='outbound'?specOutbound(d,co):j.form==='waybill'?specWaybill(d,co):specHandover(j.k,d,co);
+    const spec=j.form==='receipt'?specReceipt(d,co):j.form==='outbound'?specOutbound(d,co):j.form==='waybill'?specWaybill(d,co):j.form==='count'?specCount(d,co):FORMS.disposals.some(x=>x[0]===j.form)?specDispose(j.form,d,co):specHandover(j.k,d,co);
     const bytes=await LIB.makeDocPdf(spec);
     const fname=FNAME[j.form]+'_'+String(d.no||'moi').replace(/[^\w.-]+/g,'-')+'_'+(d.date||'')+'.pdf';
     const blob=new Blob([bytes],{type:'application/pdf'});
@@ -133,7 +160,7 @@ async function go(){
     }
   }catch(e){ console.error(e); if(window.SF_LOG) SF_LOG(e,'docpdf'); toast('Không tạo được PDF: '+e.message,true); btns.forEach(b=>b.disabled=false); }
 }
-window.DOC_PDF={specReceipt,specOutbound,specWaybill,specHandover,coInfo,dialog};
+window.DOC_PDF={specCount,specDispose,specReceipt,specOutbound,specWaybill,specHandover,coInfo,dialog};
 
 function panel(k,d){
   const L=FORMS[k]; if(!L) return '';

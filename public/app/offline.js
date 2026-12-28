@@ -14,7 +14,7 @@ async function wipe(){ dead=true; try{ await tx('readwrite',s=>s.clear()); }catc
 async function keep(j){
   if(!on||dead||j.viaSuper||!(window.crypto&&crypto.subtle)) return;
   try{
-    const x={account:j.account,tenant:j.tenant,rev:j.rev,scope:{...(j.scope||{}),pay:false},state:{...j.state,payments:[],bankMarks:{},audit:[],recalcLogs:[]}};
+    const x={account:j.account,tenant:j.tenant,rev:j.rev,scope:{...(j.scope||{}),pay:false},state:{...j.state,payments:[],bankMarks:{},taxBook:{},audit:[],recalcLogs:[]}};
     const text=new TextEncoder().encode(JSON.stringify(x)), key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']), iv=crypto.getRandomValues(new Uint8Array(12));
     const buf=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,text);
     if(!dead) await tx('readwrite',s=>s.put({key,iv,buf,at:Date.now()},'ban'));

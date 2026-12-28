@@ -31,7 +31,7 @@ function changeSummary(cur, next) {
     }
     for (const [id, o] of A) if (!B.has(id)) out.push('Xóa ' + (o.no || id));
   }
-  for (const k of ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'payments']) {
+  for (const k of ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'payments', 'counts']) {
     const A = byId(cur[k]), B = byId(next[k]);
     for (const [id, x] of B) { const o = A.get(id); if (!o) out.push('Tạo ' + (x.no || x.code || id)); else if (JSON.stringify(o) !== JSON.stringify(x)) out.push('Sửa ' + (x.no || x.code || id)); }
     for (const [id, o] of A) if (!B.has(id)) out.push('Xóa ' + (o.no || o.code || id));
@@ -115,7 +115,7 @@ async function patchState(context, patch) {
     const rev = nothing ? cur.rev : await writeState(db, s.tid, next, cur.rev, s.account.email);
     if (rev == null) continue; // người khác vừa lưu: đọc lại rồi ghép tiếp
     if (!nothing) { context.data.work = workNote(cur.state, next); await tell(context, cur.state, next); }
-    const recs = touched.filter(([c]) => !['settings', 'roles', 'bankMarks'].includes(c)).map(([c, id]) => ({ c, id, r: viewRecord(c, find(c, id), scope, s.user) }));
+    const recs = touched.filter(([c]) => !['settings', 'roles', 'bankMarks', 'taxBook'].includes(c)).map(([c, id]) => ({ c, id, r: viewRecord(c, find(c, id), scope, s.user) }));
     return json({ ok: true, rev, base: cur.rev, recs, renamed, audit: scope.audit ? audit : [] });
   }
   return no('BUSY', 'Nhiều người đang lưu cùng lúc, sẽ tự thử lại.', 503);

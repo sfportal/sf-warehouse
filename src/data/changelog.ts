@@ -3,6 +3,33 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.42.0',
+    date: '2026-12-28',
+    title: 'Chín công cụ thuế, kiểm kê theo LOT và hồ sơ hủy hàng',
+    changes: [
+      'Nhóm Thuế & tuân thủ có trang riêng cho tiền mặt theo người bán, đổi thuế suất, số hóa đơn, lịch nộp thuế, hồ sơ Bảng kê 02, hoàn thuế xuất khẩu, ngưỡng doanh thu, quy định mới và cẩm nang.',
+      'Kế toán duyệt trước việc đổi 8% sang 10%, phần mềm tự áp dụng từ ngày 01/01/2027. Chứng từ đã lập giữ nguyên.',
+      'Trang Kiểm kê: đếm từng LOT, giải trình chênh lệch, duyệt rồi mới lập phiếu hủy hoặc phiếu điều chỉnh.',
+      'In biên bản kiểm kê, biên bản xác định giá trị, quyết định hủy và biên bản hủy.',
+      'Phiếu hủy tạo từ 28/12/2026 được nhắc khi thiếu một trong bốn giấy tờ. Phiếu cũ không bị nhắc.',
+      'Hồ sơ xuất khẩu có thêm Ngày thông quan và Ngày lập hóa đơn GTGT.',
+      'Sửa lỗi nhân viên đầu tiên trong danh sách thấy menu và nút của quản trị khi chủ đơn vị không nằm trong danh sách người dùng. Máy chủ vẫn chặn thao tác vượt quyền.',
+    ],
+  },
+  {
+    version: '2.41.0',
+    date: '2026-12-28',
+    title: 'Trang Thuế & tuân thủ theo ngành, nhắc đúng ngưỡng 5 triệu đồng',
+    changes: [
+      'Trang mới Thuế & tuân thủ: tự kiểm trên chứng từ của đơn vị, hạn nộp năm 2027 theo quý hoặc theo tháng, quy định mới và cẩm nang theo ngành.',
+      'Cảnh báo tiền mặt đổi từ 20 triệu mỗi phiếu sang 5 triệu đồng mỗi người bán mỗi ngày. Hộp Lập phiếu chi báo ngay khi chọn Tiền mặt.',
+      'Hồ sơ nhà cung cấp có mục "Nơi ở thuộc địa bàn khó khăn" để không nhắc các khoản được phép trả tiền mặt.',
+      'Nhắc sản phẩm còn ghi thuế 8%. Từ 01/01/2027 có nút đổi sang 10%, không đụng tới phân bón, thuốc BVTV.',
+      'Nhắc phiếu giao tháng 12/2026 chưa có số hóa đơn, phiếu hủy chưa có người phê duyệt, hạn nộp trong 7 ngày tới.',
+      'Phiếu xuất bán trong nước của ngành nông sản có thêm ô Số hóa đơn GTGT.',
+    ],
+  },
+  {
     version: '2.40.0',
     date: '2026-12-28',
     title: 'Superadmin chỉnh sửa doanh nghiệp trong một hộp, ngành nghề cố định',

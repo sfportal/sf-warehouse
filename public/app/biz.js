@@ -85,7 +85,7 @@ function costText(h){ const c=KIND_INFO.costs.label; if(c==='Chi phí thu mua'||
   return COST_TXT.reduce((s,[a,f])=>s.split(a).join(f(/^>C/.test(a)?c:c.charAt(0).toLowerCase()+c.slice(1))),h); }
 view=function(r){ syncFields(); return costText(r[0]==='expiry'?vExpiry():_view(r)); };
 const _mfForm=mfFormHtml;
-const HIDE_IN={suppliers:['msvt','csdg']};
+const HIDE_IN={suppliers:['msvt','csdg','hardArea']};
 mfFormHtml=function(){ syncFields(); const m=UI.mf, M=m&&MASTER[m.ent], hide=isTrade()&&m&&HIDE_IN[m.ent];
   let h; if(hide){ const all=M.f; M.f=all.filter(f=>!hide.includes(f.k)||String(m.data[f.k]||'').trim()); try{ h=_mfForm(); } finally{ M.f=all; } } else h=_mfForm();
   // Ô ngày cho hạn giấy phép lưu hành

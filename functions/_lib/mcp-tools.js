@@ -132,7 +132,7 @@ export const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: S({ outbound: str('Id hoặc số phiếu xuất, vd XK012'), msvt: str('Mã số vùng trồng, nhiều mã cách nhau dấu phẩy'), packCode: str('Mã cơ sở đóng gói (CSĐG)'), destCountry: str('Nước nhập khẩu'), contractNo: str('Số hợp đồng ngoại thương'),
       incoterms: str('Điều kiện giao hàng', { enum: ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'] }), borderGate: str('Cửa khẩu / cảng xuất'), customsNo: str('Số tờ khai hải quan'), bolNo: str('Số vận đơn / booking'), phytoNo: str('Số giấy kiểm dịch thực vật'),
-      coNo: str('Số C/O'), invoiceNo: str('Số hóa đơn thương mại'), vatNo: str('Số hóa đơn GTGT'), labNo: str('Số phiếu kiểm nghiệm') }, ['outbound']),
+      coNo: str('Số C/O'), invoiceNo: str('Số hóa đơn thương mại'), vatNo: str('Số hóa đơn GTGT'), customsDate: date('Ngày thông quan'), vatDate: date('Ngày lập hóa đơn GTGT'), labNo: str('Số phiếu kiểm nghiệm') }, ['outbound']),
     run: (c, a) => { const { outbound, ...b } = a; return A.updateExportInfo(c, outbound, b); },
   },
   {
