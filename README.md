@@ -121,6 +121,7 @@ functions/_middleware.js       # Bắt buộc đăng nhập cho mọi trang/API,
 functions/api/auth/[action].js # status, login, logout, me, setup, password
 functions/api/accounts/        # API quản trị tài khoản (cần quyền Cấu hình)
 functions/quy-trinh.js         # Trang quy trình ở /quy-trinh, khóa bằng PIN, nhận góp ý; nội dung: functions/_lib/quy-trinh/ (content-*.js là chữ và số, hinh.js là hình); đặt PIN ở /super/quy-trinh
+functions/_lib/super-visits.js   # Vào nhanh doanh nghiệp từ Superadmin: phiên hết hạn sau VISIT_HOURS (3 giờ), nhật ký ở /super/staff#vao-nhanh; phía ứng dụng: public/app/visit.js
 src/pages/super/huong-dan.astro  # Hướng dẫn sử dụng theo nhóm ngành ở /super/huong-dan; chữ: src/data/huong-dan/noi-dung.js; ảnh chụp lại bằng scripts/huong-dan/chup.mjs khi giao diện đổi
 functions/api/versions/        # API phiên bản & bản lưu dữ liệu
 functions/api/rpc/[fn].js      # Đọc/ghi dữ liệu kho, kiểm tra quyền phía máy chủ

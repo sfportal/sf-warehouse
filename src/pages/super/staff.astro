@@ -16,6 +16,13 @@ import SuperTop from '../../components/SuperTop.astro';
         <tbody id="rows"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody>
       </table></div>
     </section>
+    <section class="card" id="vao-nhanh">
+      <div class="card-h"><h2>Nhật ký vào nhanh doanh nghiệp</h2><small class="muted">200 lần gần nhất, mỗi lần tối đa 3 giờ</small></div>
+      <div class="tw"><table class="t">
+        <thead><tr><th>Vào lúc</th><th>Người vào</th><th>Doanh nghiệp</th><th>Hiệu lực</th><th>Đã làm</th></tr></thead>
+        <tbody id="visits"></tbody>
+      </table></div>
+    </section>
     <section class="card">
       <div class="card-h"><h2>Nhật ký thao tác</h2><small class="muted">100 thao tác Superadmin gần nhất</small></div>
       <div class="tw"><table class="t">
@@ -37,7 +44,8 @@ import SuperTop from '../../components/SuperTop.astro';
 <script>
   import { api, esc, fmtTime, toast, bindPwToggles, genPassword } from '../../lib/client';
   type Acc = { id: number; email: string; name: string | null; status: string; is_owner: number; perms: string[]; all_tenants: number; tenants: number[]; must_change: number; temp_locked: number; totp_on: number; last_login_at: string | null };
-  type Data = { accounts: Acc[]; perms: Record<string, string>; short: Record<string, string>; tenants: { id: number; code: string; name: string }[]; log: { at: string; actor: string; target: string | null; action: string; detail: string | null; code: string | null }[] };
+  type Visit = { id: number; at: string; email: string; expires_at: string; ended_at: string | null; end_reason: string | null; user_agent: string | null; saves: number; work: string; code: string | null; name: string | null; timed_out: number; active: number };
+  type Data = { visits: Visit[]; accounts: Acc[]; perms: Record<string, string>; short: Record<string, string>; tenants: { id: number; code: string; name: string }[]; log: { at: string; actor: string; target: string | null; action: string; detail: string | null; code: string | null }[] };
   let D: Data;
   const $ = (id: string) => document.getElementById(id)!;
   const dlg = $('dlg') as HTMLDialogElement, val = (id: string) => ($(id) as HTMLInputElement).value;
@@ -53,8 +61,14 @@ import SuperTop from '../../components/SuperTop.astro';
       <td class="muted">${a.last_login_at ? fmtTime(a.last_login_at) : 'Chưa đăng nhập'}</td>
       <td>${a.status !== 'Active' ? '<span class="pill bad">Đã khóa</span>' : a.temp_locked ? '<span class="pill warn">Tạm khóa do nhập sai</span>' : a.must_change ? '<span class="pill warn">Chờ đổi mật khẩu</span>' : '<span class="pill ok">Hoạt động</span>'}${a.totp_on ? `<br><span class="pill ok">Hai lớp</span>${a.is_owner ? '' : ` <button class="btn sm" data-act="off2" data-id="${a.id}">Gỡ</button>`}` : '<br><span class="pill warn">Chưa bật hai lớp</span>'}</td>
       <td class="n acts-cell">${a.is_owner ? '' : `<button class="btn sm" data-act="edit" data-id="${a.id}">Sửa quyền</button> <button class="btn sm" data-act="pw" data-id="${a.id}" aria-label="Đặt lại mật khẩu">Mật khẩu</button> <button class="btn sm" data-act="lock" data-id="${a.id}">${a.status === 'Active' ? 'Khóa' : 'Mở khóa'}</button> <button class="btn sm d" data-act="del" data-id="${a.id}">Xóa</button>`}</td></tr>`).join('');
+    $('visits').innerHTML = D.visits.map((v) => `<tr><td class="muted">${fmtTime(v.at)}<br><small>${esc(device(v.user_agent))}</small></td><td class="wrap-any">${esc(v.email)}</td><td><b>${esc(v.code || 'Đã xóa')}</b><br><small class="muted">${esc(v.name || '')}</small></td><td class="st-w">${ending(v)}</td><td class="st-w">${v.saves ? `<details class="st-d"><summary>${v.saves} lần lưu</summary><ul>${v.work.split('\n').map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : '<span class="muted">Chỉ xem</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa có lần vào nào từ khi có nhật ký này.</td></tr>';
     $('log').innerHTML = D.log.map((l) => `<tr><td class="muted">${fmtTime(l.at)}</td><td class="wrap-any">${esc(l.actor.replace(/^super:/, ''))}</td><td>${esc(l.action)}</td><td class="wrap-any">${esc(l.code || l.target || '')}</td><td class="st-w">${esc(l.detail || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa có thao tác nào.</td></tr>';
   }
+
+  const ending = (v: Visit) => v.active ? `<span class="pill ok">Đang mở</span><br><small class="muted">đến ${fmtTime(v.expires_at)}</small>`
+    : v.ended_at ? `${esc(v.end_reason || 'Đã đóng')}<br><small class="muted">${fmtTime(v.ended_at)}</small>`
+    : v.timed_out ? `Hết 3 giờ<br><small class="muted">${fmtTime(v.expires_at)}</small>` : 'Bị đóng trước giờ';
+  const device = (ua: string | null) => { const u = ua || ''; const os = /iPhone|iPad/.test(u) ? 'iPhone, iPad' : /Android/.test(u) ? 'Android' : /Mac OS/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /Linux/.test(u) ? 'Linux' : 'Thiết bị khác'; const br = /Edg\//.test(u) ? 'Edge' : /Chrome\/|CriOS/.test(u) ? 'Chrome' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Safari/.test(u) ? 'Safari' : ''; return [os, br].filter(Boolean).join(', '); };
 
   let onSubmit: () => Promise<void>;
   function open(title: string, html: string, ok: string, fn: () => Promise<void>) {
@@ -99,12 +113,13 @@ import SuperTop from '../../components/SuperTop.astro';
     try { if (b.dataset.act === 'del') await api(url, { method: 'DELETE' }); else await patch({ status: lock ? 'Locked' : 'Active' }); toast(b.dataset.act === 'del' ? 'Đã xóa tài khoản' : lock ? 'Đã khóa tài khoản' : 'Đã mở khóa'); await load(); }
     catch (ex) { toast(msg(ex), true); b.disabled = false; }
   });
-  load().catch((e) => toast(msg(e), true));
+  load().then(() => { if (location.hash === '#vao-nhanh') $('vao-nhanh').scrollIntoView(); }).catch((e) => toast(msg(e), true));
 </script>
 
 <style is:global>
   .st-w{white-space:normal;min-width:180px} .st-w .pill{margin:0 5px 5px 0}
   .st-f{border:1px solid var(--line);border-radius:10px;padding:6px 14px 10px;margin:0 0 14px} .st-f legend{font-weight:600;font-size:13.5px;padding:0 6px}
   .st-f label{display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:start;padding:6px 0;cursor:pointer;font-size:14px} .st-f input{width:17px;height:17px;margin:2px 0 0}
+  #vao-nhanh{scroll-margin-top:76px} .st-d summary{cursor:pointer;min-height:28px} .st-d ul{margin:4px 0 0;padding-left:18px;font-size:13px}
   #fTen{max-height:200px;overflow:auto;border-top:1px solid var(--line);margin-top:4px}
 </style>

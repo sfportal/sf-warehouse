@@ -10,13 +10,14 @@ import SuperTop from '../../components/SuperTop.astro';
       <div class="toolbar"><button class="btn p" id="addBtn" type="button" hidden>+ Tạo doanh nghiệp</button></div>
     </div>
     <div class="alert warn" id="no2fa" hidden>Tài khoản này mới chỉ có mật khẩu. <a href="/super/bao-mat"><b>Bật xác thực hai lớp</b></a> để người biết mật khẩu cũng không vào được.</div>
+    <div class="alert warn" id="hetPhien" hidden></div>
     <div class="stats" id="stats"></div>
     <section class="card">
       <div class="card-h">
         <h2>Danh sách doanh nghiệp</h2>
         <div class="toolbar"><input class="input" id="q" type="search" placeholder="Tìm mã, tên, email…" aria-label="Tìm kiếm" /></div>
       </div>
-      <p class="muted" style="margin:0;padding:0 18px 14px;font-size:13.5px">Quyền xuất dữ liệu gồm xuất CSV, Excel, tải bản sao lưu và tạo API key. Doanh nghiệp mới mặc định tắt. Người đang mở phần mềm thấy thay đổi sau khi tải lại trang.</p>
+      <p class="muted" style="margin:0;padding:0 18px 14px;font-size:13.5px">Quyền xuất dữ liệu gồm xuất CSV, Excel, tải bản sao lưu và tạo API key. Doanh nghiệp mới mặc định tắt. Người đang mở phần mềm thấy thay đổi sau khi tải lại trang.<br>Vào nhanh có hiệu lực 3 giờ mỗi lần và được ghi nhật ký. <a href="/super/staff#vao-nhanh" id="visitLink" hidden>Xem nhật ký vào nhanh</a></p>
       <div class="tw"><table class="t">
         <thead><tr><th>Mã</th><th>Doanh nghiệp</th><th>Chủ doanh nghiệp</th><th class="n">Tài khoản</th><th>Dữ liệu cập nhật</th><th>Trạng thái</th><th>Xuất dữ liệu</th><th></th></tr></thead>
         <tbody id="rows"><tr><td colspan="8" class="empty">Đang tải…</td></tr></tbody>
@@ -161,7 +162,10 @@ import SuperTop from '../../components/SuperTop.astro';
       changePw(); $('dTitle').textContent = 'Đặt mật khẩu của bạn trước khi bắt đầu'; $('dCancel').hidden = true; dlg.addEventListener('cancel', (e) => e.preventDefault());
       $('rows').innerHTML = '<tr><td colspan="8" class="empty">Đổi mật khẩu để tiếp tục.</td></tr>'; return;
     }
-    $('no2fa').hidden = !!ME.twoFactor; $('addBtn').hidden = !can('create'); await load();
+    $('no2fa').hidden = !!ME.twoFactor; $('visitLink').hidden = !ME.isOwner;
+    const het = new URLSearchParams(location.search).get('het-phien');
+    if (het) { $('hetPhien').innerHTML = `Phiên vào nhanh <b>${esc(het)}</b> đã hết hoặc đã bị đóng. Chọn "Vào nhanh" ở dòng doanh nghiệp để vào lại.`; $('hetPhien').hidden = false; history.replaceState(null, '', location.pathname); }
+    $('addBtn').hidden = !can('create'); await load();
   }
   start().catch((e) => toast(e instanceof Error ? e.message : 'Lỗi', true));
 </script>

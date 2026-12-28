@@ -248,6 +248,33 @@ try {
     const v = await vao(sp); assert.ok((await get(v)).viaSuper); await J(await moi(v, 'lui@mau.vn'), 403); await J(await moi(await vao(cookie), 'chu2@mau.vn'), 201);
     await J(await fetch(site + '/api/super/staff/' + hoTro, { method: 'DELETE', headers: { cookie } }));
   });
+  await t('vào nhanh doanh nghiệp: hết hạn sau 3 giờ, có nhật ký, không ghi nhầm sang doanh nghiệp khác', async () => {
+    const moi = async (code) => (await J(await post('/api/super/tenants', { code, name: code, ownerEmail: 'chu@mau.vn', password: 'matkhau-123', mustChange: false }, { cookie }), 201)).id, a = await moi('VAOA'), b = await moi('VAOB');
+    const vao = async (id, c = cookie) => { const r = await post('/api/super/tenants/' + id + '/enter', {}, { cookie: c }), h = r.headers.get('set-cookie'); assert.equal(r.status, 200); assert.equal((await r.json()).left, 3 * 36e5); return h.split(';')[0]; };
+    const get = (c) => post('/api/rpc/mi_get_state', {}, { cookie: c }), visits = async () => (await J(await fetch(site + '/api/super/staff', { headers: { cookie } }))).visits;
+    const luu = (c, h) => post('/api/rpc/mi_patch', { p_patch: { up: [{ c: 'customers', id: 'Cv1', r: { id: 'Cv1', code: 'C901', name: 'Khách thử', status: 'Active' }, was: [] }] } }, { cookie: c, ...h });
+    const va = await vao(a), g = await J(await get(va)); assert.ok(g.superLeft > 179 * 6e4 && g.superLeft <= 180 * 6e4, String(g.superLeft));
+    await J(await luu(va, { 'X-SF-Tenant': 'VAOA' })); let v = (await visits())[0]; assert.deepEqual([v.code, v.email, v.active, v.saves], ['VAOA', 'chu@congty.vn', 1, 1]); assert.match(v.work, /Tạo C901/);
+    // Thẻ của VAOA còn mở, trình duyệt đã vào VAOB: không ghi gì vào VAOB; phiên cũ đóng
+    const vb = await vao(b, cookie + '; ' + va); assert.equal((await get(va)).status, 401); assert.equal((await J(await luu(vb, { 'X-SF-Tenant': 'VAOA' }), 409)).code, 'OTHER_TENANT'); assert.equal((await J(await get(vb))).state.customers.some((x) => x.id === 'Cv1'), false);
+    v = (await visits()).slice(0, 2); assert.equal(v[1].end_reason, 'Vào lại hoặc chuyển doanh nghiệp'); assert.deepEqual([v[0].code, v[0].saves], ['VAOB', 0]);
+    // Hết giờ: máy chủ từ chối, mở trang thì về Superadmin
+    d1('execute', 'sf-warehouse', '--command', "UPDATE sessions SET expires_at = datetime('now', '-1 minute') WHERE via_super IS NOT NULL; UPDATE super_visits SET expires_at = datetime('now', '-1 minute') WHERE ended_at IS NULL");
+    assert.equal((await get(vb)).status, 401); const p = await fetch(site + '/', { headers: { cookie: vb }, redirect: 'manual' }); assert.equal(p.status, 302); assert.equal(p.headers.get('location'), site + '/super?het-phien=VAOB'); assert.match(p.headers.get('set-cookie'), /Max-Age=0/);
+    v = (await visits())[0]; assert.deepEqual([v.active, v.ended_at, v.timed_out], [0, null, 1]);
+    // Tự thoát; việc làm khi vào nhanh có trong nhật ký Superadmin
+    const vc = await vao(a); await J(await post('/api/accounts', { email: 'nv@mau.vn', password: 'matkhau-123', owner: true }, { cookie: vc }), 201); await J(await post('/api/auth/logout', {}, { cookie: vc })); assert.equal((await get(vc)).status, 401);
+    const D = await J(await fetch(site + '/api/super/staff', { headers: { cookie } })); assert.equal(D.visits[0].end_reason, 'Tự thoát'); assert.match(D.visits[0].work, /Tài khoản/); assert.ok(D.log.some((l) => l.action === 'Cấp tài khoản' && l.code === 'VAOA' && l.actor === 'super:chu@congty.vn'));
+    // Nhân sự chỉ có quyền Vào nhanh: không tạo được API key dù doanh nghiệp được xuất dữ liệu; rút quyền thì đóng hẳn
+    await J(await fetch(site + '/api/super/tenants/' + a, { method: 'PATCH', headers: { 'Content-Type': 'application/json', cookie }, body: '{"dataExport":true}' }));
+    const nv = { name: 'Vào', email: 'vao@congty.vn', perms: ['enter'], allTenants: false, tenants: [a] }, { id: sid } = await J(await post('/api/super/staff', { ...nv, password: 'tamthoi123' }, { cookie }), 201);
+    const c0 = (await post('/api/super/login', { email: nv.email, password: 'tamthoi123' })).headers.get('set-cookie').split(';')[0]; assert.equal((await post('/api/super/tenants/' + a + '/enter', {}, { cookie: c0 })).status, 403, 'mật khẩu tạm chưa đổi');
+    const c1 = (await post('/api/super/password', { oldPassword: 'tamthoi123', newPassword: 'rieng12345' }, { cookie: c0 })).headers.get('set-cookie').split(';')[0], vd = await vao(a, c1);
+    assert.equal((await post('/api/apikeys', { name: 'lui' }, { cookie: vd })).status, 403); assert.equal((await post('/api/super/tenants/' + b + '/enter', {}, { cookie: c1 })).status, 404);
+    const sua = async (x) => J(await fetch(site + '/api/super/staff/' + sid, { method: 'PATCH', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ ...nv, ...x }) }));
+    await sua({ tenants: [b] }); await sua({}); assert.equal((await get(vd)).status, 401, 'cấp lại quyền thì phiên cũ không sống lại'); assert.equal((await visits())[0].end_reason, 'Owner rút quyền');
+    await J(await fetch(site + '/api/super/staff/' + sid, { method: 'DELETE', headers: { cookie } }));
+  });
   await t('trang HTML có CSP chặn script viết thẳng trong trang', async () => {
     for (const p of ['/login', '/super/login']) { const c = (await fetch(site + p)).headers.get('content-security-policy'); const s = c.split('; ').find((x) => x.startsWith('script-src')); assert.ok(s && !/unsafe-inline|'unsafe-eval'/.test(s), p + ' ' + c); }
   });

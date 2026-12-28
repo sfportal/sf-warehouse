@@ -40,6 +40,7 @@ const nav = [
     document.getElementById('whoName')!.textContent = u.name;
     document.getElementById('whoRole')!.textContent = [u.role, me.tenant ? me.tenant.code : ''].filter(Boolean).join(' · ');
     document.getElementById('whoAv')!.textContent = String(u.name || '?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
+    if (me.viaSuper) document.getElementById('logoutBtn')!.textContent = 'Thoát, về Superadmin';
     document.getElementById('who')!.hidden = false;
     if (me.isAdmin) document.querySelectorAll<HTMLElement>('[data-admin]').forEach((a) => (a.hidden = false));
     document.dispatchEvent(new CustomEvent('me', { detail: me }));

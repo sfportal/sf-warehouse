@@ -197,6 +197,11 @@
 :root .super-bar{display:flex;align-items:center;gap:10px;background:#1D1B2C;color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:13.5px}
 :root .super-bar svg{width:18px;height:18px;flex:none;color:#C9BEFF}
 :root .super-bar span{flex:1} :root .super-bar a{color:#C9BEFF;font-weight:600;white-space:nowrap}
+:root .super-bar{flex-wrap:wrap} :root .super-bar span{min-width:220px} :root .super-bar .sv-left{white-space:nowrap}
+:root .super-bar .sv-more{display:none;border:0;border-radius:8px;background:#fff;color:#1D1B2C;font:inherit;font-weight:600;padding:8px 12px;min-height:40px;cursor:pointer}
+:root .super-bar.soon{background:#7A3E00} :root .super-bar.soon .sv-more{display:inline-block} :root .super-bar.soon a,:root .super-bar.soon svg{color:#FFE2BF}
+.sv-dlg{border:0;border-radius:16px;padding:22px;max-width:min(460px,calc(100vw - 32px));box-shadow:0 20px 60px rgba(0,0,0,.3)} .sv-dlg::backdrop{background:rgba(20,18,32,.55)}
+.sv-dlg h3{margin:0 0 8px;font-size:18px} .sv-dlg p{margin:0 0 14px;line-height:1.55} .sv-acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap} .sv-acts .btn{min-height:44px}
 :root table.t td.acts-cell{white-space:normal;width:232px;min-width:232px;max-width:232px;text-align:left;padding-left:8px;padding-right:12px} :root .acts-cell .btn{margin-top:4px} :root .enter-sel{width:100%;max-width:100%;box-sizing:border-box;height:34px;padding:0 28px 0 10px;font-size:13px;display:block;border-color:var(--blue);color:var(--blue);font-weight:600} :root table.t td.wrap-any{white-space:normal;overflow-wrap:break-word;min-width:110px} :root table.t td .pill{white-space:nowrap}
 /* Cảnh báo & phân tích */
 :root .db-alerts{margin-bottom:16px}

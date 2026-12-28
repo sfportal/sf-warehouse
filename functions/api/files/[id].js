@@ -24,6 +24,6 @@ export async function onRequestDelete({ env, params, data }) {
   if (!editsFiles(row.doc_kind, d, s.perms, s.user)) return fail(403, 'Bạn không có quyền xóa tệp của chứng từ này.');
   if (d && d.status === 'POSTED' && !s.isAdmin) return fail(403, 'Chứng từ đã ghi sổ: chỉ quản trị viên được xóa tệp đính kèm.');
   await db.prepare('DELETE FROM attachments WHERE id = ?').bind(row.id).run();
-  await logAccount(db, s.tid, s.viaSuper ? 'super:' + s.viaSuper : s.account.email, (d && d.no) || row.doc_id, 'Xóa tệp đính kèm', row.name);
+  await logAccount(db, s.tid, s.actor, (d && d.no) || row.doc_id, 'Xóa tệp đính kèm', row.name);
   return json({ ok: true });
 }

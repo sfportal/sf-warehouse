@@ -6,7 +6,7 @@
 //   DELETE /api/apikeys/:id             xóa key đã thu hồi
 //   GET    /api/apikeys/log[?key&limit] nhật ký gọi API / MCP gần đây
 import { json, fail, readJson } from '../../_lib/auth.js';
-import { requireAdmin, requireExport, handle, HttpErr, logAccount } from '../../_lib/admin.js';
+import { requireAdmin, requireAccounts, requireExport, handle, HttpErr, logAccount } from '../../_lib/admin.js';
 import { ensureState } from '../../_lib/store.js';
 import { SCOPES, newKey, parseScopes } from '../../_lib/apikeys.js';
 
@@ -35,7 +35,7 @@ export const onRequest = handle(async (context) => {
   const s = data.session, db = env.DB, tid = s.tid, m = request.method;
   const parts = Array.isArray(params.path) ? params.path : params.path ? [params.path] : [];
   const [p0, p1] = parts;
-  const actor = s.account.email;
+  const actor = s.actor;
 
   if (!p0 && m === 'GET') {
     const cur = await ensureState(db, tid);
@@ -56,7 +56,7 @@ export const onRequest = handle(async (context) => {
   }
 
   // Key đọc được toàn bộ dữ liệu nên đi theo quyền xuất dữ liệu; key đã cấp vẫn chạy, thu hồi và xóa thì luôn được.
-  if ((!p0 && m === 'POST') || (p0 && m === 'PATCH')) { const no = requireExport(context); if (no) return no; }
+  if ((!p0 && m === 'POST') || (p0 && m === 'PATCH')) { const no = requireExport(context) || requireAccounts(context); if (no) return no; } // key sống lâu hơn phiên vào nhanh nên Superadmin cần thêm quyền Mật khẩu chủ
 
   if (!p0 && m === 'POST') {
     const b = (await readJson(request)) || {};

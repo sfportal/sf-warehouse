@@ -1,23 +1,25 @@
 // Tài khoản nhân sự Superadmin (middleware chỉ cho Owner vào).
-//   GET  /api/super/staff → tài khoản, danh mục quyền, doanh nghiệp, nhật ký thao tác gần đây
+//   GET  /api/super/staff → tài khoản, danh mục quyền, doanh nghiệp, nhật ký vào nhanh, nhật ký thao tác gần đây
 //   POST /api/super/staff {email, name, password, perms[], allTenants, tenants[]} → tạo tài khoản, phải đổi mật khẩu ở lần đăng nhập đầu
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail } from '../../../_lib/auth.js';
 import { handle, HttpErr, logAccount } from '../../../_lib/admin.js';
 import { SUPER_PERMS, SUPER_SHORT, parsePerms } from '../../../_lib/super.js';
+import { listVisits } from '../../../_lib/super-visits.js';
 import { lockedSql } from '../../../_lib/login-limit.js';
 import { cleanStaff, staffNote, tenantStmts } from '../../../_lib/super-staff.js';
 
 export const onRequestGet = handle(async ({ env }) => {
   const db = env.DB;
-  const [a, st, t, log] = await db.batch([
+  const [a, st, t, log, visits] = await db.batch([
     db.prepare(`SELECT id, email, name, status, is_owner, perms, all_tenants, must_change, totp_on, last_login_at, created_at, created_by, ${lockedSql("'s:' || lower(email)")} AS temp_locked FROM super_accounts ORDER BY is_owner DESC, id`),
     db.prepare('SELECT account_id, tenant_id FROM super_tenants'),
     db.prepare('SELECT id, code, name FROM tenants ORDER BY id'),
     db.prepare("SELECT l.at, l.actor, l.target, l.action, l.detail, t.code FROM account_log l LEFT JOIN tenants t ON t.id = l.tenant_id WHERE l.actor LIKE 'super:%' ORDER BY l.id DESC LIMIT 100"),
+    listVisits(db),
   ]);
   return json({
     accounts: a.results.map((x) => ({ ...x, perms: parsePerms(x.perms), tenants: st.results.filter((s) => s.account_id === x.id).map((s) => s.tenant_id) })),
-    perms: SUPER_PERMS, short: SUPER_SHORT, tenants: t.results, log: log.results,
+    perms: SUPER_PERMS, short: SUPER_SHORT, tenants: t.results, log: log.results, visits: visits.results,
   });
 });
 

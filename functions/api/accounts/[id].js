@@ -81,7 +81,7 @@ export const onRequestPatch = handle(async (context) => {
     if (b.status === 'Locked' || b.password !== undefined) stmts.push(db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id));
     await db.batch(stmts);
   }
-  if (notes.length) await logAccount(db, tid, data.session.account.email, a.email, 'Sửa tài khoản', notes.join(', '));
+  if (notes.length) await logAccount(db, tid, data.session.actor, a.email, 'Sửa tài khoản', notes.join(', '));
   return json({ ok: true });
 });
 
@@ -98,6 +98,6 @@ export const onRequestDelete = handle(async (context) => {
     db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id),
     db.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id),
   ]);
-  await logAccount(db, tid, data.session.account.email, a.email, 'Thu hồi tài khoản', '');
+  await logAccount(db, tid, data.session.actor, a.email, 'Thu hồi tài khoản', '');
   return json({ ok: true });
 });
