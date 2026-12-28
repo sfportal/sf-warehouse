@@ -53,7 +53,7 @@ const _titleOf=titleOf; titleOf=function(){ return ROUTE[0]==='count'?'Kiểm k�
 const _nav=navHtml; navHtml=function(){ const g=NAV.find(x=>x.i.some(i=>i[0]==='count')); if(!g||sees()) return _nav.apply(this,arguments); const k=g.i; g.i=k.filter(x=>x[0]!=='count'); try{ return _nav.apply(this,arguments); } finally{ g.i=k; } };
 
 document.addEventListener('change',e=>{ const t=e.target, k=t&&t.dataset&&t.dataset.ct; if(!k) return; const c=byId(ROUTE[1]); if(!c||c.status!=='DRAFT') return; const [i,f]=k.split('.'), l=c.lines[+i];
-  if(f==='counted'){ if(t.value!==''&&!(+t.value>=0)){ toast('Số đếm phải từ 0 trở lên.',true); render(); return; } l.counted=t.value===''?'':r3(t.value); const d=diff(l); if(!d) l.cause=''; else if(d>0&&!['nhap','cho'].includes(l.cause)) l.cause=''; } else l[f]=t.value;
+  if(f==='counted'){ if(t.value!==''&&!(+t.value>=0)){ toast('Số đếm phải từ 0 trở lên.',true); render(); return; } l.counted=t.value===''?'':r3(t.value); const d=diff(l); if(!d) l.cause=''; else if(d>0&&!['nhap','cho'].includes(l.cause)) l.cause=''; } else if(f==='cause') l.cause=t.value; else if(f==='note') l.note=t.value;
   const nx=e.target.dataset.ct; commit(); const n=document.querySelector('[data-ct="'+nx+'"]'); if(n) n.focus({preventScroll:true}); });
 const deny=t=>toast('Bạn không có quyền '+t+'.',true);
 Object.assign(ACT,{

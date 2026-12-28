@@ -11,7 +11,7 @@ export const CHANGELOG: Release[] = [
       'Kế toán duyệt trước việc đổi 8% sang 10%, phần mềm tự áp dụng từ ngày 01/01/2027. Chứng từ đã lập giữ nguyên.',
       'Trang Kiểm kê: đếm từng LOT, giải trình chênh lệch, duyệt rồi mới lập phiếu hủy hoặc phiếu điều chỉnh.',
       'In biên bản kiểm kê, biên bản xác định giá trị, quyết định hủy và biên bản hủy.',
-      'Phiếu hủy tạo từ 28/12/2026 phải đính kèm đủ giấy tờ.',
+      'Phiếu hủy tạo từ 28/12/2026 được nhắc khi thiếu một trong bốn giấy tờ. Phiếu cũ không bị nhắc.',
       'Hồ sơ xuất khẩu có thêm Ngày thông quan và Ngày lập hóa đơn GTGT.',
       'Sửa lỗi nhân viên đầu tiên trong danh sách thấy menu và nút của quản trị khi chủ đơn vị không nằm trong danh sách người dùng. Máy chủ vẫn chặn thao tác vượt quyền.',
     ],
