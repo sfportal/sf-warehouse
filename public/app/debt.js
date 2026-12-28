@@ -145,11 +145,13 @@ Object.assign(ACT,{
 });
 window.COLLECT={list:collects,settled,btns:collectBtns};
 
+const payShown=()=>{ const f=UI.debt; return pays().filter(p=>(!f.ptype||p.type===f.ptype)&&(!f.pfrom||p.date>=f.pfrom)&&(!f.pto||p.date<=f.pto)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0); };
+window.PAY_SHOWN=payShown;
 function vPayments(){
-  const f=UI.debt; const list=pays().filter(p=>(!f.ptype||p.type===f.ptype)&&(!f.pfrom||p.date>=f.pfrom)&&(!f.pto||p.date<=f.pto)).slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  const f=UI.debt; const list=payShown();
   const live=list.filter(p=>p.status!=='CANCELLED'), tin=live.filter(p=>p.type==='RECEIPT').reduce((s,p)=>s+ +p.amount,0), tout=live.filter(p=>p.type==='PAY').reduce((s,p)=>s+ +p.amount,0);
   return head('Phiếu thu / chi','Phiếu chi trả nhà vườn, lái; phiếu thu tiền khách hàng. Hủy phiếu thay vì xóa để giữ dấu vết.',
-      canDebt()?'<button class="btn" data-act="payNew" data-a="RECEIPT">'+ico('plus')+'Lập phiếu thu</button> <button class="btn p" data-act="payNew" data-a="PAY">'+ico('plus')+'Lập phiếu chi</button>':'')
+      expBtn('payments','','docExport','Xuất dữ liệu')+' '+(canDebt()?'<button class="btn" data-act="payNew" data-a="RECEIPT">'+ico('plus')+'Lập phiếu thu</button> <button class="btn p" data-act="payNew" data-a="PAY">'+ico('plus')+'Lập phiếu chi</button>':''))
    +kpis([kpi('Tổng thu',money(tin)),kpi('Tổng chi',money(tout)),kpi('Chênh lệch thu − chi',money(tin-tout))])
    +collectBox()
    +'<div class="panel"><div class="ph"><h2>Danh sách phiếu</h2><span class="sp"></span><select data-ui="debt.ptype" aria-label="Loại phiếu">'+opt([{v:'PAY',l:'Phiếu chi'},{v:'RECEIPT',l:'Phiếu thu'}],f.ptype,'Thu và chi')+'</select> '

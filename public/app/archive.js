@@ -62,7 +62,7 @@ function vArchive(){
   const whos=[...new Set(all.map(r=>r.who).filter(Boolean))].sort();
   const kinds=[...new Set(all.map(r=>r.kind))].map(k=>({v:k,l:k==='kyso'?'Hồ sơ ký số':KIND_ROUTE[k]||k}));
   return head('Kho lưu trữ','Toàn bộ tệp đã tải lên: tệp đính kèm của phiếu nhập, phiếu xuất, chi phí, hoàn, hủy và hồ sơ Ký số. Tìm theo tên tệp, số phiếu, đối tác, số hóa đơn, container, người tải; gõ không dấu vẫn khớp.',
-      '<button class="btn" data-act="arReload">'+ico('refresh')+'Tải lại</button>')
+      expBtn('archive','','docExport','Xuất dữ liệu')+'<button class="btn" data-act="arReload">'+ico('refresh')+'Tải lại</button>')
     +'<div class="db-kpis"><div class="db-kpi"><div class="t"><i>'+ico('book')+'</i><span>Tệp đính kèm</span></div><div class="vr"><b>'+files.length+'</b></div><div class="s">'+kb(size)+'</div></div>'
     +'<div class="db-kpi"><div class="t"><i>'+ico('log')+'</i><span>Chứng từ có tệp</span></div><div class="vr"><b>'+docs+'</b></div><div class="s">phiếu nhập, xuất, chi phí…</div></div>'
     +'<div class="db-kpi"><div class="t"><i>'+ico('shield')+'</i><span>Hồ sơ ký số</span></div><div class="vr"><b>'+ks.length+'</b></div><div class="s">'+ks.filter(r=>r.status==='Đã ký').length+' đã ký</div></div>'
@@ -78,6 +78,7 @@ function vArchive(){
     +'</div><div class="ar-sum" id="arSum">'+sumText(list,all)+'</div><div id="arRows">'+tableHtml(list)+'</div></div>';
 }
 const sumText=(list,all)=>(A.busy&&!A.files?'Đang tải…':'Tìm thấy <b>'+list.length+'</b> / '+all.length+' tệp'+(list.length&&F().q?' khớp “'+esc(F().q)+'”':''));
+window.ARCHIVE={shown:()=>filtered(rows())};
 let tmr=null;
 document.addEventListener('input',e=>{ if(e.target&&e.target.id==='arQ'){ F().q=e.target.value; A.limit=100; clearTimeout(tmr); tmr=setTimeout(()=>{ const all=rows(), list=filtered(all);
   const R=document.getElementById('arRows'), Sm=document.getElementById('arSum'); if(R) R.innerHTML=tableHtml(list); if(Sm) Sm.innerHTML=sumText(list,all); },120); } });
