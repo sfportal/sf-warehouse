@@ -54,7 +54,7 @@ function vSetup(){
     +'<div class="db-kpi"><div class="t"><i>'+ico('chart')+'</i><span>Tiến độ</span></div><div class="vr"><b>'+Math.round((rd+od)/L.length*100)+'%</b></div><div class="s"><span class="cl-pct" style="display:inline-block;width:120px"><span style="width:'+Math.round((rd+od)/L.length*100)+'%"></span></span></div></div></div>'
     +(ro?'<div class="alert info">Tài khoản của bạn chỉ xem được trang này. Nhờ chủ doanh nghiệp hoặc quản trị viên thực hiện các mục thiết lập.</div>':'')
     +'<div class="panel"><div class="ph"><h2>1. Mục bắt buộc</h2><span class="hint" style="margin-left:8px">Cần làm trước khi lập chứng từ</span></div><div class="pb su-list">'+req.map(row).join('')+'</div></div>'
-    +'<div class="panel mt" id="setup-biz"><div class="ph"><h2>Ngành kinh doanh</h2><span class="hint" style="margin-left:8px">Đổi lại được ở Cấu hình; dữ liệu đã nhập giữ nguyên</span></div><div class="pb">'+(window.BIZ?BIZ.picker(ro):'')+'</div></div>'
+    +'<div class="panel mt" id="setup-biz"><div class="ph"><h2>Ngành kinh doanh</h2><span class="hint" style="margin-left:8px">Chọn đúng ngành ngay từ đầu, chọn xong không đổi được</span></div><div class="pb">'+(window.BIZ?BIZ.picker(ro):'')+'</div></div>'
     +'<div class="g2 mt">'
     +'<div class="panel" id="setup-company"><div class="ph"><h2>Thông tin doanh nghiệp trên chứng từ</h2></div><div class="pb"><div class="fg">'+inp('name','Tên doanh nghiệp / HTX','w2')+inp('tax','Mã số thuế')+inp('phone','Điện thoại')+inp('address','Địa chỉ','w3')+inp('director','Giám đốc / người đại diện')+inp('accountant','Kế toán trưởng')+'</div>'
       +(ro?'':'<div style="margin-top:10px"><button class="btn p" data-act="suCompany">'+ico('check')+'Lưu thông tin</button></div>')+'</div></div>'

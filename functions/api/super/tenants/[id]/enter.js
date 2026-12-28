@@ -12,7 +12,7 @@ export const onRequestPost = handle(async (context) => {
   needSuper(context, 'enter', params.id);
   const t = await db.prepare('SELECT id, code, name, status FROM tenants WHERE id = ?').bind(+params.id).first();
   if (!t) throw new HttpErr(404, 'Không tìm thấy doanh nghiệp.');
-  if (t.status !== 'Active') throw new HttpErr(400, 'Doanh nghiệp đang tạm ngừng. Mở lại trước khi vào.');
+  if (t.status !== 'Active') throw new HttpErr(400, 'Doanh nghiệp đang ngừng hoạt động. Kích hoạt lại trước khi vào.');
   const acc = await db.prepare("SELECT id FROM accounts WHERE tenant_id = ? AND is_owner = 1 AND status = 'Active' ORDER BY id LIMIT 1").bind(t.id).first();
   if (!acc) throw new HttpErr(400, 'Doanh nghiệp chưa có chủ sở hữu đang hoạt động. Thêm chủ doanh nghiệp trước.');
   const b = (await readJson(request)) || {};

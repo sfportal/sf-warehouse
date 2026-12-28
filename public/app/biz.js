@@ -4,6 +4,7 @@
  *  - 'fmcg': hàng tiêu dùng nhanh. Chứng từ như ngành vật tư (hóa đơn GTGT, không Bảng kê 02, container, xuất khẩu) nhưng không có ô thuốc, phân bón;
  *    mọi sản phẩm cần hạn dùng trừ khi đánh dấu "Không có hạn dùng"; menu có thêm trang Hạn dùng theo LOT.
  * isInput(), isFmcg(): đúng một ngành. isTrade(): ngành mua bán có hóa đơn (input hoặc fmcg), dùng cho phần chung của hai ngành.
+ * Đã chọn thì cố định: máy chủ cũng không nhận đổi ngành (functions/_lib/industry.js).
  * Doanh nghiệp cũ chưa chọn được hiểu là 'fresh' nên dữ liệu và giao diện không đổi.
  * Tải ngay sau app.js để các phân hệ khác dùng window.BIZ. */
 (function(){
@@ -131,6 +132,7 @@ function vExpiry(){
 /* Chọn ngành: Cấu hình và Thiết lập ban đầu */
 function picker(ro){
   const t=S.settings.bizType?type():'';
+  if(t) return '<div class="biz-grid">'+TYPES.filter(x=>x[0]===t).map(([k,l,h,ic])=>'<div class="biz-it on"><i>'+ico(ic)+'</i><span><b>'+esc(l)+'</b><small>'+esc(h)+'</small></span><em>Đang dùng</em></div>').join('')+'</div><p class="hint" style="margin:8px 0 0">Tính năng, chứng từ và cảnh báo đi theo ngành nên ngành đã chọn không đổi được.</p>'+orgPicker(ro);
   return '<div class="biz-grid">'+TYPES.map(([k,l,h,ic])=>'<button type="button" class="biz-it'+(t===k?' on':'')+'" data-act="bizSet" data-a="'+k+'"'+(ro?' disabled':'')+' aria-pressed="'+(t===k)+'"><i>'+ico(ic)+'</i><span><b>'+esc(l)+'</b><small>'+esc(h)+'</small></span>'+(t===k?'<em>Đang dùng</em>':'')+'</button>').join('')+'</div>'+orgPicker(ro);
 }
 function orgPicker(ro){
@@ -153,9 +155,13 @@ window.BIZ={TYPES,type,isInput,isFmcg,isTrade,label,isChem,needExp,PTYPES,MEMBER
 ACT.orgSet=d=>{ if(!can('settings')){ toast('Cần quyền Cấu hình để đổi loại hình.',true); return; }
   const name=k=>(ORGS.find(x=>x[0]===k)||ORGS[0])[1], old=org(), k=ORGS.some(x=>x[0]===d.a)?d.a:''; if(old===k) return;
   S.settings.orgType=k; aud('Chọn loại hình đơn vị','—',name(old),name(k),''); syncFields(); toast('Đã chọn loại hình: '+name(k)); save(); render(); };
-ACT.bizSet=d=>{ if(!can('settings')){ toast('Cần quyền Cấu hình để đổi ngành.',true); return; }
-  const k=TYPES.some(x=>x[0]===d.a)?d.a:'fresh', had=!!S.settings.bizType, old=type(); if(had&&old===k) return;
-  S.settings.bizType=k; aud('Chọn ngành kinh doanh','—',had?label(old):'',label(k),'');
+ACT.bizSet=d=>{ if(!can('settings')){ toast('Cần quyền Cấu hình để chọn ngành.',true); return; }
+  if(S.settings.bizType){ toast('Ngành kinh doanh đã chọn không đổi được.',true); return; }
+  const k=TYPES.some(x=>x[0]===d.a)?d.a:'fresh';
+  openModal({title:'Chọn ngành kinh doanh',html:'<p style="margin-top:0">Bạn chọn <b>'+esc(label(k))+'</b>.</p><div class="alert warn" style="margin:0">Tính năng, chứng từ và cảnh báo đi theo ngành. Chọn xong sẽ không đổi được.</div>',
+    actions:[{label:'Quay lại',fn:closeModal},{label:'Chọn ngành này',cls:'p',fn:()=>{ closeModal(); if(!S.settings.bizType) setBiz(k); }}]}); };
+function setBiz(k){
+  S.settings.bizType=k; aud('Chọn ngành kinh doanh','—','',label(k),'');
   if(k==='fmcg') ['Lon','Gói','Lốc'].forEach(u=>{ if(!S.units.includes(u)) S.units.push(u); });
-  syncFields(); toast('Đã chọn ngành: '+label(k)); save(); render(); };
+  syncFields(); toast('Đã chọn ngành: '+label(k)); save(); render(); }
 })();

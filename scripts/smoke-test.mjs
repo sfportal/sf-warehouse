@@ -292,6 +292,32 @@ try {
     const tr = await get(P, cookie); assert.equal(tr.status, 200); assert.equal(tr.headers.get('cache-control'), 'no-store'); assert.match(await tr.text(), /id="hd-data"/);
     const im = await get(ANH, cookie); assert.equal(im.status, 200); assert.equal(im.headers.get('content-type'), 'image/webp'); assert.ok(!/public/.test(im.headers.get('cache-control') || ''), 'ảnh không được lưu ở bộ nhớ đệm chung: ' + im.headers.get('cache-control'));
   });
+  await t('chỉnh sửa doanh nghiệp: thông tin, liên hệ, ngành cố định, trạng thái, mật khẩu, dữ liệu mẫu', async () => {
+    const T = '/api/super/tenants', pw = 'matkhau-123', email = 'chu@sua.vn', H = (c) => ({ 'Content-Type': 'application/json', cookie: c });
+    const mk = (industry, code) => post(T, { code, name: 'Công ty ' + code, industry, ownerEmail: email, password: pw, mustChange: false }, { cookie });
+    assert.equal((await mk('la', 'SUA0')).status, 400); const { id } = await J(await mk('input', 'SUA'), 201);
+    const patch = (b, c = cookie) => fetch(site + T + '/' + id, { method: 'PATCH', headers: H(c), body: JSON.stringify(b) }), get = async (c = cookie) => J(await fetch(site + T + '/' + id, { headers: { cookie: c } }));
+    const dn = async (password = pw) => { const r = await post('/api/auth/login', { tenant: 'SUA', email, password }); return { s: r.status, c: (r.headers.get('set-cookie') || '').split(';')[0] }; };
+    const me = (await dn()).c, state = async (c = me) => J(await post('/api/rpc/mi_get_state', {}, { cookie: c }));
+    const info = { tax: '0312345678-001', phone: '028 3812 3456', address: '12 Lê Lợi, Buôn Ma Thuột', director: 'Trần Văn B' }, contact = { name: 'Lê Thị C', title: 'Kế toán', phone: '0901234567', email: 'c@sua.vn' };
+    await J(await patch({ name: 'Công ty Mới', info, contact })); let d = await get(); assert.deepEqual(d.info, info); assert.deepEqual(d.contact, contact); assert.equal(d.industry, 'input'); assert.deepEqual(d.owners, [email]); assert.ok(!/pass|hash/i.test(JSON.stringify(d)));
+    let S = await state(); assert.equal(S.state.settings.company, 'Công ty Mới'); assert.equal(S.state.settings.printInfo.tax, info.tax); assert.equal(S.state.audit[0].action, 'Superadmin sửa thông tin doanh nghiệp'); assert.ok(!JSON.stringify(S).includes(contact.phone), 'người liên hệ không lộ sang dữ liệu doanh nghiệp');
+    const { rev } = S; await J(await patch({ info })); assert.equal((await state()).rev, rev, 'không đổi thì không ghi');
+    for (const b of [{ info: { tax: '123' } }, { info: { phone: 'abc' } }, { info: [] }, { contact: { email: 'x' } }, { contact: { name: 'x'.repeat(200) } }, { industry: 'la' }, { status: 'x' }, { ownerEmail: email, ownerPassword: 'ngan' }]) assert.equal((await patch(b)).status, 400, JSON.stringify(b).slice(0, 60));
+    assert.equal((await patch({ industry: 'fresh' })).status, 409); assert.equal((await patch({ info }, me)).status, 401);
+    // doanh nghiệp tự đổi ngành cũng không được
+    const put = (fn) => { const st = structuredClone(S.state); fn(st.settings); return post('/api/rpc/mi_put_state', { p_state: st, p_rev: S.rev }, { cookie: me }); };
+    S = await state(); assert.equal((await put((x) => { x.bizType = 'fresh'; })).status, 400); await J(await put((x) => { delete x.bizType; })); assert.equal((await get()).industry, 'input');
+    const mau = (sample) => post(T + '/' + id + '/sample', { sample, confirm: 'NAP-MAU' }, { cookie });
+    assert.equal((await mau('durian-30d')).status, 400); await J(await mau('agri-input-30d')); assert.equal((await get()).info.tax, info.tax, 'nạp mẫu vẫn giữ mã số thuế');
+    await J(await patch({ status: 'Suspended' })); assert.equal((await dn()).s, 403); assert.equal((await post('/api/rpc/mi_get_state', {}, { cookie: me })).status, 401);
+    await J(await patch({ status: 'Active', ownerEmail: email, ownerPassword: 'matkhau-moi-9' })); assert.equal((await dn()).s, 401); assert.equal((await dn('matkhau-moi-9')).s, 200);
+    // nhân sự Superadmin chỉ thấy phần được cấp quyền
+    const nv = { name: 'Sửa', email: 'sua@congty.vn', password: 'tamthoi123', perms: ['export'], allTenants: false, tenants: [id] }, { id: sid } = await J(await post('/api/super/staff', nv, { cookie }));
+    const c0 = (await post('/api/super/login', { email: nv.email, password: nv.password })).headers.get('set-cookie').split(';')[0], c1 = (await post('/api/super/password', { oldPassword: nv.password, newPassword: 'rieng12345' }, { cookie: c0 })).headers.get('set-cookie').split(';')[0];
+    d = await get(c1); assert.ok(!d.info && !d.contact && !d.owners); for (const b of [{ info }, { contact }, { industry: 'input' }, { status: 'Suspended' }, { ownerEmail: email, ownerPassword: 'matkhau-moi-8' }]) assert.equal((await patch(b, c1)).status, 403, JSON.stringify(b).slice(0, 40));
+    await J(await patch({ dataExport: true }, c1)); await J(await fetch(site + '/api/super/staff/' + sid, { method: 'DELETE', headers: { cookie } }));
+  });
   await t('quyền xuất dữ liệu: mặc định tắt, Superadmin bật thì mới tải được', async () => {
     const mk = await post('/api/super/tenants', { code: 'XUAT', name: 'XUAT', ownerEmail: 'xuat@mau.vn', password: 'matkhau-123', mustChange: false }, { cookie }); assert.equal(mk.status, 201);
     const { id } = await mk.json();

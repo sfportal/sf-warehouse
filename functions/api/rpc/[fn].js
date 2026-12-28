@@ -7,6 +7,7 @@ import { ensureState, stripSecrets, validState, writeState } from '../../_lib/st
 import { SAMPLES, applySample } from '../../_lib/samples/index.js';
 import { logAccount } from '../../_lib/admin.js';
 import { rightsProblem, statusProblem } from '../../_lib/guard.js';
+import { industryProblem } from '../../_lib/industry.js';
 import { canon, applyPatch, permProblem, stampDocs, stockProblem, viewFor, viewRecord, scopeOf } from '../../_lib/sync.js';
 import { notifyEvents, saveNotifications } from '../../_lib/notify.js';
 import { pushEvents } from '../../_lib/push.js';
@@ -94,7 +95,7 @@ async function patchState(context, patch) {
     if (r.conflicts) return json({ ok: false, code: 'CONFLICT', conflicts: r.conflicts });
     const { next, touched, renamed } = r;
     next.users = (next.users || []).filter((u) => u && u.id !== OWNER_ID && !u.virtual);
-    const wrong = statusProblem(cur.state, next); if (wrong) return no('INVALID', wrong, 400);
+    const wrong = statusProblem(cur.state, next) || industryProblem(cur.state, next); if (wrong) return no('INVALID', wrong, 400);
     const denied = permProblem(cur.state, next, perms) || rightsProblem(cur.state, next, perms); if (denied) return no('NO_PERM', denied);
     if (isAdminPerms(perms) && !s.isOwner) {
       const meNext = next.users.find((u) => u.id === s.user.id);
@@ -179,7 +180,7 @@ export async function onRequestPost(context) {
       }
       const denied = rightsProblem(cur.state, next, perms);
       if (denied) return json({ ok: false, code: 'NO_PERM', message: denied }, 403);
-      const wrong = statusProblem(cur.state, next);
+      const wrong = statusProblem(cur.state, next) || industryProblem(cur.state, next);
       if (wrong) return json({ ok: false, code: 'INVALID', message: wrong }, 400);
       // Quản trị viên không được tự khóa mình hoặc xóa quyền quản trị cuối cùng.
       if (isAdminPerms(perms) && !s.isOwner) {

@@ -3,6 +3,18 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.40.0',
+    date: '2026-12-28',
+    title: 'Superadmin chỉnh sửa doanh nghiệp trong một hộp, ngành nghề cố định',
+    changes: [
+      'Sửa, mật khẩu chủ, dữ liệu mẫu, tạm ngừng và quyền xuất dữ liệu gom vào một nút Chỉnh sửa.',
+      'Thêm mã số thuế, địa chỉ, điện thoại, người đại diện (in trên chứng từ của doanh nghiệp) và người liên hệ.',
+      'Trạng thái tài khoản là Kích hoạt hoặc Ngừng hoạt động. Mật khẩu chủ doanh nghiệp chỉ đặt mới được, không xem được.',
+      'Ngành nghề chọn lúc tạo doanh nghiệp và không đổi được sau đó, kể cả trong Cấu hình của doanh nghiệp. Doanh nghiệp chưa chọn thì chọn một lần.',
+      'Dữ liệu mẫu chỉ nạp được bộ đúng ngành; mã số thuế, địa chỉ của doanh nghiệp được giữ lại.',
+    ],
+  },
+  {
     version: '2.39.0',
     date: '2026-12-28',
     title: 'Superadmin xem lần đăng nhập và thao tác gần nhất của doanh nghiệp',

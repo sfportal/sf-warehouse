@@ -2,7 +2,7 @@
 export const SUPER_PERMS = {
   enter: 'Vào nhanh doanh nghiệp, như chủ doanh nghiệp (mỗi lần 3 giờ, có ghi nhật ký)',
   create: 'Tạo doanh nghiệp mới',
-  edit: 'Sửa tên, ghi chú, tạm ngừng và mở lại doanh nghiệp',
+  edit: 'Sửa thông tin, người liên hệ; kích hoạt hoặc ngừng hoạt động doanh nghiệp',
   password: 'Đặt lại mật khẩu chủ doanh nghiệp, thêm chủ doanh nghiệp',
   export: 'Bật, tắt quyền xuất dữ liệu; tự xuất dữ liệu khi vào doanh nghiệp',
   sample: 'Nạp dữ liệu mẫu (thay toàn bộ dữ liệu kho)',
@@ -10,7 +10,7 @@ export const SUPER_PERMS = {
   guide: 'Xem roadmap, quản lý link và góp ý của trang quy trình',
 };
 /** Tên ngắn để hiện trong bảng và nhật ký. */
-export const SUPER_SHORT = { enter: 'Vào nhanh', create: 'Tạo doanh nghiệp', edit: 'Sửa, tạm ngừng', password: 'Mật khẩu chủ', export: 'Xuất dữ liệu', sample: 'Dữ liệu mẫu', system: 'Hệ thống, log', guide: 'Quy trình, roadmap' };
+export const SUPER_SHORT = { enter: 'Vào nhanh', create: 'Tạo doanh nghiệp', edit: 'Sửa, ngừng hoạt động', password: 'Mật khẩu chủ', export: 'Xuất dữ liệu', sample: 'Dữ liệu mẫu', system: 'Hệ thống, log', guide: 'Quy trình, roadmap' };
 export const parsePerms = (v) => { try { const a = typeof v === 'string' ? JSON.parse(v) : v; return Object.keys(SUPER_PERMS).filter((p) => Array.isArray(a) && a.includes(p)); } catch { return []; } };
 export const superCan = (acc, p) => !!acc && (acc.isOwner || (p !== 'owner' && acc.perms.includes(p)));
 /** Tài khoản có được giao doanh nghiệp này không. */

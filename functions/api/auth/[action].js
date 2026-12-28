@@ -33,7 +33,7 @@ export async function onRequest(context) {
     if (!acc) { await hashPassword(pw); return bad(); } // giữ thời gian phản hồi tương đương
     if (!(await verifyPassword(pw, acc.pass_hash))) return bad();
     await slot.ok();
-    if (t.status !== 'Active') return fail(403, 'Doanh nghiệp này đang tạm ngừng. Liên hệ nhà cung cấp dịch vụ.');
+    if (t.status !== 'Active') return fail(403, 'Doanh nghiệp này đang ngừng hoạt động. Liên hệ nhà cung cấp dịch vụ.');
     if (acc.status !== 'Active') return fail(403, 'Tài khoản đã bị khóa. Liên hệ quản trị viên.');
     if (!acc.is_owner) {
       const cur = await ensureState(db, t.id);
