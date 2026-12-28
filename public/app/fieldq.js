@@ -28,6 +28,7 @@ async function remove(id){ const x=items.find(z=>z.uid===id); if(!x||sending===i
 
 class Stop extends Error{ constructor(state,msg){ super(msg); this.state=state; } } // state '' = lỗi tạm thời, thử lại
 async function call(url,opt){ let r;
+  opt={...opt,headers:{...(opt&&opt.headers),'X-SF-Acct':encodeURIComponent(acct)}}; // máy chủ từ chối nếu phiên đang là tài khoản khác
   try{ r=await fetch(url,Object.assign({credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(60000):undefined},opt)); }catch(e){ throw new Stop('','Chưa có mạng.'); }
   const j=await r.json().catch(()=>null);
   if(r.ok&&j) return j;

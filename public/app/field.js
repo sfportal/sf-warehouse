@@ -179,7 +179,7 @@ function vMine(){
 function vStockQ(){
   const s=st(), q=(s.q||'').trim().toLowerCase(), fold=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').toLowerCase(), fq0=fold(q), t=todayISO();
   const ps=(s.qPid?prodList().filter(p=>p.id===s.qPid):prodList().filter(p=>!q||fold(p.name+' '+p.code+' '+(p.barcode||'')+' '+(p.altBarcode||'')).includes(fq0))).map(p=>({p,L:openL(p.id)})).filter(x=>x.L.length||q).slice(0,40);
-  return '<div class="fd-hero"><h1>Tra tồn kho</h1><p>'+(INP()?'Tồn và hạn dùng từng LOT':'Tồn theo LOT, số ngày đã nhập')+'</p></div>'
+  return '<div class="fd-hero"><h1>Tra tồn kho</h1><p>'+(INP()?'Tồn và hạn dùng từng LOT':'Tồn theo LOT, số ngày đã nhập')+(OFF_AT?'':'. Cập nhật lúc '+OFFL.when(DATA_AT))+'</p></div>'
     +'<div class="fd-search">'+ico('search')+'<input data-fdq="1" type="search" value="'+esc(s.q||'')+'" placeholder="Tìm sản phẩm…"></div>'+(window.SF_SCAN?'<div class="fd-scan"><button class="btn" data-act="scan">'+ico('scan')+'Quét mã để tra tồn</button></div>':'')
     +(ps.length?ps.map(({p,L})=>{ const tot=L.reduce((a,x)=>a+x.remaining,0);
       return '<div class="panel fd-p fd-stk"><div class="pb"><div class="fd-sh"><b>'+esc(p.name)+'</b><span>'+fq(tot)+' '+esc(p.unit)+'</span></div>'
@@ -192,7 +192,7 @@ function vField(){
   const s=st(); let body;
   if(s.tab==='mine') body=vMine(); else if(s.tab==='stock') body=vStockQ(); else if(s.done) body=vDone(); else if(s.flow) body=vForm(); else body=vHome();
   const tabs=[['new','Nhập mới','plus'],['mine','Của tôi','log'],['stock','Tra tồn','box']];
-  return '<div class="fd">'+body+'</div><nav class="fd-tabs">'+tabs.map(([k,l,i])=>'<button class="'+(s.tab===k?'on':'')+'" data-act="fdTab" data-a="'+k+'">'+ico(i)+'<span>'+l+'</span></button>').join('')+'</nav>';
+  return '<div class="fd">'+OFFL.bar()+body+'</div><nav class="fd-tabs">'+tabs.map(([k,l,i])=>'<button class="'+(s.tab===k?'on':'')+'" data-act="fdTab" data-a="'+k+'">'+ico(i)+'<span>'+l+'</span></button>').join('')+'</nav>';
 }
 
 /* ---- Điều hướng ---- */
@@ -305,7 +305,7 @@ FDQ.onsent=()=>{ if(window.DOC_FILES) DOC_FILES.loadSum(); if(window.SF_NOTIFY) 
   FDQ.init(acctKey()).then(async()=>{ const s=st(); if(s.flow&&s.f&&!Object.keys(PH).length){ const L=await FDQ.loadDraft(); if(L.length&&s.flow&&s.f){ takePhotos(L); if(document.querySelector('#page .fd')&&!UI.modal) render(); } } })
     .catch(e=>{ console.error(e); if(window.SF_LOG) SF_LOG(e,'field:idb'); }); })();
 
-if(SOLO) ACT.logout=async()=>{ if(FDQ.list().length&&!confirm('Còn '+FDQ.list().length+' phiếu chưa gửi. Phiếu vẫn ở trên máy và chỉ gửi khi bạn đăng nhập lại đúng tài khoản này. Đăng xuất?')) return; try{ await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}); }catch(e){} location.href='/login?next=/hien-truong'; }; // đăng nhập lại vẫn về đúng link này
+if(SOLO) ACT.logout=async()=>{ if(FDQ.list().length&&!confirm('Còn '+FDQ.list().length+' phiếu chưa gửi. Phiếu vẫn ở trên máy và chỉ gửi khi bạn đăng nhập lại đúng tài khoản này. Đăng xuất?')) return; await OFFL.logout(); }; // đăng nhập lại vẫn về đúng link này
 Object.assign(ACT,{
   fdTab:d=>{ const s=st(); s.tab=d.a; if(d.a==='new') s.done=null; if(ROUTE[0]!=='field'&&!fieldOnly()) go('field'); else render(); },
   fdHome:()=>{ const s=st(); s.flow=null; s.msgs=[]; render(); },

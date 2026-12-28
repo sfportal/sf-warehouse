@@ -517,6 +517,7 @@ details.hb .hb-menu{right:0;left:auto;min-width:270px}
 :root .fd .btn,:root .fd-pick .btn,:root .fd-phh label.btn{min-height:48px}:root .fd-phh label.btn{padding:0 16px}
 :root .fd-w button{width:44px;height:44px}:root .fd-th button{width:40px;height:40px}
 :root .fd-ok.wait>svg{color:var(--warn)}:root .fd-ok.bad>svg{color:var(--bad)}
+:root .fd-off{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--warn);border-radius:14px;background:var(--warn-bg);padding:10px 14px;margin-bottom:12px;font-size:14px;line-height:1.45}
 :root .fd-q{border:1.5px solid var(--warn);border-radius:16px;background:var(--warn-bg);padding:14px;margin-bottom:14px}:root .fd-q h2{font-size:16px;margin:0 0 4px}:root .fd-q p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
 :root .fd-qi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}:root .fd-qi>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 :root .fd-qa{display:flex;gap:8px;width:100%}:root .fd-qa .btn{flex:1;justify-content:center}

@@ -33,9 +33,13 @@ import Auth from '../layouts/Auth.astro';
   const params = new URLSearchParams(location.search);
   const next = (() => { const n = params.get('next') || '/'; return n.startsWith('/') && !n.startsWith('//') ? n : '/'; })();
 
+  // Hết phiên hoặc đổi người dùng: xóa dữ liệu hiện trường cất trên máy (offline.js). Phiếu chưa gửi nằm ở chỗ khác, vẫn còn.
+  const dropLocal = () => { try { indexedDB.deleteDatabase('sf-may'); } catch { /* máy chặn bộ nhớ */ } };
+
   api<{ needsSetup: boolean; loggedIn: boolean }>('/api/auth/status').then((s) => {
     if (s.needsSetup) location.href = '/setup';
     else if (s.loggedIn) location.href = next;
+    else dropLocal();
   }).catch(() => {});
   const tIn = f.tenant as HTMLInputElement;
   tIn.value = (params.get('t') || localStorage.getItem('sfw_tenant') || '').toUpperCase();
@@ -53,6 +57,8 @@ import Auth from '../layouts/Auth.astro';
     try {
       const r = await api<{ mustChange: boolean }>('/api/auth/login', { body: { tenant, email, password } });
       localStorage.setItem('sfw_tenant', tenant);
+      localStorage.removeItem('sf-dang-xuat');
+      dropLocal();
       location.href = r.mustChange ? '/account?first=1&next=' + encodeURIComponent(next) : next;
     } catch (ex) {
       err.textContent = ex instanceof ApiError ? ex.message : 'Không kết nối được máy chủ.';

@@ -112,5 +112,5 @@ async function poll(){
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&API_READY){ clearTimeout(timer); timer=setTimeout(poll,300); } });
 (function wait(){ if(typeof API_READY!=='undefined'&&API_READY){ css(); poll(); } else setTimeout(wait,500); })();
 
-window.SF_NOTIFY={poll,open:openPanel,items:()=>items};
+window.SF_NOTIFY={poll,canReload,open:openPanel,items:()=>items};
 })();

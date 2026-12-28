@@ -125,6 +125,9 @@ async function route(context) {
     if (path.startsWith('/api/')) return fail(403, 'Hãy đổi mật khẩu tạm trước khi tiếp tục.', { code: 'MUST_CHANGE' });
     return Response.redirect(url.origin + '/account?first=1&next=' + encodeURIComponent(path + url.search), 302);
   }
+  // Hàng chờ hiện trường ghi rõ phiếu của ai: máy đang đăng nhập tài khoản khác thì không nhận hộ.
+  const acct = request.headers.get('X-SF-Acct');
+  if (acct && acct !== encodeURIComponent(session.tenant.code + '/' + ((session.user || {}).id || ''))) return fail(401, 'Phiếu này thuộc tài khoản khác. Đăng nhập đúng tài khoản để gửi.');
   data.session = session;
   const res = await next();
   // Tệp ứng dụng có mã commit trong địa chỉ: máy người dùng giữ lại, lần sau mở không phải tải.

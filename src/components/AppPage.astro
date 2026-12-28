@@ -29,6 +29,7 @@ const { title, app, manifest = '/manifest.webmanifest', appTitle = 'SF Kho' } = 
   {app !== 'field' && <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>}
   <script is:inline src={`/app/app.js?v=${ASSET_V}`}></script>
   <script is:inline src={`/app/sync.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/offline.js?v=${ASSET_V}`}></script>
   <script is:inline src={`/app/biz.js?v=${ASSET_V}`}></script>
   <script is:inline src={`/app/debt.js?v=${ASSET_V}`}></script>
   <script is:inline src={`/app/htx.js?v=${ASSET_V}`}></script>

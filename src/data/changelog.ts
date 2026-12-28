@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.35.0',
+    date: '2026-12-28',
+    title: 'Mở ứng dụng hiện trường khi không có mạng',
+    changes: [
+      'Hiện trường: đã mở một lần khi có mạng thì lần sau mất mạng vẫn mở được, tra tồn, quét mã, lập phiếu, chụp ảnh. Có mạng thì tự cập nhật và tự gửi.',
+      'Hiện trường: mạng yếu quá 3 giây thì mở ngay bằng dữ liệu trên máy, luôn ghi rõ giờ cập nhật.',
+      'Dữ liệu trên máy được mã hóa, không có thu chi và nhật ký; tự xóa khi đăng xuất, hết phiên, đổi người dùng hoặc quá 7 ngày không có mạng.',
+      'Phiếu trong hàng chờ chỉ được nhận khi máy đang đăng nhập đúng tài khoản đã lập phiếu.',
+    ],
+  },
+  {
     version: '2.34.0',
     date: '2026-12-28',
     title: 'Lưu từng phiếu, máy chủ kiểm quyền từng thay đổi',

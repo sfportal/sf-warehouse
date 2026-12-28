@@ -492,19 +492,19 @@ let SAVE_T=null, SAVE_BUSY=false, SAVE_AGAIN=false, SAVE_BLOCKED=false, SAVE_ERR
 const sbHeaders=()=>({'Content-Type':'application/json'});
 async function sbRpc(fn,body){
   const r=await fetch(API_BASE+fn,{method:'POST',headers:sbHeaders(),body:JSON.stringify(body||{}),credentials:'same-origin'});
-  if(r.status===401){ API_READY=false; location.href='/login?next='+encodeURIComponent(location.pathname+location.hash); throw new Error('Phiên đăng nhập đã hết hạn.'); }
+  if(r.status===401){ API_READY=false; await OFFL.wipe(); location.href='/login?next='+encodeURIComponent(location.pathname+location.hash); throw new Error('Phiên đăng nhập đã hết hạn.'); }
   const j=await r.json().catch(()=>({}));
   if(!r.ok){ const e=new Error((r.status<500&&(j.message||j.error||j.details))||('HTTP '+r.status)); e.refused=r.status>=400&&r.status<500&&r.status!==408&&r.status!==429; throw e; }
   return j;
 }
-function save(){ if(!API_READY) return; clearTimeout(SAVE_T); SAVE_T=setTimeout(()=>{ SAVE_T=null; flushSave(); },300); }
+function save(){ if(!API_READY) return; if(OFF_AT){ toast('Thay đổi này cần có mạng nên chưa được lưu. Phiếu hiện trường vẫn lập và gửi được.',true); return; } clearTimeout(SAVE_T); SAVE_T=setTimeout(()=>{ SAVE_T=null; flushSave(); },300); }
 async function flushSave(){
   clearTimeout(SAVE_T); SAVE_T=null; clearTimeout(RETRY_T);
-  if(!API_READY||SAVE_BLOCKED) return;
+  if(!API_READY||SAVE_BLOCKED||OFF_AT) return;
   if(SAVE_BUSY){ SAVE_AGAIN=true; return; }
   SAVE_BUSY=true; SAVE_AGAIN=false; SAVE_ERR=''; syncBadge('busy');
   try{
-    const whole=FULL_PUT&&JSON.parse(JSON.stringify(Object.assign({},S,{derived:{}}))), P=whole?null:SYNC.diff(S);
+    const whole=FULL_PUT&&JSON.parse(JSON.stringify({...S,derived:{}})), P=whole?null:SYNC.diff(S);
     const j=whole?await sbRpc('mi_put_state',{p_state:whole,p_rev:API_REV}):P?await sbRpc('mi_patch',{p_patch:P.patch}):{ok:true,rev:API_REV,base:API_REV,recs:[]};
     if(j&&j.ok===false){
       if(j.code==='CONFLICT'&&j.conflicts){ SYNC.take(S,j.conflicts); SAVE_AGAIN=true; return; } // lấy bản mới của phiếu trùng, phần còn lại lưu tiếp
@@ -539,21 +539,22 @@ function applyState(o){
 }
 let SCOPE={pay:true}; // phần dữ liệu vai trò này được nhận từ máy chủ
 let ACCOUNT=null, TENANT=null, VIA_SUPER=null, ACCLOG=[], CAN_EXPORT=false; // CAN_EXPORT: Superadmin bật cho từng doanh nghiệp, mặc định tắt
-async function loadStateFromApi(){
-  const j=await sbRpc('mi_get_state',{});
+async function loadStateFromApi(){ useState(await fetchState()); }
+async function fetchState(){ const j=await sbRpc('mi_get_state',{}); OFFL.keep(j); return j; }
+function useState(j){
   ACCOUNT=j.account||null; TENANT=j.tenant||null; VIA_SUPER=j.viaSuper||null; CAN_EXPORT=j.canExport===true; ACCLOG=Array.isArray(j.accountLog)?j.accountLog:[];
   if(!j||!j.state) throw new Error('Chưa có dữ liệu trên máy chủ.');
-  SCOPE=j.scope||{pay:true}; SYNC.base(j.state); applyState(j.state); SYNC.settle(S); API_REV=j.rev; FULL_PUT=false; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
+  SCOPE=j.scope||{pay:true}; SYNC.base(j.state); applyState(j.state); SYNC.settle(S); API_REV=j.rev; OFF_AT=0; DATA_AT=Date.now(); FULL_PUT=false; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
 }
 function startApp(){
   API_READY=true;
   try{ localStorage.removeItem('mi_fifo_erp_v3'); }catch(e){}
   if(!INITED){ INITED=true; initEvents(); }
   if(!location.hash) location.hash='#/dashboard';
-  render(); syncBadge('saved');
+  render(); if(!OFF_AT) syncBadge('saved');
 }
 async function boot(){
-  try{ await loadStateFromApi(); startApp(); }
+  try{ if(await OFFL.pending()) return; if(OFFL.on) return await OFFL.boot(); await loadStateFromApi(); startApp(); }
   catch(e){ showBootError(e.message); }
 }
 function showBootError(msg){
@@ -1979,7 +1980,7 @@ const ACT={
     if(u.id===S.currentUser){ toast('Không thể xóa chính tài khoản bạn đang đăng nhập.',true); return; }
     if(!cfgLeft(S.users.filter(x=>x.id!==u.id),RL())){ toast('Phải còn ít nhất một người dùng đang hoạt động có quyền Cấu hình.',true); return; }
     openModal({title:'Xóa người dùng',html:'<p>Xóa <b>'+esc(u.name)+'</b> ('+esc(u.role)+')? Các chứng từ và Nhật ký thay đổi đã ghi dưới tên người này vẫn được giữ nguyên.</p>',actions:[{label:'Quay lại',fn:closeModal},{label:'Xóa người dùng',cls:'d',fn:()=>{ S.users=S.users.filter(x=>x.id!==u.id); aud('Xóa người dùng',u.name,u.role+' · '+(u.title||''),'',''); UI.modal=null; save(); toast('Đã xóa '+u.name); render(); }}]}); },
-  userEdit:d=>userModal(d.a), userUse:()=>{}, logout:async()=>{ try{ await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}); }catch(e){} location.href='/login'; },
+  userEdit:d=>userModal(d.a), userUse:()=>{}, logout:()=>OFFL.logout(),
   catAdd:()=>{ const v=(document.getElementById('newCat').value||'').trim(); if(v&&!S.categories.includes(v)){ S.categories.push(v); commit(); } },
   catDel:d=>{ S.categories=S.categories.filter(c=>c!==d.a); commit(); },
   unitAdd:()=>{ const v=(document.getElementById('newUnit').value||'').trim(); if(v&&!S.units.includes(v)){ S.units.push(v); commit(); } },
