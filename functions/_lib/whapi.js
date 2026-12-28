@@ -355,7 +355,7 @@ export async function bk02(ctx, a = {}) {
   return { form: 'Mẫu số 02/TNDN', title: 'Bảng kê thu mua hàng hóa, dịch vụ không có hóa đơn', month: m, company: S.settings && S.settings.company || undefined,
     columns: ['date', 'sellerName', 'sellerAddress', 'sellerIdNo', 'sellerPhone', 'item', 'qty', 'price', 'amount', 'receipt'],
     rows, totalQty: r6(rows.reduce((t, r) => t + r.qty, 0)), totalAmount: r0(rows.reduce((t, r) => t + r.amount, 0)), receipts: [...new Set(rows.map((r) => r.receipt))].length,
-    note: 'In và ký bảng kê trong ứng dụng: Công nợ → Bảng kê 02 (Tải PDF / Tải Excel / Gửi sang Ký số).' };
+    note: 'In và ký bảng kê trong ứng dụng: Thuế → Bảng kê 02 (Tải PDF / Tải Excel / Gửi sang Ký số).' };
 }
 
 export async function getLedger(ctx, a = {}) {

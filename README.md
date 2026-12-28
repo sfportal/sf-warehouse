@@ -128,7 +128,7 @@ functions/api/rpc/[fn].js      # Đọc/ghi dữ liệu kho, kiểm tra quyền 
 migrations/                    # Bảng D1: mi_state, mi_state_backups, accounts, sessions, account_log
 ```
 
-**Phân quyền:** vai trò và quyền vẫn chỉnh trong ứng dụng (Quản trị → Phân quyền). Máy chủ kiểm tra khi lưu:
+**Phân quyền:** vai trò và quyền vẫn chỉnh trong ứng dụng (Cài đặt → Phân quyền). Máy chủ kiểm tra khi lưu:
 vai trò không có quyền ghi (Chỉ xem, Kiểm toán) không lưu được; chỉ người có quyền Cấu hình mới đổi được người dùng, phân quyền, cấu hình.
 
 **Biến môi trường trên Cloudflare:** `SETUP_KEY` (mã thiết lập lần đầu; nếu không đặt thì dùng `APP_PASSWORD`).

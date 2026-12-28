@@ -12,6 +12,7 @@ const quick=()=>{
   return it.length?'<details class="qk"><summary class="btn p">'+ico('plus')+'<span class="lbl">Tạo mới</span></summary><div class="qk-menu" role="menu">'+it.join('')+'</div></details>':'';
 };
 const _shell=shell;
-shell=function(c){ return _shell(VISIT.bar()+c).replace('<span class="sp"></span>','<span class="sp"></span>'+quick()+'<a class="help-btn" href="/guide" title="Hướng dẫn sử dụng">?<span> Hướng dẫn</span></a>'); };
+shell=function(c){ return _shell(VISIT.bar()+c); };
+TOPBAR.quick=quick;
 document.addEventListener('click',e=>{ document.querySelectorAll('details.qk[open]').forEach(d=>{ if(!d.contains(e.target)||e.target.closest('.qk-menu a,.qk-menu button')) d.removeAttribute('open'); }); });
 })();

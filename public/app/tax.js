@@ -218,7 +218,7 @@ const _view=view; view=function(r){ applyVat(); return r[0]==='tax'?'<div data-v
 const _titleOf=titleOf; titleOf=function(){ return ROUTE[0]==='tax'?PAGES[pg(ROUTE)][0]:_titleOf(); };
 // Ẩn trang không dùng tới: Bảng kê 02 với ngành có hóa đơn, Hoàn thuế khi chưa có hàng xuất khẩu
 const hidden=()=>(INP()?['tax/bangke']:[]).concat(hasExport()?[]:['tax/hoanthue']);
-const _nav=navHtml; navHtml=function(){ const g=NAV.find(x=>x.h==='Thuế & tuân thủ'); if(!g) return _nav.apply(this,arguments); const keep=g.i, hide=hidden(); g.i=keep.filter(x=>!hide.includes(x[0])); try{ return _nav.apply(this,arguments); } finally{ g.i=keep; } };
+const _nav=navHtml; navHtml=function(){ const g=NAV.find(x=>x.i.some(i=>i[0]==='tax')); if(!g) return _nav.apply(this,arguments); const keep=g.i, hide=hidden(); g.i=keep.filter(x=>!hide.includes(x[0])); try{ return _nav.apply(this,arguments); } finally{ g.i=keep; } };
 
 const val=id=>{ const e=document.getElementById(id); return e?e.value.trim():''; };
 const deny=()=>{ toast('Bạn không có quyền sửa số liệu thuế.',true); };
@@ -280,5 +280,5 @@ function payHint(){
 // Phiếu hủy: giấy tờ cần kèm
 const _fDisposal=fDisposal;
 fDisposal=function(){ return _fDisposal()+'<div class="alert info mt" data-vi><div>Giấy tờ cần kèm: biên bản kiểm kê, biên bản xác định giá trị, quyết định hủy, biên bản hủy có chữ ký, ảnh chụp. '+link('tax/camnang','Xem Cẩm nang')+'</div></div>'; };
-window.TAX_UI={hidden,refundData,yearRev,invoiceRows,bkOf,period,rangeOf,nextDue,H,X};
+window.TAX_UI={todo:()=>checks().filter(x=>x.lvl!=='ok').length,hidden,refundData,yearRev,invoiceRows,bkOf,period,rangeOf,nextDue,H,X};
 })();

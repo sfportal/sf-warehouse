@@ -1,7 +1,7 @@
 /* Hỗ trợ người dùng mới:
  * 1) Trang "Thiết lập ban đầu" (#/setup): các mục bắt buộc và tùy chọn, tự đánh dấu mục đã xong theo dữ liệu thật, nút "Làm ngay".
  * 2) Hướng dẫn thao tác trên giao diện (chỉ màn hình laptop, rộng từ 1024px): làm nổi bật từng phần, người dùng bấm đúng chỗ để đi tiếp,
- *    luôn có nút "Bỏ qua". Mở từ nút "Hướng dẫn" trên thanh trên hoặc trang Thiết lập ban đầu. */
+ *    luôn có nút "Bỏ qua". Mở từ nút "?" trên thanh trên hoặc trang Thiết lập ban đầu. */
 (function(){
 const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } };
 const who=()=>((typeof TENANT!=='undefined'&&TENANT&&TENANT.code)||'')+'.'+((typeof ACCOUNT!=='undefined'&&ACCOUNT&&ACCOUNT.email)||me().name||'');
@@ -103,13 +103,13 @@ const routeIs=p=>location.hash.startsWith('#/'+p);
 // Bước: {go?: hash cần mở, el, t, d, wait?: 'click'|'change' (người dùng thao tác đúng chỗ để đi tiếp), until?: () => true khi xong}
 const TOURS={
   main:{t:'Làm quen giao diện',steps:[
-    {go:'dashboard',el:'.side .nav, .side nav, #side',t:'Menu chức năng',d:'Chức năng xếp theo trình tự công việc: Nhập kho, Xuất kho, Hoàn & Hủy, Tồn kho, Công nợ, Thuế & tuân thủ, Báo cáo, Ký số; Danh mục và Quản trị ở cuối. Số đỏ cạnh mục là chứng từ chưa ghi sổ.',pos:'right'},
-    {el:'.sx-btn',t:'Tìm kiếm thông minh',d:'Tìm chức năng, số phiếu, khách hàng, nhà cung cấp, LOT, container. Phím tắt Ctrl+K. Gõ không dấu vẫn khớp.'},
+    {go:'dashboard',el:'.side .nav, .side nav, #side',t:'Menu chức năng',d:'Chức năng xếp theo trình tự công việc: hàng hóa, tiền và thuế, hồ sơ; Cài đặt ở đáy. Bấm một mục rồi chọn trang trên hàng thẻ ở đầu màn hình. Số đỏ là chứng từ chưa ghi sổ hoặc việc thuế cần làm.',pos:'right'},
+    {el:'.burger',t:'Thu gọn menu',d:'Bấm để thu menu còn cột biểu tượng, màn hình rộng hơn cho bảng số liệu. Đưa chuột vào biểu tượng để chọn trang.'},
+    {el:'.find',t:'Tìm kiếm thông minh',d:'Tìm chức năng, số phiếu, khách hàng, nhà cung cấp, LOT, container. Phím tắt Ctrl+K. Gõ không dấu vẫn khớp. Biểu tượng mã vạch để quét tìm hàng.'},
     {el:'details.qk > summary',t:'Tạo mới chứng từ',d:'Lập nhanh phiếu nhập, chi phí, phiếu xuất, phiếu hủy, phiếu kiểm kê, phiếu thu, phiếu chi chỉ với một lần bấm.'},
-    {el:'.help-btn, .hb',t:'Hướng dẫn',d:'Mở lại hướng dẫn thao tác này hoặc trang hướng dẫn đầy đủ bất cứ lúc nào.'},
+    {el:'.help-btn',t:'Hướng dẫn và thiết lập ban đầu',d:'Mở lại hướng dẫn thao tác này, danh sách thiết lập ban đầu (doanh nghiệp, kho, sản phẩm, đối tác) hoặc trang hướng dẫn đầy đủ.'},
     {el:'.db-alerts',t:'Cảnh báo & phân tích',d:'Hệ thống tự cảnh báo: phiếu thiếu hồ sơ đính kèm, công nợ quá hạn, hàng tồn lâu, thiếu thông tin xuất khẩu… Bấm vào cảnh báo để mở danh sách cần xử lý.'},
-    {el:'a[href="#/setup"]',t:'Thiết lập ban đầu',d:'Danh sách việc cần làm khi mới dùng: thông tin doanh nghiệp, kho, sản phẩm, nhà cung cấp, khách hàng. Mục nào xong được đánh dấu.',pos:'right'},
-    {el:'details.acct > summary',t:'Tài khoản',d:'Đổi mật khẩu, quản lý nhân sự, API & MCP, lịch sử dữ liệu, đăng xuất.'},
+    {el:'details.acct > summary',t:'Tài khoản',d:'Đổi mật khẩu, quản lý nhân sự, API & MCP, lịch sử dữ liệu, ngôn ngữ, giao diện sáng/tối, đăng xuất.'},
   ]},
   receipt:{t:'Lập phiếu nhập từng bước',steps:[
     {go:'dashboard',el:'details.qk > summary',t:'Bấm "Tạo mới"',d:'Bấm vào nút "Tạo mới" để mở danh sách chứng từ.',wait:'click'},
@@ -184,7 +184,7 @@ function tourStart(id){
 function tourEnd(silent,done){
   if(!T) return; const id=T.id; clearInterval(T.timer); document.removeEventListener('click',onClick,true); document.removeEventListener('change',onChange,true);
   ['tour-ov','tour-ring','tour-card'].forEach(c=>{ const e=document.getElementById(c); if(e) e.remove(); });
-  T=null; if(!silent) toast(done?'Đã xong hướng dẫn "'+TOURS[id].t+'".':'Đã bỏ qua hướng dẫn. Mở lại từ nút Hướng dẫn trên thanh trên.');
+  T=null; if(!silent) toast(done?'Đã xong hướng dẫn "'+TOURS[id].t+'".':'Đã bỏ qua hướng dẫn. Mở lại từ nút "?" trên thanh trên.');
 }
 function build(){
   const ov=document.createElement('div'); ov.id='tour-ov'; ov.innerHTML='<i></i><i></i><i></i><i></i>'; document.body.appendChild(ov);
@@ -249,12 +249,9 @@ ACT.tourPick=()=>pickTour();
 ACT.tourLater=()=>{ LS('sf.tour.seen.'+who(),'1'); const e=document.getElementById('tour-offer'); if(e) e.remove(); };
 window.SF_TOUR={start:tourStart,end:tourEnd,TOURS};
 
-// Nút "Hướng dẫn" trên thanh trên thành menu: hướng dẫn thao tác, thiết lập ban đầu, trang hướng dẫn
-const _shell=shell;
-shell=function(c){
-  return _shell(c).replace(/<a class="help-btn" href="\/guide"[^>]*>.*?<\/a>/,'<details class="hb"><summary class="help-btn" title="Hướng dẫn">?<span> Hướng dẫn</span></summary><div class="qk-menu hb-menu" role="menu">'
-    +'<button data-act="tourPick">'+ico('flag')+'Hướng dẫn thao tác trên giao diện</button><a href="#/setup">'+ico('check')+'Thiết lập ban đầu</a><a href="/guide" target="_blank" rel="noopener">'+ico('book')+'Trang hướng dẫn đầy đủ</a></div></details>');
-};
+// Nút "?" trên thanh trên thành menu: hướng dẫn thao tác, thiết lập ban đầu, trang hướng dẫn
+TOPBAR.help=()=>'<details class="hb"><summary class="help-btn" title="Hướng dẫn" aria-label="Hướng dẫn">?</summary><div class="qk-menu hb-menu" role="menu">'
+    +'<button data-act="tourPick">'+ico('flag')+'Hướng dẫn thao tác trên giao diện</button><a href="#/setup">'+ico('check')+'Thiết lập ban đầu</a><a href="/guide" target="_blank" rel="noopener">'+ico('book')+'Trang hướng dẫn đầy đủ</a></div></details>';
 document.addEventListener('click',e=>{ document.querySelectorAll('details.hb[open]').forEach(d=>{ if(!d.contains(e.target)||e.target.closest('.hb-menu a,.hb-menu button')) d.removeAttribute('open'); }); });
 
 // Lần đầu đăng nhập trên laptop: mời xem hướng dẫn (không tự chạy, có nút Bỏ qua)

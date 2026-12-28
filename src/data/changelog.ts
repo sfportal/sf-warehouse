@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.44.0',
+    date: '2026-12-28',
+    title: 'Menu trái còn 14 mục, menu trên gọn lại',
+    changes: [
+      'Menu trái còn 14 mục, thấy hết trên một màn hình: hàng hóa, tiền và thuế, hồ sơ, Cài đặt ở đáy. Các trang con nằm trên hàng thẻ ở đầu màn hình. Địa chỉ trang cũ vẫn dùng được.',
+      'Mỗi vai trò chỉ thấy mục mình dùng. Người không cấu hình, không ghi sổ, không xem nhật ký thì không thấy Cài đặt.',
+      'Nút ☰ thu menu còn cột biểu tượng, đưa chuột vào để chọn trang. Phần mềm nhớ lựa chọn này.',
+      'Mục Thuế hiện số việc cần làm ngay trên menu.',
+      'Thanh trên còn ô tìm kiếm có nút quét mã, Tạo mới, hướng dẫn, thông báo và tài khoản. Ngôn ngữ, giao diện sáng/tối chuyển vào menu tài khoản.',
+      'Trên điện thoại, menu hiện đủ 14 mục trên một màn hình, nút bấm lớn hơn.',
+    ],
+  },
+  {
     version: '2.43.0',
     date: '2026-12-28',
     title: 'Hướng dẫn, tìm kiếm và thao tác nhanh theo kịp phần thuế, kiểm kê',
