@@ -144,7 +144,7 @@ function run(it){
   if(r.go) go(r.go);
   else if(r.href) location.href=r.href;
   else if(r.doc) ACT.goDoc({a:r.doc[0],b:r.doc[1]});
-  else if(r.act&&ACT[r.act]) ACT[r.act]({});
+  else if(r.act==='ctNew'&&ACT.ctNew) ACT.ctNew({});
   else if(r.pay&&ACT.payNew) ACT.payNew({a:r.pay});
   else if(r.product){ UI.drawer=[{t:'product',p:r.product,w:''}]; render(); }
   else if(r.mf) ACT.mfEdit({a:r.mf[0],b:r.mf[1]});
