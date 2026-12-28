@@ -153,7 +153,7 @@ try {
     const { id: fid } = await J(await fetch(site + '/api/files', { method: 'POST', body: fd, headers: { cookie: A1 } }));
     const list = async (c) => (await J(await fetch(site + '/api/files?kind=receipts&doc=' + doc, { headers: { cookie: c } }))).files;
     const open = (u, c) => fetch(site + u, { redirect: 'manual', headers: c ? { cookie: c } : {} });
-    const [f] = await list(A1); assert.ok(!f.url.includes('/' + fid)); const ok = await open(f.url, A1);
+    const [f] = await list(A1); assert.match(f.url, /^\/api\/files\/[\w-]{39,80}$/, 'link phải là chuỗi mã hóa, không phải số tệp'); const ok = await open(f.url, A1);
     assert.equal(ok.status, 200); assert.equal(ok.headers.get('cache-control'), 'private, no-store'); assert.deepEqual(Buffer.from(await ok.arrayBuffer()), png);
     assert.equal((await open(f.url)).status, 401, 'chưa đăng nhập'); assert.equal((await open(f.url, B)).status, 404, 'doanh nghiệp khác'); assert.equal((await open(f.url, A2)).status, 404, 'phiên khác');
     assert.equal((await open('/api/files/' + fid, A1)).status, 404, 'số tệp trần'); assert.equal((await open(f.url.slice(0, -2) + (f.url.endsWith('AA') ? 'BB' : 'AA'), A1)).status, 404, 'link bị sửa');
