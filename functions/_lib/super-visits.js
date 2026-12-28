@@ -34,6 +34,12 @@ export async function noteWork(db, hash, text) {
   } catch (e) { console.error('super_visits', e); }
 }
 
+/** Lần thao tác gần nhất của tài khoản doanh nghiệp, Superadmin xem ở danh sách doanh nghiệp. */
+export async function noteAction(db, accountId, text) {
+  try { await db.prepare("UPDATE accounts SET last_action_at = datetime('now'), last_action = ? WHERE id = ?").bind(String(text).slice(0, 200), accountId).run(); }
+  catch (e) { console.error('last_action', e); }
+}
+
 /** Lần vào gần nhất. active = phiên còn dùng được thật (chưa bị rút quyền, Superadmin chưa đăng xuất). */
 export const listVisits = (db) => db.prepare(
   `SELECT v.id, v.at, v.email, v.expires_at, v.ended_at, v.end_reason, v.user_agent, v.saves, v.work, t.code, t.name, v.expires_at <= datetime('now') AS timed_out,

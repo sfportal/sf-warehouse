@@ -19,8 +19,8 @@ import SuperTop from '../../components/SuperTop.astro';
       </div>
       <p class="muted" style="margin:0;padding:0 18px 14px;font-size:13.5px">Quyền xuất dữ liệu gồm xuất CSV, Excel, tải bản sao lưu và tạo API key. Doanh nghiệp mới mặc định tắt. Người đang mở phần mềm thấy thay đổi sau khi tải lại trang.<br>Vào nhanh có hiệu lực 3 giờ mỗi lần và được ghi nhật ký. <a href="/super/staff#vao-nhanh" id="visitLink" hidden>Xem nhật ký vào nhanh</a></p>
       <div class="tw"><table class="t">
-        <thead><tr><th>Mã</th><th>Doanh nghiệp</th><th>Chủ doanh nghiệp</th><th class="n">Tài khoản</th><th>Dữ liệu cập nhật</th><th>Trạng thái</th><th>Xuất dữ liệu</th><th></th></tr></thead>
-        <tbody id="rows"><tr><td colspan="8" class="empty">Đang tải…</td></tr></tbody>
+        <thead><tr><th>Doanh nghiệp</th><th>Chủ doanh nghiệp</th><th>Tài khoản</th><th>Hoạt động gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody>
       </table></div>
     </section>
   </main>
@@ -33,19 +33,30 @@ import SuperTop from '../../components/SuperTop.astro';
       <div class="acts"><button class="btn" type="button" id="dCancel">Hủy</button><button class="btn p" id="dOk" type="submit">Lưu</button></div>
     </form>
   </dialog>
+  <dialog id="accDlg" aria-labelledby="aTitle">
+    <h3 id="aTitle"></h3>
+    <ul class="dn-l" id="aBody"></ul>
+    <p class="muted" style="font-size:13px;margin:10px 0 0">Thao tác là lần lưu dữ liệu, lập phiếu, tải tệp gần nhất. Lúc Superadmin vào nhanh không tính vào đây.</p>
+    <div class="acts"><button class="btn" type="button" id="aClose">Đóng</button></div>
+  </dialog>
 </Base>
 
 <script>
   import { api, esc, fmtTime, toast, bindPwToggles, genPassword, superMe, superCan, type SuperMe } from '../../lib/client';
 
-  type T = { id: number; code: string; name: string; status: string; note: string | null; created_at: string; accounts: number; owners: string | null; last_login_at: string | null; rev: number | null; data_updated_at: string | null; bytes: number | null; data_export: number };
+  type T = { id: number; code: string; name: string; status: string; note: string | null; created_at: string; accounts: number; owners: string | null; last_login_at: string | null; last_action_at: string | null; last_action_by: string | null; rev: number | null; data_updated_at: string | null; bytes: number | null; data_export: number };
   let LIST: T[] = [], ME: SuperMe;
   const can = (p: string) => superCan(ME, p);
   const $ = (id: string) => document.getElementById(id)!;
   const dlg = $('dlg') as HTMLDialogElement;
+  const accDlg = $('accDlg') as HTMLDialogElement;
+  $('aClose').addEventListener('click', () => accDlg.close());
   const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
 
   const pwField = (label: string) => `<div class="field"><label for="fPw">${label}</label><div class="pw"><input class="input" id="fPw" value="${genPassword()}" autocomplete="new-password" /><button type="button">Ẩn</button></div><small>Mật khẩu tạm đã tạo sẵn; chủ doanh nghiệp phải đổi ở lần đăng nhập đầu. Gửi cho họ qua kênh an toàn.</small></div>`;
+
+  const when = (s: string | null) => (s ? fmtTime(s) : '<span class="muted">Chưa có</span>');
+  type Acc = { email: string; name: string; role: string; status: string; is_owner: number; last_login_at: string | null; last_action_at: string | null; last_action: string | null };
 
   async function load() {
     const r = await api<{ tenants: T[] }>('/api/super/tenants');
@@ -60,15 +71,13 @@ import SuperTop from '../../components/SuperTop.astro';
       .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
     const rows = LIST.filter((t) => !q || (t.code + ' ' + t.name + ' ' + (t.owners || '')).toLowerCase().includes(q));
     $('rows').innerHTML = rows.length ? rows.map((t) => `<tr>
-      <td><b>${esc(t.code)}</b></td>
-      <td class="wrap-any">${esc(t.name)}${t.note ? `<br><small class="muted">${esc(t.note)}</small>` : ''}</td>
+      <td class="wrap-any dn-n"><b>${esc(t.code)}</b><br>${esc(t.name)}${t.note ? `<br><small class="muted">${esc(t.note)}</small>` : ''}</td>
       <td class="wrap-any">${t.owners ? esc(t.owners).replace(/@/g, '<wbr>@').replace(/, /g, ',<br>') : '<span class="muted">Chưa có</span>'}</td>
-      <td class="n">${t.accounts}${t.api_keys || t.api_calls ? `<br><small class="muted" title="API key đang hoạt động · số lần gọi API / MCP 30 ngày qua${t.api_last ? ' · dùng gần nhất ' + fmtTime(t.api_last) : ''}">API: ${t.api_keys} key · ${t.api_calls} lần/30 ngày</small>` : ''}</td>
-      <td class="muted">${fmtTime(t.data_updated_at)}${t.last_login_at ? `<br><small>Đăng nhập: ${fmtTime(t.last_login_at)}</small>` : ''}</td>
-      <td>${t.status === 'Active' ? '<span class="pill ok">Hoạt động</span>' : '<span class="pill bad">Tạm ngừng</span>'}</td>
-      <td><button type="button" class="sw" role="switch"${can('export') ? '' : ' disabled'} aria-checked="${!!t.data_export}" data-act="export" data-id="${t.id}" aria-label="Quyền xuất dữ liệu của ${esc(t.code)}"><i></i><span>${t.data_export ? 'Bật' : 'Tắt'}</span></button></td>
+      <td><button class="btn sm" data-act="accs" data-id="${t.id}" aria-label="Xem ${t.accounts} tài khoản của ${esc(t.code)}">${t.accounts} tài khoản</button>${t.api_keys || t.api_calls ? `<br><small class="muted" title="API key đang hoạt động · số lần gọi API / MCP 30 ngày qua${t.api_last ? ' · dùng gần nhất ' + fmtTime(t.api_last) : ''}">API: ${t.api_keys} key · ${t.api_calls} lần/30 ngày</small>` : ''}</td>
+      <td><dl class="dn-a"><dt>Đăng nhập</dt><dd>${when(t.last_login_at)}</dd><dt>Thao tác</dt><dd>${t.last_action_at ? fmtTime(t.last_action_at) : '<span class="muted">Chưa ghi nhận</span>'}${t.last_action_by && t.accounts > 1 ? `<small class="muted wrap-any">${esc(t.last_action_by)}</small>` : ''}</dd><dt>Dữ liệu đổi</dt><dd>${when(t.data_updated_at)}</dd></dl></td>
+      <td>${t.status === 'Active' ? '<span class="pill ok">Hoạt động</span>' : '<span class="pill bad">Tạm ngừng</span>'}<br><button type="button" class="sw" role="switch"${can('export') ? '' : ' disabled'} aria-checked="${!!t.data_export}" data-act="export" data-id="${t.id}" aria-label="Quyền xuất dữ liệu của ${esc(t.code)}"><i></i><span>Xuất dữ liệu: ${t.data_export ? 'bật' : 'tắt'}</span></button></td>
       <td class="n acts-cell">${t.status === 'Active' && can('enter') ? `<select class="input enter-sel" data-enter="${t.id}" aria-label="Vào nhanh doanh nghiệp ${esc(t.code)}"><option value="">Vào nhanh…</option><option value="dashboard">Bảng tổng quan</option><option value="receipts">Phiếu nhập</option><option value="outbounds">Phiếu xuất</option><option value="debt">Công nợ</option><option value="container">Lãi lỗ container</option><option value="audit">Nhật ký</option><option value="accounts">Nhân sự & tài khoản</option><option value="versions">Phiên bản dữ liệu</option></select>` : ''} ${can('edit') ? `<button class="btn sm" data-act="edit" data-id="${t.id}">Sửa</button>` : ''} ${can('password') ? `<button class="btn sm" data-act="owner" data-id="${t.id}">Mật khẩu chủ</button>` : ''} ${can('sample') ? `<button class="btn sm" data-act="sample" data-id="${t.id}">Dữ liệu mẫu</button>` : ''} ${!can('edit') ? '' : t.status === 'Active' ? `<button class="btn sm d" data-act="suspend" data-id="${t.id}">Tạm ngừng</button>` : `<button class="btn sm" data-act="resume" data-id="${t.id}">Mở lại</button>`}</td>
-    </tr>`).join('') : `<tr><td colspan="8" class="empty">${LIST.length ? 'Không có doanh nghiệp nào khớp.' : 'Bạn chưa được giao doanh nghiệp nào.'}</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="6" class="empty">${LIST.length ? 'Không có doanh nghiệp nào khớp.' : 'Bạn chưa được giao doanh nghiệp nào.'}</td></tr>`;
   }
 
   let onSubmit: (() => Promise<void>) | null = null;
@@ -115,7 +124,16 @@ import SuperTop from '../../components/SuperTop.astro';
     const t = LIST.find((x) => x.id === +b.dataset.id!);
     if (!t) return;
     const patch = (body: any) => api('/api/super/tenants/' + t.id, { method: 'PATCH', body });
-    if (b.dataset.act === 'edit') {
+    if (b.dataset.act === 'accs') {
+      b.disabled = true;
+      try {
+        const { accounts } = await api<{ accounts: Acc[] }>('/api/super/tenants/' + t.id + '/accounts');
+        $('aTitle').textContent = 'Tài khoản · ' + t.code;
+        $('aBody').innerHTML = accounts.map((a) => `<li><div class="wrap-any"><b>${esc(a.name || a.email)}</b>${a.status === 'Active' ? '' : ' <span class="pill bad">Đã khóa</span>'}<br><small class="muted">${esc([a.name ? a.email : '', a.role].filter(Boolean).join(' · '))}</small></div>
+          <dl class="dn-a"><dt>Đăng nhập</dt><dd>${when(a.last_login_at)}</dd><dt>Thao tác</dt><dd>${when(a.last_action_at)}${a.last_action ? `<small class="muted wrap-any">${esc(a.last_action)}</small>` : ''}</dd></dl></li>`).join('') || '<li class="muted">Chưa có tài khoản nào.</li>';
+        accDlg.showModal();
+      } catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); } finally { b.disabled = false; }
+    } else if (b.dataset.act === 'edit') {
       open('Sửa doanh nghiệp · ' + t.code, `
         <div class="field"><label for="fName">Tên doanh nghiệp</label><input class="input" id="fName" value="${esc(t.name)}" /></div>
         <div class="field"><label for="fNote">Ghi chú</label><input class="input" id="fNote" value="${esc(t.note || '')}" /></div>
@@ -160,7 +178,7 @@ import SuperTop from '../../components/SuperTop.astro';
     ME = await superMe();
     if (ME.mustChange) { // mật khẩu tạm: phải đổi xong mới dùng được
       changePw(); $('dTitle').textContent = 'Đặt mật khẩu của bạn trước khi bắt đầu'; $('dCancel').hidden = true; dlg.addEventListener('cancel', (e) => e.preventDefault());
-      $('rows').innerHTML = '<tr><td colspan="8" class="empty">Đổi mật khẩu để tiếp tục.</td></tr>'; return;
+      $('rows').innerHTML = '<tr><td colspan="6" class="empty">Đổi mật khẩu để tiếp tục.</td></tr>'; return;
     }
     $('no2fa').hidden = !!ME.twoFactor; $('visitLink').hidden = !ME.isOwner;
     const het = new URLSearchParams(location.search).get('het-phien');
@@ -171,6 +189,9 @@ import SuperTop from '../../components/SuperTop.astro';
 </script>
 
 <style is:global>
+  .dn-n{min-width:170px} .dn-a{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:13.5px} .dn-a dt{color:var(--muted);white-space:nowrap} .dn-a dd{margin:0;white-space:nowrap} .dn-a dd small{display:block;white-space:normal;max-width:220px}
+  .dn-l{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto} .dn-l li{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)} .dn-l li:last-child{border-bottom:0}
+  #accDlg{width:min(640px,calc(100vw - 32px));padding:22px;box-sizing:border-box} @media (max-width:560px){.dn-l li{grid-template-columns:1fr;gap:6px}}
   .sw{display:inline-flex;align-items:center;gap:8px;min-height:32px;border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
   .sw i{width:38px;height:22px;border-radius:99px;background:#8b8a99;position:relative;transition:background .15s}
   .sw i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}

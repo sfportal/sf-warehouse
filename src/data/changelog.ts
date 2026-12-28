@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.39.0',
+    date: '2026-12-28',
+    title: 'Superadmin xem lần đăng nhập và thao tác gần nhất của doanh nghiệp',
+    changes: [
+      'Danh sách doanh nghiệp hiện lần đăng nhập, lần thao tác và lần dữ liệu đổi gần nhất.',
+      'Bấm số tài khoản để xem từng người: đăng nhập lúc nào, thao tác gần nhất là gì. Lúc Superadmin vào nhanh không tính là thao tác của doanh nghiệp.',
+      'Bảng gọn lại, các nút không còn bị cắt ở mép phải.',
+    ],
+  },
+  {
     version: '2.38.0',
     date: '2026-12-28',
     title: 'Vào nhanh doanh nghiệp có hạn 3 giờ và có nhật ký riêng',

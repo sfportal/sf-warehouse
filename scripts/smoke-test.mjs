@@ -262,6 +262,12 @@ try {
     d1('execute', 'sf-warehouse', '--command', "UPDATE sessions SET expires_at = datetime('now', '-1 minute') WHERE via_super IS NOT NULL; UPDATE super_visits SET expires_at = datetime('now', '-1 minute') WHERE ended_at IS NULL");
     assert.equal((await get(vb)).status, 401); const p = await fetch(site + '/', { headers: { cookie: vb }, redirect: 'manual' }); assert.equal(p.status, 302); assert.equal(p.headers.get('location'), site + '/super?het-phien=VAOB'); assert.match(p.headers.get('set-cookie'), /Max-Age=0/);
     v = (await visits())[0]; assert.deepEqual([v.active, v.ended_at, v.timed_out], [0, null, 1]);
+    // Đăng nhập, thao tác gần nhất: chỉ tính tài khoản của doanh nghiệp, không tính lúc Superadmin vào nhanh
+    const dong = async () => (await J(await fetch(site + '/api/super/tenants', { headers: { cookie } }))).tenants.find((x) => x.id === a), tk = async () => (await J(await fetch(site + '/api/super/tenants/' + a + '/accounts', { headers: { cookie } }))).accounts;
+    let d = await dong(); assert.deepEqual([d.last_login_at, d.last_action_at], [null, null]);
+    const chu = (await post('/api/auth/login', { tenant: 'VAOA', email: 'chu@mau.vn', password: 'matkhau-123' })).headers.get('set-cookie').split(';')[0]; await J(await get(chu)); d = await dong(); assert.ok(d.last_login_at && !d.last_action_at, 'chỉ mở xem thì chưa có thao tác');
+    await J(await post('/api/rpc/mi_patch', { p_patch: { up: [{ c: 'customers', id: 'Cv2', r: { id: 'Cv2', code: 'C902', name: 'Khách 2', status: 'Active' }, was: [] }] } }, { cookie: chu })); await until('thao tác gần nhất', async () => (await dong()).last_action_at);
+    assert.equal((await dong()).last_action_by, 'chu@mau.vn'); assert.match((await tk())[0].last_action, /Tạo C902/); assert.equal((await fetch(site + '/api/super/tenants/' + a + '/accounts', { headers: { cookie: chu } })).status, 401);
     // Tự thoát; việc làm khi vào nhanh có trong nhật ký Superadmin
     const vc = await vao(a); await J(await post('/api/accounts', { email: 'nv@mau.vn', password: 'matkhau-123', owner: true }, { cookie: vc }), 201); await J(await post('/api/auth/logout', {}, { cookie: vc })); assert.equal((await get(vc)).status, 401);
     const D = await J(await fetch(site + '/api/super/staff', { headers: { cookie } })); assert.equal(D.visits[0].end_reason, 'Tự thoát'); assert.match(D.visits[0].work, /Tài khoản/); assert.ok(D.log.some((l) => l.action === 'Cấp tài khoản' && l.code === 'VAOA' && l.actor === 'super:chu@congty.vn'));
@@ -270,7 +276,7 @@ try {
     const nv = { name: 'Vào', email: 'vao@congty.vn', perms: ['enter'], allTenants: false, tenants: [a] }, { id: sid } = await J(await post('/api/super/staff', { ...nv, password: 'tamthoi123' }, { cookie }), 201);
     const c0 = (await post('/api/super/login', { email: nv.email, password: 'tamthoi123' })).headers.get('set-cookie').split(';')[0]; assert.equal((await post('/api/super/tenants/' + a + '/enter', {}, { cookie: c0 })).status, 403, 'mật khẩu tạm chưa đổi');
     const c1 = (await post('/api/super/password', { oldPassword: 'tamthoi123', newPassword: 'rieng12345' }, { cookie: c0 })).headers.get('set-cookie').split(';')[0], vd = await vao(a, c1);
-    assert.equal((await post('/api/apikeys', { name: 'lui' }, { cookie: vd })).status, 403); assert.equal((await post('/api/super/tenants/' + b + '/enter', {}, { cookie: c1 })).status, 404);
+    assert.equal((await post('/api/apikeys', { name: 'lui' }, { cookie: vd })).status, 403); assert.equal((await post('/api/super/tenants/' + b + '/enter', {}, { cookie: c1 })).status, 404); assert.equal((await fetch(site + '/api/super/tenants/' + b + '/accounts', { headers: { cookie: c1 } })).status, 404);
     const sua = async (x) => J(await fetch(site + '/api/super/staff/' + sid, { method: 'PATCH', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ ...nv, ...x }) }));
     await sua({ tenants: [b] }); await sua({}); assert.equal((await get(vd)).status, 401, 'cấp lại quyền thì phiên cũ không sống lại'); assert.equal((await visits())[0].end_reason, 'Owner rút quyền');
     await J(await fetch(site + '/api/super/staff/' + sid, { method: 'DELETE', headers: { cookie } }));
