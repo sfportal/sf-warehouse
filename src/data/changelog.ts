@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.43.0',
+    date: '2026-12-28',
+    title: 'Hướng dẫn, tìm kiếm và thao tác nhanh theo kịp phần thuế, kiểm kê',
+    changes: [
+      'Tìm kiếm ra đúng trang thuế, kiểm kê khi gõ theo việc: "8%", "hạn nộp", "số hóa đơn", "biên bản hủy". Tìm được phiếu kiểm kê theo số phiếu, lọc bằng "kk:".',
+      'Tìm kiếm không còn gợi ý trang mà vai trò không được mở.',
+      'Nút Tạo mới có thêm Phiếu kiểm kê.',
+      'Hướng dẫn từng bước trên màn hình có thêm hai bài: kiểm kê, thuế và tuân thủ.',
+      'Trang Hướng dẫn sử dụng có thêm phần Kiểm kê và hủy hàng, phần Thuế và tuân thủ. Hướng dẫn và quy trình theo ngành sửa theo mức tiền mặt 5 triệu đồng mỗi người bán mỗi ngày.',
+      'Menu Kiểm kê vẫn sáng khi đang mở một phiếu kiểm kê. Tên trang mới có bản tiếng Anh.',
+    ],
+  },
+  {
     version: '2.42.0',
     date: '2026-12-28',
     title: 'Chín công cụ thuế, kiểm kê theo LOT và hồ sơ hủy hàng',

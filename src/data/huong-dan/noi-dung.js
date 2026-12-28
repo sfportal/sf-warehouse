@@ -9,7 +9,7 @@ export const VAI = {
   tm: ['Thu mua', 'Thu mua', 'Lập phiếu nhập và chi phí đi kèm.'],
   kho: ['Thủ kho', 'Thủ kho', 'Giữ hàng thật khớp với số trên máy.'],
   kd: ['Kinh doanh', 'Kinh doanh', 'Lập phiếu xuất, theo dõi giao hàng.'],
-  kt: ['Kế toán', 'Kế toán', 'Ghi sổ, thu chi, đối chiếu công nợ.'],
+  kt: ['Kế toán', 'Kế toán', 'Ghi sổ, thu chi, đối chiếu công nợ, soát thuế.'],
   ht: ['Nhân viên thực địa', 'Vai trò hiện trường', 'Nhập phiếu và chụp chứng từ trên điện thoại.'],
 };
 
@@ -189,7 +189,7 @@ export function soan(g) {
       ['Xem còn nợ ai', 'Bảng xếp theo số còn nợ. Bấm vào tên để xem từng phiếu.', 'phai-tra', 'bang'],
       ['Bấm “Lập phiếu chi”', 'Bấm từ trang của người bán thì tên và số tiền tự điền.', 'phai-tra', 'lap'],
       ['Kiểm tra người nhận và số tiền', 'Số tiền mặc định là toàn bộ còn nợ, sửa được khi trả một phần.', 'phieu-chi', 'ai'],
-      ['Chọn hình thức, tài khoản', 'Trả tiền mặt thì phiếu nhập đòi thêm chứng từ thanh toán tiền mặt.', 'phieu-chi', 'cach'],
+      ['Chọn hình thức, tài khoản', 'Trả tiền mặt thì phiếu nhập đòi thêm chứng từ thanh toán tiền mặt. Mua của một người từ 5 triệu đồng trong ngày thì phần mềm nhắc chuyển khoản.', 'phieu-chi', 'cach'],
       ['Chọn phiếu cần trả rồi lưu', 'Không chọn phiếu nào thì tiền trừ vào phiếu cũ nhất trước.', 'phieu-chi', 'phieu'],
     ], xong: 'Số còn nợ giảm ngay. Phiếu chi không cần ghi sổ thêm.', loi: [['Lập sai phiếu chi?', 'Vào Công nợ › Phiếu thu / chi, bấm “Hủy phiếu” rồi lập lại. Phiếu hủy vẫn còn dấu vết.']] },
     { id: 'thu-tien', nhom: 'tien', t: 'Thu tiền khách', ai: ['kt', 'ql'], menu: 'Công nợ › Phải thu khách hàng', mo: 'Nhìn cột quá hạn trước, rồi mới tới số nợ lớn.', b: [
@@ -222,18 +222,58 @@ export function soan(g) {
       ['Đọc cảnh báo cột Kho hàng', 'Ghi rõ lô nào hết hạn, sản phẩm nào hết hạn giấy phép lưu hành.', 'tong-quan', 'canhbao'],
       ['Lô đã hết hạn thì tách ra và hủy', 'Lập phiếu hủy, ghi rõ lý do. Thuốc BVTV hết hạn phải xử lý theo quy định về chất thải nguy hại.', 'huy', 'dong'],
     ], xong: 'Không còn lô hết hạn nào nằm chung với hàng bán.', loi: [['Muốn bán lô sắp hết hạn trước?', 'Hiện phần mềm chưa tự làm. Hãy ưu tiên giao lô đó bằng tay và ghi chú trên phiếu.']] }] : []),
-    { id: 'kiem-ke', nhom: 'giu', t: 'Kiểm kê và sửa số lệch', ai: ['kho', 'ql'], menu: 'Tồn kho › Điều chỉnh tồn', mo: 'Nên làm mỗi tháng, hoặc mỗi tuần với hàng dễ hao.', b: [
+    { id: 'kiem-ke', nhom: 'giu', t: 'Kiểm kê và sửa số lệch', ai: ['kho', 'ql', 'kt'], menu: 'Hoàn & Hủy › Kiểm kê', mo: 'Nên làm mỗi tháng, hoặc mỗi tuần với hàng dễ hao. Phiếu kiểm kê chưa làm đổi tồn, duyệt xong mới lập phiếu xử lý.', b: [
       ['Ghi sổ hết phiếu trong ngày trước', 'Còn phiếu treo thì số trên máy chưa đúng để so.', 'danh-sach', 'loc'],
-      ['Mở phiếu điều chỉnh, ghi lý do', 'Ghi ai đếm, đếm lúc nào.', 'kiem-ke', 'lydo'],
-      ['Chọn loại và lô bị lệch', 'Thiếu thì chọn “Giảm tồn”, thừa thì chọn “Tăng tồn”. Mỗi lô một dòng.', 'kiem-ke', 'dong'],
+      ['Bấm “Lập phiếu kiểm kê”, chọn kho và ngày chốt', 'Phần mềm liệt kê từng lô còn tồn đến hết ngày chốt.', 'kiem-ke-ds', 'lap'],
+      ['Nhập số đếm được, chọn nguyên nhân cho lô lệch', 'Hao hụt, hỏng, mất hoặc ghi sổ nhầm. Chưa rõ thì chọn “Chưa rõ, chờ xử lý”.', 'kiem-ke', 'dong'],
       ['Gửi quản lý duyệt', 'Người đếm không nên tự duyệt phiếu của mình.', 'kiem-ke', 'gui'],
-    ], xong: 'Số trên máy khớp với số đếm.', loi: [['Lệch lặp lại nhiều lần ở một kho?', 'Xem Báo cáo › Sổ nhập xuất tồn để dò phiếu, rồi kiểm tra cân và người giao nhận.']] },
+      ['Bấm “Lập phiếu xử lý” sau khi duyệt', 'Hàng hỏng vào phiếu hủy, phần lệch còn lại vào phiếu điều chỉnh. Hai phiếu này ở dạng nháp, vẫn duyệt và ghi sổ như thường.', 'kiem-ke-duyet', 'xuly'],
+      ['In biên bản kiểm kê', 'Khung “Giấy tờ” có sẵn mẫu để thủ kho và kế toán ký.', 'kiem-ke-duyet', 'giay'],
+    ], xong: 'Số trên máy khớp với số đếm, có biên bản kèm theo.', loi: [['Đếm sai, muốn sửa lại?', 'Phiếu chờ duyệt thì bấm “Trả về đếm lại”.'], ['Lệch lặp lại nhiều lần ở một kho?', 'Xem Báo cáo › Sổ nhập xuất tồn để dò phiếu, rồi kiểm tra cân và người giao nhận.']] },
     { id: 'huy-hang', nhom: 'giu', t: 'Hủy hàng hỏng', ai: ['kho', 'ql'], menu: 'Hoàn & Hủy › Hủy hàng', mo: c([T, 'Dùng cho hàng rách, ướt, hết hạn.'], [1, 'Dùng cho hàng dập, thối, hao cân.']), b: [
       ['Ghi lý do hủy', 'Ô này bắt buộc.', 'huy', 'lydo'],
       ['Chọn đúng lô và số lượng', 'Phần mềm cho biết lô còn bao nhiêu.', 'huy', 'dong'],
-      ['Chụp ảnh hàng hỏng', 'Có ảnh và biên bản thì dễ giải trình.', 'huy', 'tep'],
+      ['Đính kèm giấy tờ và ảnh', 'Bốn giấy tờ: biên bản kiểm kê, biên bản xác định giá trị, quyết định hủy, biên bản hủy. Mẫu in có sẵn ở khung “In chứng từ” sau khi lưu phiếu. Thiếu thì phần mềm nhắc, không chặn.', 'huy', 'tep'],
       ['Gửi duyệt', 'Ghi sổ xong thì tồn giảm và giá trị hủy được tính vào chi phí.', 'huy', 'gui'],
     ], xong: 'Lô hỏng không còn trong số tồn bán được.', loi: [] },
+
+    /* ---------- Thuế ---------- */
+    { id: 'viec-thue', nhom: 'thue', t: 'Soát việc thuế cần làm', ai: ['kt', 'ql'], menu: 'Thuế & tuân thủ › Việc cần làm', mo: 'Phần mềm tự soát chứng từ của đơn vị và chỉ ra chỗ thiếu.', b: [
+      ['Đọc danh sách việc', 'Nhãn “Cần xử lý” làm trước, rồi tới “Cần bổ sung”.', 'thue', 'viec'],
+      ['Bấm “Mở” ở từng dòng', 'Tới đúng trang để sửa.', 'thue', 'viec'],
+      ['Xem hạn nộp sắp tới', 'Khung bên phải ghi còn bao nhiêu ngày.', 'thue', 'han'],
+    ], xong: 'Các dòng chuyển sang nhãn “Ổn”.', loi: [['Không thấy nhóm menu này?', 'Vai trò cần quyền Công nợ & thu chi, Phê duyệt hoặc Ghi sổ.']] },
+    { id: 'tien-mat', nhom: 'thue', t: 'Kiểm tra tiền mặt theo người bán', ai: ['kt', 'ql'], menu: 'Thuế & tuân thủ › Tiền mặt', mo: 'Mua của một người từ 5 triệu đồng trong một ngày mà trả tiền mặt thì chi phí có thể bị loại.', b: [
+      ['Chọn tháng cần xem', 'Phần mềm cộng mọi lần mua trong ngày của từng người.', 'tien-mat', 'loc'],
+      ['Xem dòng “Có rủi ro”', 'Bấm số phiếu để mở chứng từ. Kế toán quyết định cách xử lý khoản đã chi.', 'tien-mat', 'bang'],
+      ['Lần sau trả qua ngân hàng', 'Hộp “Lập phiếu chi” nhắc ngay khi chọn “Tiền mặt”.', 'phieu-chi', 'cach'],
+    ], xong: 'Biết rõ khoản nào có thể bị loại trước khi quyết toán.', loi: T ? [] : [['Người bán ở địa bàn khó khăn?', 'Tích “Nơi ở thuộc địa bàn khó khăn” trong hồ sơ nhà cung cấp. Miễn chuyển khoản chỉ áp dụng cho người bán trên bảng kê.']] },
+    { id: 'doi-thue', nhom: 'thue', t: 'Đổi thuế suất 8% sang 10%', ai: ['kt'], menu: 'Thuế & tuân thủ › Thuế suất', mo: 'Mức 8% áp dụng đến hết ngày 31/12/2026. Hàng giao ngày nào thì theo mức của ngày đó.', b: [
+      ['Kiểm tra danh sách sản phẩm', T ? 'Bỏ chọn mặt hàng không thuộc diện đổi. Hàng ở mức 5% hoặc không chịu thuế nằm ở bảng dưới.' : 'Nông sản đang ở mức 5% hoặc không chịu thuế nằm ở bảng dưới, không bị đổi.', 'thue-suat', 'bang'],
+      ['Bấm nút duyệt ở góc trên', 'Duyệt trước ngày 01/01/2027 thì đến ngày đó phần mềm tự đổi. Chứng từ đã lập giữ nguyên.', 'thue-suat', 'duyet'],
+    ], xong: 'Sản phẩm mang nhãn đã duyệt hoặc đã đổi.', loi: [['Hàng giao năm 2026 nhưng sang 2027 mới lập hóa đơn?', 'Vẫn lập theo mức 8%, vì tính theo ngày giao hàng. Lập trễ có thể bị phạt.']] },
+    { id: 'so-hoa-don', nhom: 'thue', t: 'Ghi số hóa đơn cho phiếu xuất', ai: ['kt'], menu: 'Thuế & tuân thủ › Hóa đơn', mo: 'Phần mềm chỉ ghi lại số hóa đơn, không phát hành hóa đơn điện tử.', b: [
+      ['Xem phiếu nào trễ', 'Bán trong nước lập trong ngày giao. Xuất khẩu chậm nhất ngày làm việc sau khi thông quan.', 'so-hoa-don', 'o'],
+      ['Nhập số và ngày lập', 'Lập hóa đơn trên phần mềm hóa đơn trước, rồi chép số vào đây.', 'so-hoa-don', 'bang'],
+      ['Bấm “Lưu số hóa đơn”', 'Số đã dùng cho phiếu khác thì phần mềm chặn.', 'so-hoa-don', 'luu'],
+    ], xong: 'Phiếu biến mất khỏi danh sách.', loi: [] },
+    { id: 'lich-thue', nhom: 'thue', t: 'Xem lịch nộp thuế', ai: ['kt', 'ql'], menu: 'Thuế & tuân thủ › Lịch nộp thuế', mo: 'Hạn trùng ngày nghỉ đã dời sang ngày làm việc kế tiếp.', b: [
+      ['Chọn khai theo quý hoặc theo tháng', 'Doanh thu năm trước không quá 50 tỷ thì được chọn khai theo quý.', 'lich-thue', 'ky'],
+      ['Xem hạn cả năm', 'Ô được tô là hạn gần nhất.', 'lich-thue', 'lich'],
+      ['Làm danh sách chuẩn bị', 'Khung bên phải cho biết còn phiếu nào chưa ghi sổ, chưa có số hóa đơn.', 'lich-thue', 'chuanbi'],
+    ], xong: 'Đủ chứng từ trước hạn.', loi: [] },
+    ...(T ? [] : [{ id: 'ho-so-bk', nhom: 'thue', t: 'Soát hồ sơ người bán trên Bảng kê 02', ai: ['kt'], menu: 'Thuế & tuân thủ › Hồ sơ Bảng kê 02', mo: 'Người bán thiếu giấy tờ thì chi phí mua hàng có thể bị loại.', b: [
+      ['Xem ai còn thiếu', 'Mỗi người có điểm theo căn cước, địa chỉ, giấy tờ đất, phiếu cân, thanh toán.', 'ho-so-bk', 'bang'],
+      ['Bấm “Hồ sơ” để bổ sung', 'Điền vào hồ sơ người bán, điểm tự cập nhật.', 'ho-so-bk', 'bang'],
+    ], xong: 'Người bán đủ điểm trước khi lập Bảng kê 02.', loi: [] }]),
+    ...(TC || H ? [{ id: 'hoan-thue', nhom: 'thue', t: 'Chuẩn bị hồ sơ hoàn thuế xuất khẩu', ai: ['kt'], menu: 'Thuế & tuân thủ › Hoàn thuế', mo: 'Trang này hiện khi đơn vị có hàng xuất khẩu.', b: [
+      ['Chọn quý', 'Ba ô phía trên cho biết thuế đầu vào, phần đã đủ hồ sơ và còn thiếu bao nhiêu để đủ 300 triệu.', 'hoan-thue', 'o'],
+      ['Mở container còn thiếu', 'Bấm tên container để xem thiếu giấy tờ nào.', 'hoan-thue', 'bang'],
+    ], xong: 'Container đủ giấy tờ được tính vào số đề nghị hoàn.', loi: [] }] : []),
+    { id: 'doanh-thu', nhom: 'thue', t: 'Theo dõi ngưỡng doanh thu', ai: ['kt', 'ql'], menu: 'Thuế & tuân thủ › Ngưỡng doanh thu', mo: 'Doanh thu cả năm quyết định thuế suất thu nhập doanh nghiệp.', b: [
+      ['Xem còn cách mốc bao xa', 'Các mốc 1, 3, 10 và 50 tỷ đồng.', 'doanh-thu', 'moc'],
+      ['Nhập doanh thu ngoài phần mềm', 'Lãi ngân hàng, thu nhập khác và tổng doanh thu năm trước theo báo cáo.', 'doanh-thu', 'ngoai'],
+    ], xong: 'Bảng thuế dự kiến tính theo số vừa nhập.', loi: [] },
 
     /* ---------- Xem số ---------- */
     { id: 'tong-quan', nhom: 'xem', t: 'Đọc Bảng tổng quan', ai: ['chu', 'ql', 'kt'], menu: 'Tổng quan › Bảng tổng quan', mo: 'Năm phút mỗi sáng là đủ.', b: [
@@ -265,7 +305,7 @@ export function soan(g) {
 
   return {
     id: g, ten: N.ten, hop: N.hop, chon: N.chon, viec, anh,
-    nhom: [['tl', 'Thiết lập ban đầu'], ['nhap', T ? 'Nhập hàng' : 'Thu mua, nhập kho'], ['xuong', 'Trong xưởng'], ['ban', 'Bán và giao hàng'], ['tien', 'Tiền và công nợ'], ['giu', 'Giữ kho'], ['xem', 'Xem số liệu']].filter(([k]) => viec.some((v) => v.nhom === k)),
+    nhom: [['tl', 'Thiết lập ban đầu'], ['nhap', T ? 'Nhập hàng' : 'Thu mua, nhập kho'], ['xuong', 'Trong xưởng'], ['ban', 'Bán và giao hàng'], ['tien', 'Tiền và công nợ'], ['giu', 'Giữ kho'], ['thue', 'Thuế và tuân thủ'], ['xem', 'Xem số liệu']].filter(([k]) => viec.some((v) => v.nhom === k)),
     // Luồng chính: vai trò, việc, kết quả, id việc
     luong: loc([
       ['ht', T ? 'Nhận hàng, chụp hóa đơn' : H ? 'Cân hàng thành viên giao' : M ? 'Cân nguyên liệu' : 'Cân hàng tại vườn', 'Phiếu nhập chờ duyệt', 'nhan-hang'],
@@ -293,11 +333,11 @@ export function soan(g) {
     // Việc theo vai trò: khi nào, làm gì, id việc
     vai: {
       chu: loc([['Lần đầu', 'Chọn ngành, loại hình', 'chon-nganh'], ['Lần đầu', 'Khai thông tin, cách duyệt phiếu', 'thong-tin'], ['Lần đầu', 'Cấp tài khoản cho nhân viên', 'tai-khoan'], ['Mỗi sáng', 'Đọc Bảng tổng quan', 'tong-quan'], (TC || H) && ['Sau mỗi chuyến', 'Xem lãi lỗ container', 'lai-lo'], H && ['Cuối vụ, cuối năm', 'Xem giao dịch với thành viên', 'thanh-vien']]),
-      ql: loc([['Mỗi sáng', 'Đọc cảnh báo', 'tong-quan'], ['Trong ngày', 'Duyệt phiếu chờ', 'duyet'], T && ['Mỗi sáng', 'Canh hạn dùng', 'han-dung'], ['Mỗi tuần', 'Xem nợ quá hạn', 'thu-tien'], ['Cuối tháng', 'Duyệt phiếu kiểm kê', 'kiem-ke']]),
+      ql: loc([['Mỗi sáng', 'Đọc cảnh báo', 'tong-quan'], ['Trong ngày', 'Duyệt phiếu chờ', 'duyet'], T && ['Mỗi sáng', 'Canh hạn dùng', 'han-dung'], ['Mỗi tuần', 'Xem nợ quá hạn', 'thu-tien'], ['Cuối tháng', 'Duyệt phiếu kiểm kê', 'kiem-ke'], ['Mỗi tuần', 'Soát việc thuế cần làm', 'viec-thue']]),
       tm: loc([['Khi mua hàng', T ? 'Lập phiếu nhập' : 'Cân hàng, gửi phiếu', T ? 'phieu-nhap' : 'nhan-hang'], !T && ['Khi mua có hóa đơn, nhập bù', 'Lập phiếu nhập trên máy tính', 'phieu-nhap'], ['Sau khi phiếu ghi sổ', 'Cộng tiền xe, bốc xếp', 'chi-phi']]),
       kho: loc([['Khi hàng về', 'Lập phiếu nhập', 'phieu-nhap'], M && ['Mỗi mẻ', 'Xuất nguyên liệu cho xưởng', 'xuat-xuong'], M && ['Xong mẻ', 'Nhập thành phẩm', 'thanh-pham'], ['Khi soạn hàng', 'Tìm lô, xem vị trí', 'xem-ton'], ['Khi xe đi', 'In phiếu, cập nhật giao hàng', 'giao-hang'], T && ['Mỗi sáng', 'Canh hạn dùng', 'han-dung'], ['Khi có hàng hỏng', 'Lập phiếu hủy', 'huy-hang'], ['Cuối tháng', 'Kiểm kê', 'kiem-ke']]),
       kd: loc([['Trước khi nhận đơn', 'Xem còn hàng không', 'xem-ton'], ['Khi có đơn', 'Lập phiếu xuất', 'phieu-xuat'], ['Khi giao', 'Theo dõi giao hàng', 'giao-hang'], (TC || H) && ['Trước khi xe chạy', 'Soát hồ sơ xuất khẩu', 'xuat-khau'], ['Khi khách trả', 'Lập phiếu hoàn', 'tra-hang']]),
-      kt: loc([['Trong ngày', 'Ghi sổ phiếu đã duyệt', 'duyet'], ['Khi trả tiền', 'Lập phiếu chi', 'tra-tien'], ['Khi tiền về', 'Lập phiếu thu', 'thu-tien'], !T && ['Cuối tháng', 'Lập Bảng kê 02', 'bang-ke'], ['Cuối tháng', 'Chốt Sổ nhập xuất tồn', 'so-kho'], M && ['Xong mẻ', 'Tính giá thành phẩm', 'thanh-pham'], H && ['Cuối vụ, cuối năm', 'Đối chiếu từng thành viên', 'thanh-vien']]),
+      kt: loc([['Trong ngày', 'Ghi sổ phiếu đã duyệt', 'duyet'], ['Khi trả tiền', 'Lập phiếu chi', 'tra-tien'], ['Khi tiền về', 'Lập phiếu thu', 'thu-tien'], !T && ['Cuối tháng', 'Lập Bảng kê 02', 'bang-ke'], ['Trong ngày', 'Ghi số hóa đơn cho phiếu xuất', 'so-hoa-don'], ['Mỗi tuần', 'Soát việc thuế cần làm', 'viec-thue'], !T && ['Cuối tháng', 'Soát hồ sơ người bán', 'ho-so-bk'], ['Cuối tháng', 'Chốt Sổ nhập xuất tồn', 'so-kho'], ['Trước hạn khai', 'Xem lịch nộp thuế', 'lich-thue'], M && ['Xong mẻ', 'Tính giá thành phẩm', 'thanh-pham'], H && ['Cuối vụ, cuối năm', 'Đối chiếu từng thành viên', 'thanh-vien']]),
       ht: loc([['Khi nhận hàng', T ? 'Nhận hàng, chụp hóa đơn' : 'Cân hàng, chụp phiếu cân', 'nhan-hang'], ['Khi giao hàng', 'Lập phiếu, lấy chữ ký', 'ban-dt'], ['Cuối ngày', 'Bổ sung ảnh còn thiếu', 'phieu-cua-toi']]),
     },
   };

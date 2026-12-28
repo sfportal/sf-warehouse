@@ -48,7 +48,7 @@ function vOne(c){
 }
 const vCount=r=>'<div data-vi>'+(!sees()?empty('Vai trò của bạn không xem được phiếu kiểm kê','Cần quyền lập phiếu điều chỉnh, phiếu hủy hoặc phê duyệt.'):r[1]?(byId(r[1])?vOne(byId(r[1])):empty('Không tìm thấy phiếu kiểm kê','')):vList2())+'</div>';
 (NAV.find(g=>g.h==='Hoàn & Hủy')||NAV[0]).i.push(['count','Kiểm kê','check']);
-const _view=view; view=function(r){ return r[0]==='count'?vCount(r):_view(r); };
+const _view=view; view=function(r){ return r[0]==='count'?'<div data-vi>'+vCount(r)+'</div>':_view(r); };
 const _titleOf=titleOf; titleOf=function(){ return ROUTE[0]==='count'?'Kiểm kê':_titleOf(); };
 const _nav=navHtml; navHtml=function(){ const g=NAV.find(x=>x.i.some(i=>i[0]==='count')); if(!g||sees()) return _nav.apply(this,arguments); const k=g.i; g.i=k.filter(x=>x[0]!=='count'); try{ return _nav.apply(this,arguments); } finally{ g.i=k; } };
 
@@ -75,5 +75,7 @@ Object.assign(ACT,{
     if(A.length){ if(can('create_adjust')){ const p={date:c.date,warehouseId:c.warehouseId,reason:'Chênh lệch kiểm kê '+c.no,countId:c.id,lines:A.map(l=>({adj:'qty',productId:l.productId,lot:l.lot,delta:diff(l),unit:l.unit,note:CAUSE[l.cause][0]+(l.note?': '+l.note:'')}))}; p.lines.forEach(l=>mapAdj(l,p)); const z=createDoc(S,'adjustments',p,me().name); c.adjId=z.id; made.push(z.no); } else skip.push('phiếu điều chỉnh'); }
     if(made.length) aud('Lập phiếu xử lý kiểm kê',c.no,'',made.join(', '),''); toast((made.length?'Đã lập '+made.join(', ')+' ở dạng nháp. ':'')+(skip.length?'Bạn chưa có quyền lập '+skip.join(', ')+'.':''),!made.length); commit(); },
 });
-window.COUNTS={bookLines,diff,needs,left,CAUSE,byId};
+// Tên trang, nút của Kiểm kê và Thuế & tuân thủ khi dùng giao diện tiếng Anh. Nội dung hai phần này giữ tiếng Việt (data-vi).
+Object.assign(I18N_EN,{'Kiểm kê':'Stocktake','Phiếu kiểm kê':'Stocktake sheet','Lập phiếu kiểm kê':'New stocktake','Thuế & tuân thủ':'Tax & compliance','Việc cần làm':'To do','Tiền mặt':'Cash','Thuế suất':'VAT rates','Hóa đơn':'Invoices','Lịch nộp thuế':'Tax calendar','Hồ sơ Bảng kê 02':'Form 02 records','Hoàn thuế':'VAT refund','Ngưỡng doanh thu':'Revenue thresholds','Quy định mới':'New regulations','Cẩm nang':'Handbook','Ghi số hóa đơn cho phiếu xuất':'Enter invoice numbers','Duyệt đổi thuế suất 8% sang 10%':'Approve VAT change from 8% to 10%','Kiểm kê từng bước':'Stocktake step by step','Kiểm tra thuế trong tháng':'Monthly tax check'});
+window.COUNTS={list:L,make,sees,state:c=>stage(c),ST,wName,bookLines,diff,needs,left,CAUSE,byId};
 })();

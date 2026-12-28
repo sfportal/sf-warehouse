@@ -7,6 +7,7 @@ const quick=()=>{
   if(can('create_cost')) it.push('<a href="#/doc/costs/new">'+ico('coin')+(FM()?'Chi phí mua hàng / bán hàng':'Chi phí thu mua / bán hàng')+'</a>');
   if(can('create_outbound')) it.push('<a href="#/doc/outbounds/new">'+ico('out')+(FM()?'Phiếu xuất (bán hàng)':'Phiếu xuất (bán, xuất container)')+'</a>');
   if(can('create_disposal')) it.push('<a href="#/doc/disposals/new">'+ico('trash')+'Phiếu hủy / chênh lệch cân</a>');
+  if(window.COUNTS&&COUNTS.make()) it.push('<button data-act="ctNew">'+ico('check')+'Phiếu kiểm kê</button>');
   if(can('debt')||can('post')) it.push('<hr><button data-act="payNew" data-a="PAY">'+ico('coin')+'Phiếu chi (trả nhà cung cấp)</button><button data-act="payNew" data-a="RECEIPT">'+ico('coin')+'Phiếu thu (khách trả tiền)</button>');
   return it.length?'<details class="qk"><summary class="btn p">'+ico('plus')+'<span class="lbl">Tạo mới</span></summary><div class="qk-menu" role="menu">'+it.join('')+'</div></details>':'';
 };
