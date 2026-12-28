@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.41.0',
+    date: '2026-12-28',
+    title: 'Trang Thuế & tuân thủ theo ngành, nhắc đúng ngưỡng 5 triệu đồng',
+    changes: [
+      'Trang mới Thuế & tuân thủ: tự kiểm trên chứng từ của đơn vị, hạn nộp năm 2027 theo quý hoặc theo tháng, quy định mới và cẩm nang theo ngành.',
+      'Cảnh báo tiền mặt đổi từ 20 triệu mỗi phiếu sang 5 triệu đồng mỗi người bán mỗi ngày. Hộp Lập phiếu chi báo ngay khi chọn Tiền mặt.',
+      'Hồ sơ nhà cung cấp có mục "Nơi ở thuộc địa bàn khó khăn" để không nhắc các khoản được phép trả tiền mặt.',
+      'Nhắc sản phẩm còn ghi thuế 8%. Từ 01/01/2027 có nút đổi sang 10%, không đụng tới phân bón, thuốc BVTV.',
+      'Nhắc phiếu giao tháng 12/2026 chưa có số hóa đơn, phiếu hủy chưa có người phê duyệt, hạn nộp trong 7 ngày tới.',
+      'Phiếu xuất bán trong nước của ngành nông sản có thêm ô Số hóa đơn GTGT.',
+    ],
+  },
+  {
     version: '2.40.0',
     date: '2026-12-28',
     title: 'Superadmin chỉnh sửa doanh nghiệp trong một hộp, ngành nghề cố định',

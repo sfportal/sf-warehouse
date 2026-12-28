@@ -65,7 +65,7 @@ function ledgerOf(party,id){
   const total=docs.reduce((s,x)=>s+x.amt,0), paid=ps.reduce((s,p)=>s+(+p.amount||0),0);
   return {docs,ps,total,paid,bal:total-paid,overdue:docs.filter(x=>x.overdue).reduce((s,x)=>s+x.rem,0),credit};
 }
-window.DEBT={ledgerOf,rcAmt,obAmt,isBk,openPay:(t,p)=>openPay(t,p),partyName:p=>partyName(p)};
+window.DEBT={ledgerOf,rcAmt,obAmt,isBk,supIsPerson,openPay:(t,p)=>openPay(t,p),partyName:p=>partyName(p)};
 
 /* ---- Giao diện chung ---- */
 const kpi=(l,v,sub,cls)=>'<div class="panel" style="padding:14px 16px"><div class="hint">'+l+'</div><div style="font-size:22px;font-weight:700;margin-top:4px'+(cls==='bad'?';color:var(--bad)':'')+'">'+v+'</div>'+(sub?'<div class="hint">'+sub+'</div>':'')+'</div>';
@@ -311,7 +311,7 @@ const _fOutbound=fOutbound;
 fOutbound=function(){
   const d=ED.doc;
   const cont=!INP()||d.containerNo||d.sealNo||+d.weighDiff;
-  const extra=(cont?fIn('Số container','h.containerNo',d.containerNo||'','text',{ph:'VD: TGHU 812345-6'})+fIn('Số seal','h.sealNo',d.sealNo||'')+fIn('Chênh lệch cân (kg)','h.weighDiff',d.weighDiff||'','number',{ph:'Cân khách thấp hơn cân kho'}):fIn('Số hóa đơn GTGT','h.vatNo',d.vatNo||'','text',{ph:'Hóa đơn xuất cho khách'}))+fIn('Hạn thanh toán','h.dueDate',d.dueDate||'','date');
+  const extra=(cont?fIn('Số container','h.containerNo',d.containerNo||'','text',{ph:'VD: TGHU 812345-6'})+fIn('Số seal','h.sealNo',d.sealNo||'')+fIn('Chênh lệch cân (kg)','h.weighDiff',d.weighDiff||'','number',{ph:'Cân khách thấp hơn cân kho'})+((cus(d.customerId)||{}).kind!=='Xuất khẩu'?fIn('Số hóa đơn GTGT','h.vatNo',d.vatNo||'','text',{ph:'Hóa đơn xuất cho khách'}):''):fIn('Số hóa đơn GTGT','h.vatNo',d.vatNo||'','text',{ph:'Hóa đơn xuất cho khách'}))+fIn('Hạn thanh toán','h.dueDate',d.dueDate||'','date');
   let html=injectHead(_fOutbound(),extra);
   const tq=d.lines.reduce((s,l)=>s+(+l.qty||0),0), tv=obAmt(d);
   html+='<div class="panel mt"><div class="ph"><h2>Giá bán & doanh thu</h2><span class="hint">Giá bán dùng để tính công nợ phải thu và lãi lỗ; không ảnh hưởng giá vốn FIFO.</span></div><div class="tw"><table class="t"><thead><tr><th>Sản phẩm</th><th class="n">Số lượng</th><th>Đơn giá bán (đ)</th><th class="n">Thành tiền</th></tr></thead><tbody>'

@@ -100,7 +100,7 @@ export const NO = {
         must: 'Đối tượng, ngày, số tiền, hình thức', nice: 'Chọn chứng từ, nội dung, tài khoản', auto: 'Trừ nợ, đánh số PT hoặc PC, tính phần ứng trước',
         paper: [['Người trả', 'Khách mẫu B'], ['Số tiền', '15.000.000 đ'], ['Trả cho phiếu', 'Cũ trước'], ['Người thu ký', 'Có']], eod: 'Tiền mặt trong két phải bằng tổng phiếu thu trừ phiếu chi trong ngày.' },
       ql: { who: 'Quản lý, chủ doanh nghiệp', where: 'Trên máy tính, Phiếu thu / chi', scr: desk('Phiếu thu / chi', { tb: [['Số phiếu', 'Đối tượng', 'Số tiền', 'Hình thức'], ['PT0012', 'Khách mẫu B', '+15.000.000', 'Chuyển khoản'], ['PC0031', 'Nhà cung cấp mẫu B', '-40.000.000', 'Chuyển khoản'], ['PC0032', 'Nhà cung cấp mẫu C', '-22.000.000', '~Tiền mặt']] }),
-        watch: 'Phiếu chi tiền mặt từ 20 triệu, phiếu bị hủy', setup: 'Chỉ cấp quyền “Công nợ & thu chi” cho người giữ sổ', care: 'Phiếu thu, phiếu chi có hiệu lực ngay khi lưu, chưa qua bước duyệt' },
+        watch: 'Phiếu chi tiền mặt vượt ngưỡng 5 triệu đồng một ngày, phiếu bị hủy', setup: 'Chỉ cấp quyền “Công nợ & thu chi” cho người giữ sổ', care: 'Phiếu thu, phiếu chi có hiệu lực ngay khi lưu, chưa qua bước duyệt' },
       ext: ['duyetchi', 'uyquyen', 'dongtien'] },
     { t: 'Khớp với tài khoản ngân hàng', pic: ['nganhang'], d: 'Nếu nối SePay, tiền vào ra tài khoản sẽ hiện trong mục Giao dịch ngân hàng. Phần mềm gợi ý khách hoặc nhà cung cấp, kế toán xem rồi bấm tạo phiếu.',
       dl: [['Dựa vào đâu', 'Số chứng từ, mã khách, số tài khoản, tên, hoặc số tiền vừa khớp với một phiếu còn nợ.'], ['Chưa nối SePay', 'Mở sao kê rồi lập phiếu thu, phiếu chi bằng tay như bước trước.']],

@@ -558,3 +558,29 @@ body.fd-on .sync-bar{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
 :root[data-app="field"] :is(.side,.burger,.qk,.hb,.help-btn,.sx-btn,#tour-offer){display:none}
 /* Trang hiện trường không tải phần ký số nên không có nút gửi sang Ký số. */
 [data-app=field] [data-act=docPdf][data-c$="|sign"],[data-app=field] [data-act=bkPdf][data-a=sign]{display:none}
+
+/* Thuế & tuân thủ */
+:root .tx-tabs{flex-wrap:nowrap;overflow-x:auto} :root .tx-tabs a{white-space:nowrap}
+:root .tabs a{padding:9px 14px;font-weight:600;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+:root .tabs a.on{color:var(--blue);border-color:var(--blue)}
+:root .tx-g{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+:root .tx-l{padding:4px 18px}
+:root .tx-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line-2)}
+:root .tx-row:last-child{border-bottom:0}
+:root .tx-row>.pill{flex:none;white-space:nowrap}
+:root .tx-l>.tx-row:not(.tx-d)>.pill{width:104px;justify-content:center}
+:root .tx-b{flex:1;min-width:0} :root .tx-b b{font-weight:600;line-height:1.4} :root .tx-b p{margin:3px 0 0;font-size:13px;color:var(--muted);line-height:1.5}
+:root .tx-a{display:flex;gap:6px;flex:none}
+:root .tx-row time{flex:none;width:88px;font-weight:600;font-variant-numeric:tabular-nums}
+:root .tx-f{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:0 18px 16px}
+:root .tx-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+:root .tx-card{padding:18px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+:root .tx-card h2{margin:0;font-size:16px;line-height:1.35} :root .tx-card p{margin:0;line-height:1.55}
+:root .tx-card ul{margin:0;padding-left:18px;line-height:1.5} :root .tx-card li+li{margin-top:4px}
+:root .tx-card footer{margin-top:auto;padding-top:6px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+:root .tx-guide{margin-bottom:16px} :root .tx-t td{white-space:normal;vertical-align:top} :root .tx-t td:nth-child(2){min-width:110px}
+:root .tx-ol{margin:0;padding:14px 18px 16px 38px;line-height:1.55} :root .tx-ol li+li{margin-top:8px}
+:root .tx-note{margin:16px 0 0}
+@media (max-width:1000px){:root .tx-g{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){:root .tx-l>.tx-row:not(.tx-d){flex-wrap:wrap} :root .tx-row:not(.tx-d) .tx-b{order:3;flex-basis:100%} :root .tx-a{margin-left:auto} :root .tx-cards{grid-template-columns:minmax(0,1fr)}
+  :root .tx-t thead{display:none} :root .tx-t tr{display:block;padding:10px 0;border-bottom:1px solid var(--line-2)} :root .tx-t td{display:block;border:0;padding:2px 16px}}

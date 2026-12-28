@@ -2,7 +2,7 @@
  * danh mục, quản trị, công cụ (ít dùng) xuống cuối. Các script khác vẫn thêm mục theo tên nhóm; ở đây chỉ xếp lại trước khi vẽ menu. */
 (function(){
 const LAYOUT=[
-  ['Tổng quan',null,['dashboard','field','archive','setup']],
+  ['Tổng quan',null,['dashboard','field','tax','archive','setup']],
   ['Nhập kho','in',['list/receipts','list/costs','import/in']],
   ['Xuất kho','out',['list/outbounds','ops/delivery','ops/export','import/out']],
   ['Hoàn & Hủy','undo',['list/returns','list/disposals']],
@@ -34,10 +34,10 @@ function sortNav(){
 // Script cũ tìm nhóm 'Kho hàng' theo tên: giữ tương thích bằng cách sắp ngay bây giờ và trước mỗi lần vẽ menu
 sortNav();
 // Vai trò không được nhận phiếu thu chi: ẩn các trang tính từ phiếu thu chi (số liệu sẽ sai).
-const MONEY=['debt/payable','debt/receivable','debt/payments','debt/bank','debt/container','debt/sup','debt/cus'];
+const MONEY=['debt/payable','debt/receivable','debt/payments','debt/bank','debt/container','debt/sup','debt/cus','tax'];
 const _nav=navHtml; navHtml=function(){ sortNav(); if(SCOPE.pay) return _nav.apply(this,arguments);
   const all=NAV.slice(), it=all.map(g=>g.i); all.forEach(g=>{ g.i=g.i.filter(x=>!MONEY.includes(x[0])); }); NAV.length=0; all.filter(g=>g.i.length).forEach(g=>NAV.push(g));
   try{ return _nav.apply(this,arguments); } finally{ all.forEach((g,i)=>{ g.i=it[i]; }); NAV.length=0; all.forEach(g=>NAV.push(g)); } };
-const _view=view; view=function(r){ return !SCOPE.pay&&MONEY.includes(r[0]+'/'+r[1])?empty('Vai trò của bạn không xem được công nợ và thu chi','Cần quyền Công nợ & thu chi, Phê duyệt hoặc Ghi sổ.'):_view(r); };
+const _view=view; view=function(r){ return !SCOPE.pay&&MONEY.includes(r[0]==='tax'?'tax':r[0]+'/'+r[1])?empty('Vai trò của bạn không xem được công nợ và thu chi','Cần quyền Công nợ & thu chi, Phê duyệt hoặc Ghi sổ.'):_view(r); };
 window.SF_NAV_SORT=sortNav;
 })();

@@ -30,7 +30,7 @@ function trText(s){
 }
 function applyLang(root){
   if(!root||typeof document==='undefined') return;
-  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{ const p=n.parentNode&&n.parentNode.nodeName; return (p==='SCRIPT'||p==='STYLE'||p==='TEXTAREA'||!/\S/.test(n.nodeValue))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT; }});
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{ const p=n.parentNode&&n.parentNode.nodeName; return (p==='SCRIPT'||p==='STYLE'||p==='TEXTAREA'||!/\S/.test(n.nodeValue)||(LANG==='en'&&n.parentElement&&n.parentElement.closest('[data-vi]')))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT; }});
   const nodes=[]; while(w.nextNode()) nodes.push(w.currentNode);
   nodes.forEach(n=>{ const v=trText(n.nodeValue); if(v!==n.nodeValue) n.nodeValue=v; });
   root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>['placeholder','title','aria-label'].forEach(a=>{ const v=el.getAttribute(a); if(v){ const t=trText(v); if(t!==v) el.setAttribute(a,t); } }));
@@ -2035,7 +2035,7 @@ function seedBig(S0){
   const mkP=(id,code,name,cat,unit,spec,vat,min,alt,f,wv,wu)=>({id,code,name,category:cat,unit,spec,vat,minStock:min,altUnit:alt||'',altFactor:f||'',weightVal:wv===undefined?'':wv,weightUnit:wu||'Kg',weightKg:wv?r6(wv*({Kg:1,g:0.001,'Tấn':1000}[wu||'Kg'])):'',trackLot:true,trackFifo:true,status:'Active',createdBy:'Hệ thống',createdAt:now,kind:'',alias:'',defSupplier:''});
   const NP=[mkP('P5','SP005','Nước ngọt Cola 330ml','Đồ uống','Lon','Lon 330ml','10%',480,'Thùng',24,0.35),mkP('P6','SP006','Mì gói Hảo Hảo','Thực phẩm khô','Gói','Gói 75g','8%',500,'Thùng',30,0.075),
     mkP('P7','SP007','Sữa đặc Ông Thọ','Thực phẩm khô','Hộp','Hộp 380g','8%',240,'Thùng',48,0.4),mkP('P8','SP008','Muối tinh i-ốt','Đường & Gia vị','Kg','Gói 1kg','KCT',200,'Bao',25),
-    mkP('P9','SP009','Phân bón NPK 16-16-8','Hóa chất','Kg','Bao 50kg','KKKNT',500,'Bao',50),mkP('P10','SP010','Nước mắm 584 Nhĩ','Đồ uống','Chai','Chai 500ml','8%',240,'Thùng',12,0.55),
+    mkP('P9','SP009','Phân bón NPK 16-16-8','Hóa chất','Kg','Bao 50kg','5%',500,'Bao',50),mkP('P10','SP010','Nước mắm 584 Nhĩ','Đồ uống','Chai','Chai 500ml','8%',240,'Thùng',12,0.55),
     mkP('P11','SP011','Dầu nhớt động cơ 1L','Hóa chất','Lít','Chai 1L','10%',120,'Thùng',12,0.9),mkP('P12','SP012','Thùng carton 40x30x30','Bao bì','Cái','Bó 50 cái','10%',300,'Bó',50,0.4),
     mkP('P13','SP013','Cà phê rang xay','Nông sản','Kg','Bao 20kg','5%',100,'Bao',20),mkP('P14','SP014','Đường phèn','Đường & Gia vị','Kg','Bao 30kg','5%',150,'Bao',30),
     mkP('P15','SP015','Hạt điều rang muối','Nông sản','Kg','Thùng 10kg','5%',80,'Thùng',10),mkP('P16','SP016','Trà xanh túi lọc','Đồ uống','Hộp','Hộp 25 túi','8%',200,'Thùng',40,0.06)];
