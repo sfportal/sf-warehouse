@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.37.0',
+    date: '2026-12-28',
+    title: 'Superadmin đăng nhập hai lớp, chặn nhập sai theo từng mạng',
+    changes: [
+      'Superadmin bật được xác thực hai lớp bằng ứng dụng trên điện thoại, có 8 mã dự phòng. Owner gỡ được cho nhân sự mất điện thoại.',
+      'Superadmin đăng xuất thì mọi doanh nghiệp đã vào từ máy đó cũng đóng ngay; thêm nút đăng xuất mọi máy.',
+      'Đăng nhập sai 5 lần chỉ chặn mạng đang nhập sai trong 15 phút, người ngoài không khóa được tài khoản của bạn nữa.',
+      'Tệp tải lên được kiểm nội dung thật: chỉ nhận ảnh và PDF, dù tên hay loại tệp khai khác.',
+    ],
+  },
+  {
     version: '2.36.0',
     date: '2026-12-28',
     title: 'Đủ việc hiện trường: giao, trả, báo hỏng, xuất xưởng',

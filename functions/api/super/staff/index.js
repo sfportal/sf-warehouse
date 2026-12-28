@@ -4,12 +4,13 @@
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail } from '../../../_lib/auth.js';
 import { handle, HttpErr, logAccount } from '../../../_lib/admin.js';
 import { SUPER_PERMS, SUPER_SHORT, parsePerms } from '../../../_lib/super.js';
+import { lockedSql } from '../../../_lib/login-limit.js';
 import { cleanStaff, staffNote, tenantStmts } from '../../../_lib/super-staff.js';
 
 export const onRequestGet = handle(async ({ env }) => {
   const db = env.DB;
   const [a, st, t, log] = await db.batch([
-    db.prepare("SELECT id, email, name, status, is_owner, perms, all_tenants, must_change, last_login_at, created_at, created_by, (locked_until > datetime('now')) AS temp_locked FROM super_accounts ORDER BY is_owner DESC, id"),
+    db.prepare(`SELECT id, email, name, status, is_owner, perms, all_tenants, must_change, totp_on, last_login_at, created_at, created_by, ${lockedSql("'s:' || lower(email)")} AS temp_locked FROM super_accounts ORDER BY is_owner DESC, id`),
     db.prepare('SELECT account_id, tenant_id FROM super_tenants'),
     db.prepare('SELECT id, code, name FROM tenants ORDER BY id'),
     db.prepare("SELECT l.at, l.actor, l.target, l.action, l.detail, t.code FROM account_log l LEFT JOIN tenants t ON t.id = l.tenant_id WHERE l.actor LIKE 'super:%' ORDER BY l.id DESC LIMIT 100"),

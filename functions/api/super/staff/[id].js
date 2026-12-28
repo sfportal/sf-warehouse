@@ -1,9 +1,11 @@
 // PATCH  /api/super/staff/:id {name, perms, allTenants, tenants} | {status:'Active'|'Locked'} | {password}
+//        {twoFactor:false} gỡ xác thực hai lớp cho nhân sự mất điện thoại
 // DELETE /api/super/staff/:id
 // Chỉ Owner (middleware). Không đụng được tài khoản Owner. Quyền mới có hiệu lực ngay ở lần gọi kế tiếp, kể cả phiên đang mở trong doanh nghiệp.
 import { json, readJson, hashPassword, passwordProblem } from '../../../_lib/auth.js';
 import { handle, HttpErr, logAccount } from '../../../_lib/admin.js';
 import { dropSuper } from '../../../_lib/alerts.js';
+import { clearTries, superWho } from '../../../_lib/login-limit.js';
 import { cleanStaff, staffNote, tenantStmts } from '../../../_lib/super-staff.js';
 
 async function target(context) {
@@ -24,9 +26,13 @@ export const onRequestPatch = handle(async (context) => {
   if (!b) throw new HttpErr(400, 'Dữ liệu không hợp lệ.');
   if (b.password !== undefined) {
     const p = passwordProblem(b.password); if (p) throw new HttpErr(400, p);
-    await db.batch([db.prepare("UPDATE super_accounts SET pass_hash = ?, must_change = 1, failed_count = 0, locked_until = NULL, updated_at = datetime('now') WHERE id = ?").bind(await hashPassword(b.password), a.id), ...signOut(db, a)]);
+    await db.batch([db.prepare("UPDATE super_accounts SET pass_hash = ?, must_change = 1, updated_at = datetime('now') WHERE id = ?").bind(await hashPassword(b.password), a.id), clearTries(db, superWho(a.email.toLowerCase())), ...signOut(db, a)]);
     await dropSuper(db, { accountId: a.id });
     await logAccount(db, null, by, a.email, 'Đặt lại mật khẩu Superadmin', '');
+  } else if (b.twoFactor === false) { // nhân sự mất điện thoại và hết mã dự phòng
+    await db.batch([db.prepare("UPDATE super_accounts SET totp_on = 0, totp_secret = NULL, totp_codes = '[]', updated_at = datetime('now') WHERE id = ?").bind(a.id), ...signOut(db, a)]);
+    await dropSuper(db, { accountId: a.id });
+    await logAccount(db, null, by, a.email, 'Gỡ xác thực hai lớp', '');
   } else if (b.status !== undefined) {
     if (!['Active', 'Locked'].includes(b.status)) throw new HttpErr(400, 'Trạng thái không hợp lệ.');
     const lock = b.status === 'Locked';

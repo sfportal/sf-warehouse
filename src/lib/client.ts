@@ -22,7 +22,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     credentials: 'same-origin',
   });
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && !/^\/api\/(auth|super)\/login/.test(path)) {
+  if (r.status === 401 && !/^\/api\/(auth|super)\/login$/.test(path)) {
     location.href = path.startsWith('/api/super/') ? '/super/login' : '/login?next=' + encodeURIComponent(location.pathname + location.search);
   }
   if (!r.ok) throw new ApiError(r.status, data.message || 'Lỗi ' + r.status, data);
@@ -69,7 +69,7 @@ export function bindPwToggles(root: ParentNode = document) {
 }
 
 // Khu vực Superadmin: tài khoản đang đăng nhập và quyền của tài khoản đó.
-export type SuperMe = { id: number; email: string; name: string; isOwner: boolean; mustChange: boolean; perms: string[] };
+export type SuperMe = { id: number; email: string; name: string; isOwner: boolean; mustChange: boolean; twoFactor: boolean; perms: string[] };
 let superPromise: Promise<SuperMe> | null = null;
 export const superMe = () => (superPromise ??= api<{ account: SuperMe }>('/api/super/me').then((r) => r.account));
 export const superCan = (me: SuperMe, p: string) => me.isOwner || (p !== 'owner' && me.perms.includes(p));

@@ -1,8 +1,9 @@
 // /api/auth/status | login | logout | me | setup | password
 import {
   json, fail, readJson, hashPassword, verifyPassword, passwordProblem, normEmail, validEmail, normCode,
-  createSession, destroySession, getSession, recordFailure, accountsCount,
+  createSession, destroySession, getSession, accountsCount,
 } from '../../_lib/auth.js';
+import { takeTry, tenantWho, LOCK_MSG } from '../../_lib/login-limit.js';
 import { ensureState } from '../../_lib/store.js';
 import { logAccount } from '../../_lib/admin.js';
 
@@ -25,14 +26,12 @@ export async function onRequest(context) {
     if (!code) return fail(400, 'Nhập mã doanh nghiệp.');
     const bad = () => fail(401, 'Mã doanh nghiệp, email hoặc mật khẩu không đúng.');
     const t = await db.prepare('SELECT id, status FROM tenants WHERE code = ?').bind(code).first();
-    const acc = t ? await db.prepare("SELECT id, pass_hash, status, user_id, must_change, is_owner, failed_count, locked_until, (locked_until > datetime('now')) AS is_locked FROM accounts WHERE tenant_id = ? AND email = ?").bind(t.id, email).first() : null;
+    const acc = t ? await db.prepare("SELECT id, pass_hash, status, user_id, must_change, is_owner FROM accounts WHERE tenant_id = ? AND email = ?").bind(t.id, email).first() : null;
+    const slot = await takeTry(db, request, tenantWho(t ? t.id : 0, email)); // tài khoản không có thật cũng bị giới hạn y như vậy, để không dò được email
+    if (!slot) return fail(429, LOCK_MSG);
     if (!acc) { await hashPassword(pw); return bad(); } // giữ thời gian phản hồi tương đương
-    if (acc.is_locked) return fail(429, 'Tài khoản tạm khóa do đăng nhập sai nhiều lần. Thử lại sau ít phút.');
-    if (!(await verifyPassword(pw, acc.pass_hash))) {
-      const r = await recordFailure(db, acc.id, acc.failed_count);
-      if (r.locked) return fail(429, `Sai quá nhiều lần, tài khoản tạm khóa ${r.minutes} phút.`);
-      return bad();
-    }
+    if (!(await verifyPassword(pw, acc.pass_hash))) return bad();
+    await slot.ok();
     if (t.status !== 'Active') return fail(403, 'Doanh nghiệp này đang tạm ngừng. Liên hệ nhà cung cấp dịch vụ.');
     if (acc.status !== 'Active') return fail(403, 'Tài khoản đã bị khóa. Liên hệ quản trị viên.');
     if (!acc.is_owner) {
@@ -40,7 +39,7 @@ export async function onRequest(context) {
       const user = (cur.state.users || []).find((u) => u.id === acc.user_id);
       if (!user || user.status !== 'Active') return fail(403, 'Nhân sự gắn với tài khoản này không còn hoạt động.');
     }
-    await db.prepare("UPDATE accounts SET failed_count = 0, locked_until = NULL, last_login_at = datetime('now') WHERE id = ?").bind(acc.id).run();
+    await db.prepare("UPDATE accounts SET last_login_at = datetime('now') WHERE id = ?").bind(acc.id).run();
     const cookie = await createSession(db, request, acc.id);
     await logAccount(db, t.id, email, email, 'Đăng nhập', (request.headers.get('User-Agent') || '').slice(0, 120));
     return json({ ok: true, mustChange: !!acc.must_change }, 200, { 'Set-Cookie': cookie });

@@ -9,6 +9,7 @@ import SuperTop from '../../components/SuperTop.astro';
       <div><h1>Doanh nghiệp</h1><p>Tạo doanh nghiệp và cấp mã doanh nghiệp, email chủ doanh nghiệp, mật khẩu. Mỗi doanh nghiệp có dữ liệu kho, nhân sự và lịch sử riêng.</p></div>
       <div class="toolbar"><button class="btn p" id="addBtn" type="button" hidden>+ Tạo doanh nghiệp</button></div>
     </div>
+    <div class="alert warn" id="no2fa" hidden>Tài khoản này mới chỉ có mật khẩu. <a href="/super/bao-mat"><b>Bật xác thực hai lớp</b></a> để người biết mật khẩu cũng không vào được.</div>
     <div class="stats" id="stats"></div>
     <section class="card">
       <div class="card-h">
@@ -160,7 +161,7 @@ import SuperTop from '../../components/SuperTop.astro';
       changePw(); $('dTitle').textContent = 'Đặt mật khẩu của bạn trước khi bắt đầu'; $('dCancel').hidden = true; dlg.addEventListener('cancel', (e) => e.preventDefault());
       $('rows').innerHTML = '<tr><td colspan="8" class="empty">Đổi mật khẩu để tiếp tục.</td></tr>'; return;
     }
-    $('addBtn').hidden = !can('create'); await load();
+    $('no2fa').hidden = !!ME.twoFactor; $('addBtn').hidden = !can('create'); await load();
   }
   start().catch((e) => toast(e instanceof Error ? e.message : 'Lỗi', true));
 </script>

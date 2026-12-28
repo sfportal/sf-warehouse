@@ -42,7 +42,7 @@ export async function setEnabled(db, on, by) {
 }
 
 // IPv6: gộp theo dải /64 vì một máy có thể đổi địa chỉ tùy ý trong dải đó.
-function ipKey(request) {
+export function ipKey(request) {
   const ip = request.headers.get('CF-Connecting-IP') || 'khong-ro';
   if (!ip.includes(':')) return ip;
   const [head, tail] = ip.split('::');
