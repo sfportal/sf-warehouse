@@ -2,6 +2,7 @@
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, OWNER_ID } from '../../../_lib/auth.js';
 import { clearTries, tenantWho } from '../../../_lib/login-limit.js';
 import { superSees } from '../../../_lib/super.js';
+import { closeVisits } from '../../../_lib/super-visits.js';
 import { handle, needSuper, HttpErr, logAccount } from '../../../_lib/admin.js';
 
 export const onRequestPatch = handle(async (context) => {
@@ -37,7 +38,7 @@ export const onRequestPatch = handle(async (context) => {
       ON CONFLICT(tenant_id, kind) DO UPDATE SET config = excluded.config, updated_by = excluded.updated_by, updated_at = excluded.updated_at`).bind(t.id, b.dataExport ? 'on' : 'off', by));
     notes.push((b.dataExport ? 'bật' : 'tắt') + ' quyền xuất dữ liệu');
   }
-  if (b.status === 'Suspended') stmts.push(db.prepare('DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE tenant_id = ?)').bind(t.id));
+  if (b.status === 'Suspended') stmts.push(...closeVisits(db, 'Doanh nghiệp tạm ngừng', 'account_id IN (SELECT id FROM accounts WHERE tenant_id = ?)', t.id), db.prepare('DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE tenant_id = ?)').bind(t.id));
 
   // Đặt lại mật khẩu chủ doanh nghiệp (tạo tài khoản chủ nếu email chưa có trong doanh nghiệp này).
   if (b.ownerEmail !== undefined || b.ownerPassword !== undefined) {

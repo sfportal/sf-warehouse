@@ -40,6 +40,8 @@ function changeSummary(cur, next) {
   if (canon(next.settings || null) !== canon(cur.settings || null)) out.push('Cấu hình');
   return out;
 }
+// Một dòng cho nhật ký vào nhanh của Superadmin.
+const workNote = (cur, next) => { const L = changeSummary(cur, next); return L.slice(0, 12).join('; ') + (L.length > 12 ? '; và ' + (L.length - 12) + ' thay đổi khác' : '') || 'Lưu dữ liệu'; };
 function mergeAudit(cur, next, s) {
   const old = Array.isArray(cur.audit) ? cur.audit : [];
   const known = new Set(old.map((x) => x && x.id));
@@ -111,7 +113,7 @@ async function patchState(context, patch) {
     const nothing = !touched.length && !audit.length && !logs.length && canon(cur.state) === canon(next);
     const rev = nothing ? cur.rev : await writeState(db, s.tid, next, cur.rev, s.account.email);
     if (rev == null) continue; // người khác vừa lưu: đọc lại rồi ghép tiếp
-    if (!nothing) await tell(context, cur.state, next);
+    if (!nothing) { context.data.work = workNote(cur.state, next); await tell(context, cur.state, next); }
     const recs = touched.filter(([c]) => !['settings', 'roles', 'bankMarks'].includes(c)).map(([c, id]) => ({ c, id, r: viewRecord(c, find(c, id), scope, s.user) }));
     return json({ ok: true, rev, base: cur.rev, recs, renamed, audit: scope.audit ? audit : [] });
   }
@@ -145,7 +147,7 @@ export async function onRequestPost(context) {
         const r = await db.prepare('SELECT id, at, actor, target, action, detail FROM account_log WHERE tenant_id = ? ORDER BY id DESC LIMIT 500').bind(s.tid).all();
         accountLog = r.results || [];
       }
-      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms, tenant: s.tenant, viaSuper: s.viaSuper, canExport: s.canExport, scope: { pay: scope.pay, field: scope.field }, accountLog });
+      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms, tenant: s.tenant, viaSuper: s.viaSuper, superLeft: s.visit ? s.visit.left : 0, canExport: s.canExport, scope: { pay: scope.pay, field: scope.field }, accountLog });
     }
 
     if (params.fn === 'mi_patch') {
@@ -200,6 +202,7 @@ export async function onRequestPost(context) {
         const now = await db.prepare('SELECT rev FROM mi_state WHERE id = ?').bind(s.tid).first();
         return json({ ok: false, code: 'CONFLICT', rev: now ? now.rev : null });
       }
+      data.work = workNote(cur.state, next);
       await tell(context, cur.state, next);
       return json({ ok: true, rev, audit: audit.slice(0, 1500) });
     }

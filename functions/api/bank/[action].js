@@ -40,7 +40,7 @@ export async function onRequest({ request, env, params, data }) {
     try { const u = new URL(base); if (u.protocol !== 'https:' && !(u.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(u.hostname))) throw new Error(); base = u.origin; } catch (e) { return fail(400, 'Địa chỉ phải là https://…'); }
     if (b.remove) {
       await db.prepare("DELETE FROM tenant_integrations WHERE tenant_id = ? AND kind = 'sepay'").bind(s.tid).run();
-      await logAccount(db, s.tid, s.account.email, 'SePay', 'Ngắt kết nối ngân hàng', base);
+      await logAccount(db, s.tid, s.actor, 'SePay', 'Ngắt kết nối ngân hàng', base);
       return json({ ok: true });
     }
     const key = String(b.apiKey || '').trim() || (cfg && cfg.api_key) || '';
@@ -50,7 +50,7 @@ export async function onRequest({ request, env, params, data }) {
     await db.prepare(`INSERT INTO tenant_integrations (tenant_id, kind, base_url, api_key, updated_by, updated_at) VALUES (?, 'sepay', ?, ?, ?, datetime('now'))
       ON CONFLICT(tenant_id, kind) DO UPDATE SET base_url = excluded.base_url, api_key = excluded.api_key, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
       .bind(s.tid, base, key, s.account.email).run();
-    await logAccount(db, s.tid, s.account.email, 'SePay', 'Kết nối ngân hàng', base + ' · key ' + hint(key));
+    await logAccount(db, s.tid, s.actor, 'SePay', 'Kết nối ngân hàng', base + ' · key ' + hint(key));
     return json({ ok: true, accounts: (test.body && test.body.data) || [] });
   }
   if (!cfg || !cfg.api_key) return fail(409, 'Chưa kết nối SePay thu chi.', { code: 'NOT_CONNECTED' });

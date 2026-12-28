@@ -32,7 +32,7 @@ const post=()=>fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'
 async function logout(){ API_READY=false; clearTimeout(timer); await wipe();
   try{ await post(); }catch(e){ try{ localStorage.setItem(OUT,'1'); }catch(_){} if(on){ bye(); return; } }
   toLogin(); }
-const toLogin=()=>{ location.href=on?'/login?next=/hien-truong':'/login'; };
+const toLogin=()=>{ location.href=VIA_SUPER?'/super':on?'/login?next=/hien-truong':'/login'; };
 function bye(){ showBootError('Đã đăng xuất và xóa dữ liệu trên máy này. Khi có mạng, bấm Thử lại để đăng nhập.'); }
 async function pending(){ let p=null; try{ p=localStorage.getItem(OUT); }catch(e){} if(!p) return false; await wipe();
   try{ await post(); localStorage.removeItem(OUT); toLogin(); }catch(e){ bye(); }

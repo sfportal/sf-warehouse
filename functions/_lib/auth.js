@@ -78,15 +78,18 @@ export async function createSession(db, request, accountId, kind = 'tenant', opt
   const hours = opts.hours || SESSION_DAYS * 24;
   const token = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' }[c]));
   const expires = new Date(Date.now() + hours * 36e5).toISOString().replace('T', ' ').slice(0, 19);
+  const hash = await sha256(token);
   await db.batch([
     kind === 'tenant'
       ? db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at, user_agent, via_super, super_hash) VALUES (?, ?, ?, ?, ?, ?)')
-        .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200), opts.viaSuper || null, opts.superHash || null)
+        .bind(hash, accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200), opts.viaSuper || null, opts.superHash || null)
       : db.prepare(`INSERT INTO ${K.table} (token_hash, account_id, expires_at, user_agent) VALUES (?, ?, ?, ?)`)
-        .bind(await sha256(token), accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200)),
+        .bind(hash, accountId, expires, (request.headers.get('User-Agent') || '').slice(0, 200)),
     db.prepare(`DELETE FROM ${K.table} WHERE expires_at < datetime('now')`),
   ]);
-  return cookieHeader(request, token, hours * 3600, K.cookie);
+  // Cookie vào nhanh sống lâu hơn phiên một ngày, chỉ để nhận ra phiên đã hết và đưa về trang Superadmin; máy chủ vẫn từ chối theo expires_at.
+  const cookie = cookieHeader(request, token, (hours + (opts.viaSuper ? 24 : 0)) * 3600, K.cookie);
+  return opts.viaSuper ? { cookie, hash, expires } : cookie;
 }
 
 /** Mã băm của phiên hiện tại, null nếu không có cookie. */
@@ -144,13 +147,14 @@ export function ownerUser(state, email) {
 export async function getSession(env, request, opts = {}) {
   const token = getCookie(request, COOKIE);
   if (!token) return null;
+  const hash = await sha256(token);
   const row = await env.DB.prepare(
-    `SELECT s.via_super, a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.tenant_id, t.code AS t_code, t.name AS t_name, t.status AS t_status,
+    `SELECT s.via_super, s.expires_at, a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.tenant_id, t.code AS t_code, t.name AS t_name, t.status AS t_status,
             EXISTS (SELECT 1 FROM tenant_integrations i WHERE i.tenant_id = a.tenant_id AND i.kind = 'data_export' AND i.config = 'on') AS x_export
      FROM sessions s JOIN accounts a ON a.id = s.account_id JOIN tenants t ON t.id = a.tenant_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')
        AND (s.via_super IS NULL OR EXISTS (SELECT 1 FROM super_sessions p WHERE p.token_hash = s.super_hash AND p.expires_at > datetime('now')))` // Superadmin đã đăng xuất thì phiên họ mở trong doanh nghiệp cũng hết
-  ).bind(await sha256(token)).first();
+  ).bind(hash).first();
   if (!row || row.status !== 'Active' || row.t_status !== 'Active') return null;
   const cur = opts.state || (await readState(env.DB, row.tenant_id));
   if (!cur) return null;
@@ -170,6 +174,8 @@ export async function getSession(env, request, opts = {}) {
   return {
     isOwner,
     viaSuper,
+    visit: viaSuper ? { hash, left: Date.parse(row.expires_at.replace(' ', 'T') + 'Z') - Date.now() } : null, // lần vào nhanh: để ghi nhật ký và báo giờ hết hạn
+    actor: viaSuper ? 'super:' + viaSuper : row.email, // tên ghi vào account_log
     tid: row.tenant_id,
     tenant: { id: row.tenant_id, code: row.t_code, name: row.t_name },
     account: { id: row.id, email: viaSuper || row.email, mustChange: viaSuper ? false : !!row.must_change, isOwner },

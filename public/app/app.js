@@ -492,9 +492,10 @@ let SAVE_T=null, SAVE_BUSY=false, SAVE_AGAIN=false, SAVE_BLOCKED=false, SAVE_ERR
 const sbHeaders=()=>({'Content-Type':'application/json'});
 async function sbRpc(fn,body){
   const r=await fetch(API_BASE+fn,{method:'POST',headers:sbHeaders(),body:JSON.stringify(body||{}),credentials:'same-origin'});
+  if(r.status===401&&VIA_SUPER){ const e=new Error('Phiên vào nhanh đã hết.'); e.gone=true; throw e; } // visit.js hỏi vào lại, giữ phần đang nhập
   if(r.status===401){ API_READY=false; await OFFL.wipe(); location.href='/login?next='+encodeURIComponent(location.pathname+location.hash); throw new Error('Phiên đăng nhập đã hết hạn.'); }
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){ const e=new Error((r.status<500&&(j.message||j.error||j.details))||('HTTP '+r.status)); e.refused=r.status>=400&&r.status<500&&r.status!==408&&r.status!==429; throw e; }
+  if(!r.ok){ const e=new Error((r.status<500&&(j.message||j.error||j.details))||('HTTP '+r.status)); e.gone=j.code==='OTHER_TENANT'; e.refused=!e.gone&&r.status>=400&&r.status<500&&r.status!==408&&r.status!==429; throw e; }
   return j;
 }
 function save(){ if(!API_READY) return; if(OFF_AT){ toast('Thay đổi này cần có mạng nên chưa được lưu. Phiếu hiện trường vẫn lập và gửi được.',true); return; } clearTimeout(SAVE_T); SAVE_T=setTimeout(()=>{ SAVE_T=null; flushSave(); },300); }
@@ -515,7 +516,7 @@ async function flushSave(){
     if(whole){ FULL_PUT=false; API_REV=j.rev; await loadStateFromApi(); render(); } else { if(P) SYNC.done(S,P,j); if(j.base===API_REV) API_REV=j.rev; } // có người khác lưu xen giữa: giữ mốc cũ để thông báo tự tải bản mới
     SAVE_ERR_SHOWN=false; RETRY_N=0; syncBadge('saved');
   }catch(e){
-    SAVE_ERR=e.message||String(e); syncBadge('error');
+    SAVE_ERR=e.message||String(e); syncBadge('error'); if(e.gone) return; // visit.js đã hiện hộp hỏi
     if(e.refused){ showRefused(SAVE_ERR); return; }
     if(!SAVE_ERR_SHOWN){ SAVE_ERR_SHOWN=true; toast('Chưa lưu được lên máy chủ. Sẽ tự lưu lại khi có mạng, đừng đóng trang.',true); }
     if(e instanceof TypeError||/^HTTP 5/.test(SAVE_ERR)) RETRY_T=setTimeout(()=>flushSave(),Math.min(60000,4000*2**RETRY_N++)); // mất mạng, máy chủ bận: tự thử lại
@@ -542,7 +543,7 @@ let ACCOUNT=null, TENANT=null, VIA_SUPER=null, ACCLOG=[], CAN_EXPORT=false; // C
 async function loadStateFromApi(){ useState(await fetchState()); }
 async function fetchState(){ const j=await sbRpc('mi_get_state',{}); OFFL.keep(j); return j; }
 function useState(j){
-  ACCOUNT=j.account||null; TENANT=j.tenant||null; VIA_SUPER=j.viaSuper||null; CAN_EXPORT=j.canExport===true; ACCLOG=Array.isArray(j.accountLog)?j.accountLog:[];
+  ACCOUNT=j.account||null; TENANT=j.tenant||null; VIA_SUPER=j.viaSuper||null; VISIT.set(j.superLeft); CAN_EXPORT=j.canExport===true; ACCLOG=Array.isArray(j.accountLog)?j.accountLog:[];
   if(!j||!j.state) throw new Error('Chưa có dữ liệu trên máy chủ.');
   SCOPE=j.scope||{pay:true}; SYNC.base(j.state); applyState(j.state); SYNC.settle(S); API_REV=j.rev; OFF_AT=0; DATA_AT=Date.now(); FULL_PUT=false; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
 }
@@ -683,7 +684,7 @@ function accountMenuHtml(u){
   return '<details class="acct"><summary aria-label="Tài khoản"><span class="acct-av">'+esc(ini)+'</span><span class="acct-tx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></summary>'
     +'<div class="acct-menu" role="menu">'+(ACCOUNT&&ACCOUNT.email?'<div class="acct-mail">'+esc(ACCOUNT.email)+(TENANT?'<br><small>'+esc(TENANT.name)+' · '+esc(TENANT.code)+'</small>':'')+'</div>':'')
     +links.map(([h,l])=>'<a role="menuitem" href="'+h+'">'+esc(trText(l))+'</a>').join('')
-    +'<button role="menuitem" type="button" data-act="logout">'+esc(trText('Đăng xuất'))+'</button></div></details>';
+    +'<button role="menuitem" type="button" data-act="logout">'+esc(trText(VIA_SUPER?'Thoát, về Superadmin':'Đăng xuất'))+'</button></div></details>';
 }
 function shell(content){
   const u=me();

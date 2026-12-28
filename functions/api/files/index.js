@@ -57,6 +57,6 @@ export async function onRequestPost({ request, env, data }) {
   const name = String(file.name || 'tep').replace(/[\\/\r\n]/g, '_').slice(0, 120);
   const r = await db.prepare('INSERT INTO attachments (tenant_id, doc_kind, doc_id, name, mime, size, data, created_by, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(s.tid, kind, docId, name, mime, buf.byteLength, buf, s.user.name, category).run();
-  await logAccount(db, s.tid, s.viaSuper ? 'super:' + s.viaSuper : s.account.email, d.no || docId, 'Đính kèm tệp', name + ' (' + Math.round(buf.byteLength / 1024) + ' KB)');
+  await logAccount(db, s.tid, s.actor, d.no || docId, 'Đính kèm tệp', name + ' (' + Math.round(buf.byteLength / 1024) + ' KB)');
   return json({ ok: true, id: r.meta.last_row_id });
 }

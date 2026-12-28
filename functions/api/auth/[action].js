@@ -4,6 +4,7 @@ import {
   createSession, destroySession, getSession, accountsCount,
 } from '../../_lib/auth.js';
 import { takeTry, tenantWho, LOCK_MSG } from '../../_lib/login-limit.js';
+import { closeVisits } from '../../_lib/super-visits.js';
 import { ensureState } from '../../_lib/store.js';
 import { logAccount } from '../../_lib/admin.js';
 
@@ -47,14 +48,15 @@ export async function onRequest(context) {
 
   if (a === 'logout' && request.method === 'POST') {
     const cs = await getSession(env, request);
-    if (cs) await logAccount(db, cs.tid, cs.viaSuper ? 'super:' + cs.viaSuper : cs.account.email, cs.account.email, 'Đăng xuất', '');
+    if (cs) await logAccount(db, cs.tid, cs.actor, cs.account.email, cs.viaSuper ? 'Thoát doanh nghiệp' : 'Đăng xuất', '');
+    if (cs && cs.visit) await db.batch(closeVisits(db, 'Tự thoát', 'token_hash = ?', cs.visit.hash));
     return json({ ok: true }, 200, { 'Set-Cookie': await destroySession(db, request) });
   }
 
   if (a === 'me' && request.method === 'GET') {
     const s = context.data.session || (await getSession(env, request));
     if (!s) return fail(401, 'Cần đăng nhập.');
-    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin, isOwner: !!s.isOwner, tenant: s.tenant, viaSuper: s.viaSuper, canExport: s.canExport });
+    return json({ account: s.account, user: s.user, perms: s.perms, isAdmin: s.isAdmin, isOwner: !!s.isOwner, tenant: s.tenant, viaSuper: s.viaSuper, superLeft: s.visit ? s.visit.left : 0, canExport: s.canExport });
   }
 
   // Lần đầu cài đặt: tạo tài khoản Superadmin (cần mã thiết lập SETUP_KEY / APP_PASSWORD).

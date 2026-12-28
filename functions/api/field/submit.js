@@ -27,6 +27,7 @@ export const onRequestPost = handle(async (context) => {
     return out.duplicate ? SKIP : out;
   }, s.account.email).catch((e) => { throw /nhiều người sửa/.test(e.message) ? new HttpErr(409, e.message) : e; }); // điện thoại tự gửi lại
   if (!res.skipped) {
+    data.work = 'Hiện trường ' + (out.delivered ? 'giao ' : 'lập ') + out.no;
     try {
       const events = notifyEvents(before, { ...res.state, docs: { [F[0]]: res.state.docs[F[0]] } }, who);
       if (out.delivered) events.push(...deliveredEvents(res.state, out, who));

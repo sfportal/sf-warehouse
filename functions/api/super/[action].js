@@ -2,6 +2,7 @@
 import { dropSuper } from '../../_lib/alerts.js';
 import { logAccount } from '../../_lib/admin.js';
 import { json, fail, readJson, sessionHash, hashPassword, verifyPassword, passwordProblem, normEmail, createSession, destroySession } from '../../_lib/auth.js';
+import { closeVisits } from '../../_lib/super-visits.js';
 import { takeTry, superWho, LOCK_MSG } from '../../_lib/login-limit.js';
 import { newSecret, matchStep, newBackupCodes, otpUri, useCode } from '../../_lib/totp.js';
 
@@ -38,7 +39,7 @@ export async function onRequest(context) {
   if (a === 'logout' && request.method === 'POST') {
     const hash = await sessionHash(request, 'super');
     await dropSuper(db, { sessionHash: hash }); // máy này thôi nhận cảnh báo
-    if (hash) await db.prepare('DELETE FROM sessions WHERE super_hash = ?').bind(hash).run(); // các doanh nghiệp đã vào từ phiên này
+    if (hash) await db.batch(closeVisits(db, 'Superadmin đăng xuất', 'super_hash = ?', hash)); // các doanh nghiệp đã vào từ phiên này
     return json({ ok: true }, 200, { 'Set-Cookie': await destroySession(db, request, 'super') });
   }
 
@@ -51,7 +52,7 @@ export async function onRequest(context) {
   const by = 'super:' + s.account.email;
   const signOutAll = [
     db.prepare('DELETE FROM super_sessions WHERE account_id = ?').bind(s.account.id),
-    db.prepare('DELETE FROM sessions WHERE via_super = ?').bind(s.account.email),
+    ...closeVisits(db, a === 'password' ? 'Đổi mật khẩu Superadmin' : 'Superadmin đăng xuất mọi máy', 'via_super = ?', s.account.email),
   ];
   if (a === 'logout-all') {
     await db.batch(signOutAll); await dropSuper(db, { accountId: s.account.id });
@@ -75,6 +76,7 @@ export async function onRequest(context) {
     await db.batch([
       db.prepare("UPDATE super_accounts SET totp_on = 1, totp_step = ?, totp_codes = ?, updated_at = datetime('now') WHERE id = ? AND totp_secret = ?").bind(step, JSON.stringify(hashes), acc.id, acc.totp_secret),
       db.prepare('DELETE FROM super_sessions WHERE account_id = ? AND token_hash <> ?').bind(acc.id, keep), // máy khác phải đăng nhập lại bằng hai lớp
+      ...closeVisits(db, 'Bật xác thực hai lớp', 'via_super = ? AND super_hash IS NOT ?', acc.email, keep),
     ]);
     await slot.ok(); await logAccount(db, null, by, acc.email, 'Bật xác thực hai lớp', '');
     return json({ ok: true, codes });

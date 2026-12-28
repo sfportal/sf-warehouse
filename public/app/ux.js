@@ -11,7 +11,6 @@ const quick=()=>{
   return it.length?'<details class="qk"><summary class="btn p">'+ico('plus')+'<span class="lbl">Tạo mới</span></summary><div class="qk-menu" role="menu">'+it.join('')+'</div></details>':'';
 };
 const _shell=shell;
-const superBar=()=>VIA_SUPER?'<div class="super-bar">'+ico('shield')+'<span>Bạn đang vào <b>'+esc(TENANT?TENANT.name+' ('+TENANT.code+')':'doanh nghiệp')+'</b> bằng quyền Superadmin ('+esc(VIA_SUPER)+'). Mọi thao tác được ghi vào nhật ký dưới tên Superadmin.</span><a href="/super">Về trang Superadmin</a></div>':'';
-shell=function(c){ return _shell(superBar()+c).replace('<span class="sp"></span>','<span class="sp"></span>'+quick()+'<a class="help-btn" href="/guide" title="Hướng dẫn sử dụng">?<span> Hướng dẫn</span></a>'); };
+shell=function(c){ return _shell(VISIT.bar()+c).replace('<span class="sp"></span>','<span class="sp"></span>'+quick()+'<a class="help-btn" href="/guide" title="Hướng dẫn sử dụng">?<span> Hướng dẫn</span></a>'); };
 document.addEventListener('click',e=>{ document.querySelectorAll('details.qk[open]').forEach(d=>{ if(!d.contains(e.target)||e.target.closest('.qk-menu a,.qk-menu button')) d.removeAttribute('open'); }); });
 })();

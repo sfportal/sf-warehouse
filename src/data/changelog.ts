@@ -3,6 +3,18 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.38.0',
+    date: '2026-12-28',
+    title: 'Vào nhanh doanh nghiệp có hạn 3 giờ và có nhật ký riêng',
+    changes: [
+      'Vào nhanh doanh nghiệp từ Superadmin hết hiệu lực sau 3 giờ. Thanh trên cùng báo giờ còn lại; hết giờ thì bấm Vào lại ngay tại chỗ, phần đang nhập không mất.',
+      'Trang Nhân sự và quyền có Nhật ký vào nhanh: ai vào, doanh nghiệp nào, lúc nào, kết thúc ra sao, đã lưu những gì.',
+      'Nhân sự Superadmin bị rút quyền thì phiên đang mở đóng hẳn. Tạo và sửa API key trong lúc vào nhanh cần thêm quyền Mật khẩu chủ, vì key sống lâu hơn 3 giờ.',
+      'Sửa lỗi: mở hai doanh nghiệp ở hai thẻ trên cùng trình duyệt thì thẻ mở trước có thể lưu nhầm sang doanh nghiệp mở sau. Nay máy chủ không nhận và thẻ đó hỏi lại.',
+      'Sửa lỗi: cấp tài khoản, API key, kết nối ngân hàng, khôi phục bản lưu khi vào nhanh chưa hiện trong nhật ký của Superadmin.',
+    ],
+  },
+  {
     version: '2.37.0',
     date: '2026-12-28',
     title: 'Superadmin đăng nhập hai lớp, chặn nhập sai theo từng mạng',

@@ -46,7 +46,7 @@ export const onRequestPost = handle(async (context) => {
     if (!data.session.isOwner) throw new HttpErr(403, 'Chỉ Owner mới được tạo thêm tài khoản Owner.');
     const r = await db.prepare("INSERT INTO accounts (tenant_id, email, pass_hash, user_id, is_owner, must_change, created_by) VALUES (?, ?, ?, 'OWNER', 1, ?, ?)")
       .bind(tid, email, await hashPassword(b.password), b.mustChange === false ? 0 : 1, data.session.account.email).run();
-    await logAccount(db, tid, data.session.account.email, email, 'Cấp tài khoản', 'Owner');
+    await logAccount(db, tid, data.session.actor, email, 'Cấp tài khoản', 'Owner');
     return json({ ok: true, id: r.meta.last_row_id, owner: true }, 201);
   }
 
@@ -71,6 +71,6 @@ export const onRequestPost = handle(async (context) => {
 
   const r = await db.prepare('INSERT INTO accounts (tenant_id, email, pass_hash, user_id, must_change, created_by) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(tid, email, await hashPassword(b.password), userId, b.mustChange === false ? 0 : 1, data.session.account.email).run();
-  await logAccount(db, tid, data.session.account.email, email, 'Cấp tài khoản', 'nhân sự ' + userId);
+  await logAccount(db, tid, data.session.actor, email, 'Cấp tài khoản', 'nhân sự ' + userId);
   return json({ ok: true, id: r.meta.last_row_id, userId }, 201);
 });

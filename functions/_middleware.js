@@ -1,7 +1,8 @@
 // Chặn mọi trang và API khi chưa đăng nhập (trừ trang đăng nhập, thiết lập lần đầu và file tĩnh công khai).
 import { csp } from './_lib/csp.js';
-import { getSession, getSuperSession, fail } from './_lib/auth.js';
+import { getSession, getSuperSession, destroySession, fail } from './_lib/auth.js';
 import { areaPerm, superCan } from './_lib/super.js';
+import { endedVisit, noteWork, workOf } from './_lib/super-visits.js';
 import { logError, logRequest, noteDeploy, serverFault } from './_lib/syslog.js';
 import { logPath, redact } from './_lib/observe.js';
 
@@ -117,6 +118,8 @@ async function route(context) {
   const session = await getSession(env, request);
   if (!session) {
     if (path.startsWith('/api/')) return fail(401, 'Cần đăng nhập.');
+    const code = await endedVisit(env.DB, request);
+    if (code) return new Response(null, { status: 302, headers: { Location: url.origin + '/super?het-phien=' + encodeURIComponent(code), 'Set-Cookie': await destroySession(env.DB, request) } });
     const nextUrl = path + url.search;
     return Response.redirect(url.origin + '/login' + (nextUrl && nextUrl !== '/' ? '?next=' + encodeURIComponent(nextUrl) : ''), 302);
   }
@@ -128,8 +131,12 @@ async function route(context) {
   // Hàng chờ hiện trường ghi rõ phiếu của ai: máy đang đăng nhập tài khoản khác thì không nhận hộ.
   const acct = request.headers.get('X-SF-Acct');
   if (acct && acct !== encodeURIComponent(session.tenant.code + '/' + ((session.user || {}).id || ''))) return fail(401, 'Phiếu này thuộc tài khoản khác. Đăng nhập đúng tài khoản để gửi.');
+  // Thẻ đang mở doanh nghiệp A mà trình duyệt đã chuyển sang doanh nghiệp B: không ghi nhầm dữ liệu của A vào B.
+  const tab = request.headers.get('X-SF-Tenant');
+  if (tab && tab !== encodeURIComponent(session.tenant.code)) return fail(409, 'Trình duyệt này đã chuyển sang doanh nghiệp ' + session.tenant.name + ' ở thẻ khác. Tải lại trang rồi làm tiếp.', { code: 'OTHER_TENANT', tenant: session.tenant });
   data.session = session;
   const res = await next();
+  if (session.visit) { const work = workOf(data, request.method, path, res.status); if (work) context.waitUntil(noteWork(env.DB, session.visit.hash, work)); }
   // Tệp ứng dụng có mã commit trong địa chỉ: máy người dùng giữ lại, lần sau mở không phải tải.
   if (res.status === 200 && /^\/app\/.*\.js$/.test(path) && /^[\d.]+-[0-9a-f]{10}$/.test(url.searchParams.get('v') || '')) {
     const r = new Response(res.body, res); r.headers.set('Cache-Control', 'private, max-age=31536000, immutable'); return r;

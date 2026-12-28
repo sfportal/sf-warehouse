@@ -5,6 +5,7 @@ export type Me = {
   perms: string[];
   isAdmin: boolean;
   isOwner?: boolean;
+  viaSuper?: string | null;
   tenant?: { id: number; code: string; name: string };
 };
 
@@ -14,16 +15,17 @@ export class ApiError extends Error {
   constructor(status: number, message: string, data: any) { super(message); this.status = status; this.data = data; }
 }
 
+let viaSuper = false, tab = ''; // doanh nghiệp của thẻ này, để không ghi nhầm khi trình duyệt đã chuyển sang doanh nghiệp khác
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
   const r = await fetch(path, {
     method: opts.method || (opts.body ? 'POST' : 'GET'),
-    headers: opts.body ? { 'Content-Type': 'application/json' } : {},
+    headers: { ...(opts.body ? { 'Content-Type': 'application/json' } : {}), ...(tab && !path.startsWith('/api/super/') && !path.startsWith('/api/auth/') ? { 'X-SF-Tenant': tab } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
     credentials: 'same-origin',
   });
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && !/^\/api\/(auth|super)\/login$/.test(path)) {
-    location.href = path.startsWith('/api/super/') ? '/super/login' : '/login?next=' + encodeURIComponent(location.pathname + location.search);
+    location.href = path.startsWith('/api/super/') ? '/super/login' : viaSuper ? '/super?het-phien=' + tab : '/login?next=' + encodeURIComponent(location.pathname + location.search);
   }
   if (!r.ok) throw new ApiError(r.status, data.message || 'Lỗi ' + r.status, data);
   return data as T;
@@ -31,13 +33,13 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
 
 let mePromise: Promise<Me | null> | null = null;
 export function loadMe(): Promise<Me | null> {
-  if (!mePromise) mePromise = api<Me>('/api/auth/me').catch(() => null);
+  if (!mePromise) mePromise = api<Me>('/api/auth/me').then((m) => { tab = encodeURIComponent(m.tenant?.code || ''); viaSuper = !!m.viaSuper; return m; }).catch(() => null);
   return mePromise;
 }
 
 export async function logout() {
   try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* bỏ qua */ }
-  location.href = '/login';
+  location.href = viaSuper ? '/super' : '/login';
 }
 
 export function toast(msg: string, bad = false) {
