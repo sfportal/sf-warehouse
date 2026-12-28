@@ -2,7 +2,7 @@
 import { csp } from './_lib/csp.js';
 import { getSession, getSuperSession, destroySession, fail } from './_lib/auth.js';
 import { areaPerm, superCan } from './_lib/super.js';
-import { endedVisit, noteWork, workOf } from './_lib/super-visits.js';
+import { endedVisit, noteAction, noteWork, workOf } from './_lib/super-visits.js';
 import { logError, logRequest, noteDeploy, serverFault } from './_lib/syslog.js';
 import { logPath, redact } from './_lib/observe.js';
 
@@ -136,7 +136,8 @@ async function route(context) {
   if (tab && tab !== encodeURIComponent(session.tenant.code)) return fail(409, 'Trình duyệt này đã chuyển sang doanh nghiệp ' + session.tenant.name + ' ở thẻ khác. Tải lại trang rồi làm tiếp.', { code: 'OTHER_TENANT', tenant: session.tenant });
   data.session = session;
   const res = await next();
-  if (session.visit) { const work = workOf(data, request.method, path, res.status); if (work) context.waitUntil(noteWork(env.DB, session.visit.hash, work)); }
+  const work = workOf(data, request.method, path, res.status);
+  if (work) context.waitUntil(session.visit ? noteWork(env.DB, session.visit.hash, work) : noteAction(env.DB, session.account.id, work));
   // Tệp ứng dụng có mã commit trong địa chỉ: máy người dùng giữ lại, lần sau mở không phải tải.
   if (res.status === 200 && /^\/app\/.*\.js$/.test(path) && /^[\d.]+-[0-9a-f]{10}$/.test(url.searchParams.get('v') || '')) {
     const r = new Response(res.body, res); r.headers.set('Cache-Control', 'private, max-age=31536000, immutable'); return r;
