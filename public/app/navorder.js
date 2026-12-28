@@ -42,8 +42,8 @@ sortNav();
 // Vai trò không được nhận phiếu thu chi: ẩn các trang tính từ phiếu thu chi (số liệu sẽ sai).
 const MONEY=['debt/payable','debt/receivable','debt/payments','debt/bank','debt/container','debt/sup','debt/cus','tax'], money=x=>MONEY.includes(x)||x.startsWith('tax/');
 // Trang cài đặt chỉ hiện với người làm được việc ở đó; gõ đúng địa chỉ thì vẫn mở để xem.
-const OPS=()=>can('settings')||can('post'), NEED={'admin/users':()=>can('settings'),'admin/roles':()=>can('settings'),'admin/settings':()=>can('settings'),'admin/audit':()=>can('audit'),setup:()=>can('settings'),recalc:OPS,tests:OPS};
-const shown=x=>(SCOPE.pay||!money(x))&&(!NEED[x]||NEED[x]());
+const NEED=new Map([['admin/users',['settings']],['admin/roles',['settings']],['admin/settings',['settings']],['setup',['settings']],['admin/audit',['audit']],['recalc',['settings','post']],['tests',['settings','post']]]);
+const shown=x=>(SCOPE.pay||!money(x))&&(!NEED.has(x)||NEED.get(x).some(can));
 const _nav=navHtml; navHtml=function(){ sortNav();
   const all=NAV.slice(), it=all.map(g=>g.i); all.forEach(g=>{ g.i=g.i.filter(x=>shown(x[0])); }); NAV.length=0; all.filter(g=>g.i.length).forEach(g=>NAV.push(g));
   try{ return _nav.apply(this,arguments); } finally{ all.forEach((g,i)=>{ g.i=it[i]; }); NAV.length=0; all.forEach(g=>NAV.push(g)); } };
