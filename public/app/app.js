@@ -591,7 +591,8 @@ function ensureRoles(x){
   if(x.permVer!==2){ const MAP={create_in:['create_receipt','create_cost'],create_out:['create_outbound','create_return'],create_other:['create_disposal','create_adjust','create_opening']};
     Object.values(x.roles).forEach(r=>{ if(r.perms.includes('*')) return; let np=[]; r.perms.forEach(p=>{ if(p==='view') return; (MAP[p]||[p]).forEach(q=>{ if(!np.includes(q)) np.push(q); }); }); if(r.perms.includes('post')&&!np.includes('reverse')) np.push('reverse'); r.perms=np; }); x.permVer=2; }
   const cfg=r=>!!r&&(r.perms.includes('*')||r.perms.includes('settings')), full=Object.keys(x.roles).find(k=>x.roles[k].perms.includes('*'));
-  if(x.users&&x.users.length&&full&&!x.users.some(u=>u.status==='Active'&&cfg(x.roles[u.role]))){ x.users[0].role=full; x.users[0].status='Active'; }
+  // Chỉ dùng cho tệp sao lưu cũ. Dữ liệu máy chủ đã ghi rõ người đăng nhập: chủ đơn vị không nằm trong danh sách, không được tự nâng quyền nhân viên đầu tiên.
+  if(!x.currentUser&&x.users&&x.users.length&&full&&!x.users.some(u=>u.status==='Active'&&cfg(x.roles[u.role]))){ x.users[0].role=full; x.users[0].status='Active'; }
 }
 const can=p=>{ const r=RL()[me().role]; return !!r&&(r.perms.includes('*')||r.perms.includes(p)); };
 const prod=id=>S.products.find(x=>x.id===id), wh=id=>S.warehouses.find(x=>x.id===id), sup=id=>S.suppliers.find(x=>x.id===id), cus=id=>S.customers.find(x=>x.id===id);

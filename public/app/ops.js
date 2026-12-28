@@ -158,11 +158,13 @@ const EXF=[
   ['incoterms','Điều kiện giao hàng (Incoterms)',0,'',''],
   ['borderGate','Cửa khẩu / cảng xuất',0,'VD: Hữu Nghị, Cát Lái',''],
   ['customsNo','Số tờ khai hải quan',1,'',''],
+  ['customsDate','Ngày thông quan',0,'',''],
   ['bolNo','Số vận đơn / booking',1,'B/L, booking hoặc phiếu giao nhận container',''],
   ['phytoNo','Số giấy kiểm dịch thực vật',1,'',''],
   ['coNo','Số C/O',0,'C/O mẫu E…',''],
   ['invoiceNo','Số hóa đơn thương mại',1,'Commercial invoice',''],
   ['vatNo','Số hóa đơn GTGT (thuế 0%)',1,'',''],
+  ['vatDate','Ngày lập hóa đơn GTGT',0,'',''],
   ['labNo','Số phiếu kiểm nghiệm',0,'Dư lượng BVTV, kim loại nặng, vàng O',''],
 ];
 const INCOTERMS=['EXW','FCA','FOB','CFR','CIF','CPT','CIP','DAP','DPU','DDP'];
@@ -180,7 +182,7 @@ function exPanel(o){
   const F=window.DOC_FILES, fm2=F?F.missing('outbounds',o):null, fMiss=(fm2||[]).filter(c=>['commercial','customs','phyto','bol','contract','vat'].includes(c));
   const fld=([k,l,req,ph,w])=>'<div class="f'+(w?' '+w:'')+'"><label>'+esc(l)+(req?' <em class="ex-rq">*</em>':'')+'</label>'
     +(k==='incoterms'?'<select data-exf="incoterms"'+ro+'>'+opt(INCOTERMS,v.incoterms||'','— chọn —')+'</select>'
-      :'<input data-exf="'+k+'" value="'+esc(v[k]||'')+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+ro+(req&&!String(v[k]||'').trim()?' class="ex-miss"':'')+'>')
+      :'<input data-exf="'+k+'"'+(/Date$/.test(k)?' type="date"':'')+' value="'+esc(v[k]||'')+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+ro+(req&&!String(v[k]||'').trim()?' class="ex-miss"':'')+'>')
     +(v['_auto_'+k]?'<span class="hint">Tự lấy từ '+(k==='msvt'?'nhà cung cấp của LOT nguồn':k==='packCode'?'Cấu hình / nhà cung cấp':'khách hàng')+', sửa được.</span>':'')+'</div>';
   return '<div class="panel ex-panel"><div class="ph"><h2>Thông tin xuất khẩu</h2>'+(miss.length?'<span class="pill warn">Thiếu '+miss.length+' mục</span>':'<span class="pill ok">Đủ thông tin</span>')
     +'<span class="hint" style="margin-left:8px">Cập nhật được cả khi phiếu đã ghi sổ.</span><span class="sp"></span>'+(ro?'':'<button class="btn sm p" data-act="exSave" data-a="'+esc(o.id)+'">'+ico('check')+'Lưu thông tin</button>')+'</div><div class="pb">'
@@ -189,7 +191,7 @@ function exPanel(o){
     +'<div class="f"><label>Số container</label><input value="'+esc(o.containerNo||'')+'" disabled></div><div class="f"><label>Số seal</label><input value="'+esc(o.sealNo||'')+'" disabled></div></div>'
     +(o.exportInfo&&o.exportInfo.by?'<p class="hint" style="margin:8px 0 0">Cập nhật bởi '+esc(o.exportInfo.by)+' lúc '+new Date(o.exportInfo.at).toLocaleString(LOC())+'</p>':'')+'</div></div>';
 }
-window.OPS_EXPORT={isExport,clScore,hasDurian,exMissing,exFields:EXF};
+window.OPS_EXPORT={isExport,bankPay:o=>autoCheck(o,'bankpay'),clScore,hasDurian,exMissing,exFields:EXF};
 function clPanel(o){
   const ro=!(can('create_outbound')||can('post')||can('approve')), sc=clScore(o), rows=clState(o);
   return '<div class="panel cl-panel"><div class="ph"><h2>Hồ sơ pháp lý xuất khẩu sầu riêng (Trung Quốc)</h2><span class="sp"></span><span class="cl-pct"><span style="width:'+sc.pct+'%"></span></span><b style="margin-left:8px">'+sc.ok+'/'+sc.total+'</b>'

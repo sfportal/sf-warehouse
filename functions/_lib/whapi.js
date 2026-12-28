@@ -64,8 +64,10 @@ function findBy(list, ref, label) {
   if (!x) throw notFound(label + ' "' + v + '" không tồn tại (tìm theo id hoặc mã).');
   return x;
 }
+// Thuế suất kế toán đã duyệt đổi trước thì có hiệu lực đúng ngày, dù danh mục chưa kịp ghi lại.
+const vatNow = (p) => (p.vatNext && p.vatFrom && p.vatFrom <= new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10) ? p.vatNext : p.vat || '');
 const prodOut = (p) => p && ({ id: p.id, code: p.code, name: p.name, unit: p.unit, altUnit: p.altUnit || undefined, altFactor: +p.altFactor || undefined,
-  category: p.category || '', spec: p.spec || '', kind: p.kind || '', vat: p.vat || '', status: p.status, minStock: +p.minStock || 0, trackLot: !!p.trackLot, weightKg: +p.weightKg || undefined, barcode: p.barcode || undefined, altBarcode: p.altBarcode || undefined,
+  category: p.category || '', spec: p.spec || '', kind: p.kind || '', vat: vatNow(p), status: p.status, minStock: +p.minStock || 0, trackLot: !!p.trackLot, weightKg: +p.weightKg || undefined, barcode: p.barcode || undefined, altBarcode: p.altBarcode || undefined,
   ...(p.ptype || p.regNo ? { productType: p.ptype || undefined, regNo: p.regNo || undefined, regExpiry: p.regExpiry || undefined, ingredient: p.ingredient || undefined, maker: p.maker || undefined, toxicGroup: p.toxic || undefined, shelfMonths: +p.shelfMonths || undefined } : {}),
   ...(p.brand || p.declNo || p.noExpiry ? { brand: p.brand || undefined, declNo: p.declNo || undefined, maker: p.maker || undefined, shelfMonths: +p.shelfMonths || undefined, noExpiry: p.noExpiry ? true : undefined } : {}) });
 const whOut = (w) => w && ({ id: w.id, code: w.code, name: w.name, status: w.status, manager: w.manager || '', location: w.location || '' });

@@ -4,7 +4,7 @@
 const SYNC=(function(){
 'use strict';
 const DOCS=['openings','receipts','costs','outbounds','returns','disposals','adjustments'];
-const LISTS=['products','warehouses','suppliers','customers','locations','users','payments'], MAPS=['settings','roles','bankMarks'], SETS=['categories','units'];
+const LISTS=['products','warehouses','suppliers','customers','locations','users','payments','counts'], MAPS=['settings','roles','bankMarks','taxBook'], SETS=['categories','units'];
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);
 function hash(v){ const s=canon(v); let a=0xdeadbeef,b=0x41c6ce57;
   for(let i=0;i<s.length;i++){ const c=s.charCodeAt(i); a=Math.imul(a^c,2654435761); b=Math.imul(b^c,1597334677); }
@@ -35,7 +35,7 @@ function diff(S){
   const lists={}; SETS.forEach(c=>{ lists[c]=(S[c]||[]).slice(); });
   return {patch:{up,del,sets,audit,logs,meta:{idn:S.meta.idn,counters:S.meta.counters}},js,lists,aud:audit.map(x=>x.id),log:logs.map(x=>x.id)};
 }
-function put(S,c,id,r){ // giữ nguyên đối tượng đang được màn hình dùng
+function put(S,c,id,r){ if(MAPS.includes(c)&&!S[c]) S[c]={}; // giữ nguyên đối tượng đang được màn hình dùng
   if(MAPS.includes(c)){ if(r==null) delete S[c][id]; else S[c][id]=r; return; }
   if(!DOCS.includes(c)&&!Array.isArray(S[c])) S[c]=[];
   const L=listOf(S,c), o=L.find(x=>x.id===id);

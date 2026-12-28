@@ -17,6 +17,10 @@ const C={
   co:{l:'Giấy chứng nhận xuất xứ (C/O)',h:'C/O mẫu E, form B…'},
   lab:{l:'Phiếu kiểm nghiệm',h:'Dư lượng thuốc BVTV, kim loại nặng, vàng O'},
   cert:{l:'Chứng nhận chất lượng, hợp quy',h:'CO/CQ của lô hàng, giấy chứng nhận hợp quy, phiếu kiểm nghiệm chất lượng'},
+  count:{l:'Biên bản kiểm kê',h:'Có chữ ký thủ kho, kế toán'},
+  value:{l:'Biên bản xác định giá trị',h:'Số lượng, giá trị hàng hỏng, nguyên nhân; kèm ảnh'},
+  decision:{l:'Quyết định hủy',h:'Người đại diện ký, có đóng dấu'},
+  record:{l:'Biên bản hủy',h:'Lập khi hủy xong, có chữ ký người chứng kiến'},
   other:{l:'Khác',h:'Giấy tờ khác liên quan'},
 };
 // Ngành phân bón, thuốc BVTV, vật tư nông nghiệp: tên nhóm và hồ sơ bắt buộc khác ngành nông sản tươi.
@@ -43,7 +47,7 @@ const KIND_CATS={
   outbounds:['contract','bol','delivery','vat','commercial','customs','other'],
   costs:['invoice','cash','contract','other'],
   returns:['delivery','invoice','photo','other'],
-  disposals:['delivery','photo','other'],
+  disposals:['count','value','decision','record','photo','other'],
 };
 // Phiếu xuất khẩu có thêm nhóm giấy tờ xuất khẩu.
 const EXPORT_CATS=['phyto','co','lab'];
@@ -67,6 +71,8 @@ function needCash(d){
 }
 function reqCats(k,d){
   if(!d||d.status==='CANCELLED') return [];
+  // Phiếu hủy lập trước khi có quy trình này thì không nhắc. Chỉ nhắc, không chặn ghi sổ.
+  if(k==='disposals') return d.createdAt&&d.createdAt<'2026-12-28'?[]:['count','value','decision','record'];
   if(INP()){ // Vật tư nông nghiệp: nhập có hóa đơn GTGT + phiếu giao hàng; bán có phiếu giao hàng + hóa đơn GTGT.
     if(k==='receipts'){ const r=['invoice','delivery']; if(needCash(d)) r.push('cash'); return r; }
     if(k==='outbounds') return d.outType==='Sales'?['delivery','vat']:[];
@@ -136,7 +142,7 @@ function missing(k,d,isNew){
   else { const L=ATT[key(k,d.id)]; if(L){ have={}; L.forEach(f=>{ have[catOf(f)]=1; }); } else if(SUM) have=SUM[key(k,d.id)]||{}; else return null; }
   return req.filter(c=>!have[c]);
 }
-window.DOC_FILES={prep:f=>prep(f),post:(k,id,c,f,t)=>post(k,id,c,f,t).then(j=>{ delete ATT[key(k,id)]; return j; }),pending:k=>(PEND[k]||[]).length,reqCats,missing,label:c=>(CC(c)||{}).l||c,loadSum,ready:()=>!!SUM};
+window.DOC_FILES={has:(k,id)=>{ if(!SUM){ loadSum(); return null; } return SUM[key(k,id)]||{}; },prep:f=>prep(f),post:(k,id,c,f,t)=>post(k,id,c,f,t).then(j=>{ delete ATT[key(k,id)]; return j; }),pending:k=>(PEND[k]||[]).length,reqCats,missing,label:c=>(CC(c)||{}).l||c,loadSum,ready:()=>!!SUM};
 
 async function upload(k,id,cat,files){
   const K=key(k,id); const room=PER_CAT-(ATT[K]||[]).filter(f=>catIn(k,f,ED&&ED.doc)===cat).length;

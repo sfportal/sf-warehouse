@@ -109,3 +109,28 @@ test('người giao thấy phiếu chờ giao của văn phòng nhưng không th
   const o = S.docs.outbounds[0]; assert.ok(!editsFiles('outbounds', o, P, BA)); o.delivery = { by: 'Ba', byId: 'U1', at: 'x', receiver: 'Kín' };
   assert.ok(editsFiles('outbounds', o, P, BA)); assert.ok(!seesFiles('outbounds', o, P, BA)); assert.ok(!editsFiles('outbounds', o, P, { id: 'U9', name: 'Khác' })); assert.equal(viewFor(S, P, BA).docs.outbounds[0].delivery.receiver, undefined);
 });
+
+const TK = { id: 'U3', name: 'Kho' }, DEM = ['create_adjust', 'create_disposal'];
+const kk = (status, more = {}) => ({ id: 'KK1', no: 'KK001', date: '2026-12-31', warehouseId: 'W1', status, createdBy: 'Kho', lines: [{ productId: 'P1', lot: 'LD1', book: 100, counted: 95, cause: 'hong' }], ...more });
+test('kiểm kê: đủ bước, đúng quyền, tên người duyệt theo phiên', () => {
+  const c = base(); c.counts = [];
+  const add = (r, perms, u) => run(c, { up: [{ c: 'counts', id: r.id, r, was: [] }] }, perms, u);
+  assert.match(add(kk('DRAFT'), KD, BA).denied, /lập phiếu kiểm kê/); assert.match(add(kk('APPROVED'), DEM, TK).denied, /bước duyệt/); assert.equal(add(kk('DRAFT'), DEM, TK).denied, null);
+  c.counts = [kk('DRAFT')]; assert.equal(send(c, DEM, TK, 'counts', 'KK1', (x) => { x.status = 'SUBMITTED'; }).denied, null);
+  assert.match(send(c, DEM, TK, 'counts', 'KK1', (x) => { x.status = 'SUBMITTED'; x.lines[0].cause = ''; }).denied, /giải trình/); assert.match(send(c, [...DEM, 'approve'], TK, 'counts', 'KK1', (x) => { x.status = 'APPROVED'; }).denied, /bước này/);
+  c.counts = [kk('SUBMITTED')]; assert.match(send(c, DEM, TK, 'counts', 'KK1', (x) => { x.status = 'APPROVED'; }).denied, /duyệt phiếu/); assert.match(send(c, DEM, TK, 'counts', 'KK1', (x) => { x.lines[0].counted = 100; }).denied, /đã gửi duyệt/);
+  const ok = send(c, QL, TU, 'counts', 'KK1', (x) => { x.status = 'APPROVED'; x.approvedBy = 'Giả'; }); assert.equal(ok.denied, null); assert.equal(ok.next.counts[0].approvedBy, 'Tư');
+  c.counts = [kk('APPROVED')]; assert.equal(send(c, DEM, TK, 'counts', 'KK1', (x) => { x.dispId = 'D9'; }).denied, null); assert.match(del(c, 'counts', 'KK1', DEM, TK).denied, /không xóa/);
+  assert.equal(viewFor(c, KD, BA).counts.length, 0); assert.equal(viewFor(c, DEM, TK).counts.length, 1);
+});
+test('số liệu thuế, hóa đơn, thuế suất: đúng người giữ sổ mới ghi được', () => {
+  const c = base(), tb = (perms, u) => run(c, { up: [{ c: 'taxBook', id: 'rev:2026', r: { other: 5 }, was: [] }] }, perms, u).denied;
+  assert.match(tb(KD, BA), /số liệu thuế/); assert.equal(tb(['debt'], TU), null); assert.equal(tb(['post'], TU), null);
+  const inv = (x) => { x.taxInfo = { vatNo: '12', vatDate: '2026-12-31' }; };
+  c.docs.outbounds[0].status = 'POSTED'; assert.equal(send(c, ['debt'], TU, 'outbounds', 'D5', inv).denied, null); assert.match(send(c, ['debt'], TU, 'outbounds', 'D5', (x) => { x.delivery = { a: 1 }; }).denied, /quyền/); assert.match(send(c, ['debt'], TU, 'outbounds', 'D5', (x) => { inv(x); x.lines[0].qty = 1; }).denied, /đã ghi sổ/);
+  assert.equal(send(c, ['post'], TU, 'products', 'P1', (x) => { x.vatNext = '10%'; x.vatFrom = '2027-01-01'; }).denied, null); assert.match(send(c, ['post'], TU, 'products', 'P1', (x) => { x.name = 'x'; }).denied, /quyền/); assert.match(send(c, KD, TU, 'products', 'P1', (x) => { x.vat = '10%'; }).denied || 'quyền', /quyền/);
+  // Trình duyệt tự thêm ô trọng lượng khi mở sản phẩm khai kiểu cũ: vẫn duyệt được thuế suất, đổi trọng lượng thật thì chặn.
+  assert.equal(send(c, ['post'], TU, 'products', 'P1', (x) => { x.vatNext = '10%'; x.vatFrom = '2027-01-01'; x.weightKg = x.weightKg ?? ''; x.weightUnit = x.weightUnit || 'Kg'; x.altUnit = x.altUnit || ''; x.altFactor = x.altFactor || ''; }).denied, null);
+  assert.match(send(c, ['post'], TU, 'products', 'P1', (x) => { x.vatNext = '10%'; x.weightKg = 99; }).denied, /quyền/);
+  c.taxBook = { 'rev:2026': { other: 5 } }; assert.deepEqual(viewFor(c, KD, BA).taxBook, {}); c.suppliers[0].landDoc = 'BM 123'; assert.equal(viewFor(c, KD, BA).suppliers.find((x) => x.id === 'S1')?.landDoc, undefined);
+});

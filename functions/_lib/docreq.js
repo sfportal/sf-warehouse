@@ -4,7 +4,8 @@
 export const CAT_LABEL = {
   contract: 'Hợp đồng mua bán', cash: 'Chứng từ thanh toán tiền mặt', delivery: 'Biên bản giao nhận', invoice: 'Hóa đơn / bảng kê',
   photo: 'Ảnh hàng hóa, phiếu cân', bol: 'Vận đơn', vat: 'Hóa đơn giá trị gia tăng', commercial: 'Hóa đơn thương mại',
-  customs: 'Tờ khai hải quan', phyto: 'Giấy kiểm dịch thực vật', co: 'Giấy chứng nhận xuất xứ (C/O)', lab: 'Phiếu kiểm nghiệm', cert: 'Chứng nhận chất lượng, hợp quy', other: 'Khác',
+  customs: 'Tờ khai hải quan', phyto: 'Giấy kiểm dịch thực vật', co: 'Giấy chứng nhận xuất xứ (C/O)', lab: 'Phiếu kiểm nghiệm', cert: 'Chứng nhận chất lượng, hợp quy',
+  count: 'Biên bản kiểm kê', value: 'Biên bản xác định giá trị', decision: 'Quyết định hủy', record: 'Biên bản hủy', other: 'Khác',
 };
 
 const CAT_LABEL_INPUT = { contract: 'Hợp đồng / đơn đặt hàng', delivery: 'Phiếu giao hàng / biên bản giao nhận', invoice: 'Hóa đơn GTGT đầu vào',
@@ -17,8 +18,8 @@ export const catLabel = (S, c) => (isTrade(S) && (bizType(S) === 'fmcg' ? CAT_LA
 export const EXPORT_FIELDS = [
   ['msvt', 'Mã số vùng trồng (MSVT)', 1], ['packCode', 'Mã cơ sở đóng gói (CSĐG)', 1], ['destCountry', 'Nước nhập khẩu', 0],
   ['contractNo', 'Số hợp đồng ngoại thương', 1], ['incoterms', 'Điều kiện giao hàng (Incoterms)', 0], ['borderGate', 'Cửa khẩu / cảng xuất', 0],
-  ['customsNo', 'Số tờ khai hải quan', 1], ['bolNo', 'Số vận đơn / booking', 1], ['phytoNo', 'Số giấy kiểm dịch thực vật', 1],
-  ['coNo', 'Số C/O', 0], ['invoiceNo', 'Số hóa đơn thương mại', 1], ['vatNo', 'Số hóa đơn GTGT (thuế 0%)', 1], ['labNo', 'Số phiếu kiểm nghiệm', 0],
+  ['customsNo', 'Số tờ khai hải quan', 1], ['customsDate', 'Ngày thông quan', 0], ['bolNo', 'Số vận đơn / booking', 1], ['phytoNo', 'Số giấy kiểm dịch thực vật', 1],
+  ['coNo', 'Số C/O', 0], ['invoiceNo', 'Số hóa đơn thương mại', 1], ['vatNo', 'Số hóa đơn GTGT (thuế 0%)', 1], ['vatDate', 'Ngày lập hóa đơn GTGT', 0], ['labNo', 'Số phiếu kiểm nghiệm', 0],
 ];
 export const INCOTERMS = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'];
 
@@ -42,9 +43,11 @@ function needCash(S, d) {
   if (ps.length) return ps.some((p) => p.method === 'Tiền mặt');
   return isBk(S, d);
 }
+const DISPOSAL_FROM = '2026-12-28'; // phiếu hủy lập trước ngày này không bị nhắc thiếu giấy tờ
 /** Nhóm tệp bắt buộc của một chứng từ. */
 export function reqCats(S, kind, d) {
   if (!d || d.status === 'CANCELLED') return [];
+  if (kind === 'disposals') return String(d.createdAt || '') < DISPOSAL_FROM ? [] : ['count', 'value', 'decision', 'record'];
   if (isTrade(S)) {
     if (kind === 'receipts') { const r = ['invoice', 'delivery']; if (needCash(S, d)) r.push('cash'); return r; }
     if (kind === 'outbounds') return d.outType === 'Sales' ? ['delivery', 'vat'] : [];
