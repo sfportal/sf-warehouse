@@ -25,7 +25,7 @@ const _vSettings=vSettings;
 vSettings=function(){
   const ro=!can('settings')?' disabled':'', on=inds();
   const B=window.BIZ;
-  return _vSettings()+'<div class="panel" style="margin-top:16px" id="set-biz"><div class="ph"><h2>Ngành kinh doanh</h2><span class="hint">Chứng từ, bảng tổng quan và cảnh báo thay đổi theo ngành. Dữ liệu đã có giữ nguyên khi đổi ngành.</span></div><div class="pb">'
+  return _vSettings()+'<div class="panel" style="margin-top:16px" id="set-biz"><div class="ph"><h2>Ngành kinh doanh</h2><span class="hint">Chứng từ, bảng tổng quan và cảnh báo đi theo ngành.</span></div><div class="pb">'
     +(B?B.picker(ro):'')+(INP()?(B?B.inputSettings(ro):'')+'</div></div>':
     '<h3 class="ind-h">Mặt hàng cụ thể</h3><p class="hint" style="margin:0 0 10px">Chọn một hoặc nhiều. Hệ thống bật thêm tính năng phù hợp.</p>'
     +'<div class="ind-grid">'+INDUSTRIES.map(([k,l,h])=>'<label class="ind-it'+(on.includes(k)?' on':'')+'"><input type="checkbox" data-ind="'+k+'"'+(on.includes(k)?' checked':'')+ro+'><span><b>'+esc(l)+'</b>'+(h?'<small>'+esc(h)+'</small>':'')+'</span></label>').join('')+'</div>'

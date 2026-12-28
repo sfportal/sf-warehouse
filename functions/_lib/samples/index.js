@@ -3,6 +3,7 @@
 import DURIAN from './durian-30d.json';
 import INPUT from './agri-input-30d.json';
 import { ensureState, createSnapshot, gzip, validState } from '../store.js';
+import { INDUSTRIES, industryOf } from '../industry.js';
 
 export const SAMPLES = {
   'durian-30d': { label: 'Sầu riêng xuất khẩu – 30 ngày, 15 container, hiện trường', state: DURIAN },
@@ -30,12 +31,19 @@ export function sampleState(id, company, today) {
   if (company) s.settings = Object.assign({}, s.settings, { company });
   return s;
 }
-/** Thay dữ liệu doanh nghiệp bằng bộ mẫu (có bản sao lưu trước khi thay). */
+/** Bộ mẫu phải đúng ngành doanh nghiệp đã chọn. Trả về câu báo lỗi hoặc null. */
+export function sampleProblem(state, id) {
+  const was = industryOf(state);
+  return !was || industryOf(SAMPLES[id].state) === was ? null : 'Bộ dữ liệu mẫu này thuộc ngành khác. Doanh nghiệp đang dùng ngành "' + INDUSTRIES[was] + '".';
+}
+/** Thay dữ liệu doanh nghiệp bằng bộ mẫu (có bản sao lưu trước khi thay). Mã số thuế, địa chỉ của doanh nghiệp được giữ lại. */
 export async function applySample(db, t, id, by) {
   const sm = SAMPLES[id]; if (!sm) throw new Error('Không có bộ dữ liệu mẫu ' + id);
-  await ensureState(db, t.id, t.name);
+  const { state: old } = await ensureState(db, t.id, t.name);
+  const wrong = sampleProblem(old, id); if (wrong) throw new Error(wrong);
   await createSnapshot(db, t.id, { label: 'Trước khi nạp dữ liệu mẫu: ' + sm.label, kind: 'before-restore', by });
   const next = sampleState(id, t.name);
+  if ((old.settings || {}).printInfo) next.settings.printInfo = old.settings.printInfo;
   if (!validState(next)) throw new Error('Bộ dữ liệu mẫu không hợp lệ.');
   await db.prepare("UPDATE mi_state SET state = ?, rev = rev + 1, updated_at = datetime('now') WHERE id = ?").bind(await gzip(JSON.stringify(next)), t.id).run();
   return sm.label;

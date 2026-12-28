@@ -42,6 +42,7 @@ import SuperTop from '../../components/SuperTop.astro';
 </Base>
 
 <script>
+  import { INDUSTRIES } from '../../../functions/_lib/industry.js';
   import { api, esc, fmtTime, toast, bindPwToggles, genPassword, superMe, superCan, type SuperMe } from '../../lib/client';
 
   type T = { id: number; code: string; name: string; status: string; note: string | null; created_at: string; accounts: number; owners: string | null; last_login_at: string | null; last_action_at: string | null; last_action_by: string | null; rev: number | null; data_updated_at: string | null; bytes: number | null; data_export: number };
@@ -67,7 +68,7 @@ import SuperTop from '../../components/SuperTop.astro';
   function render() {
     const q = (val('q') || '').trim().toLowerCase();
     const active = LIST.filter((t) => t.status === 'Active').length;
-    $('stats').innerHTML = [[LIST.length, 'Doanh nghiệp'], [active, 'Đang hoạt động'], [LIST.length - active, 'Tạm ngừng'], [LIST.reduce((n, t) => n + t.accounts, 0), 'Tài khoản đăng nhập'], [LIST.filter((t) => t.api_keys > 0).length, 'Dùng API & MCP']]
+    $('stats').innerHTML = [[LIST.length, 'Doanh nghiệp'], [active, 'Đang hoạt động'], [LIST.length - active, 'Ngừng hoạt động'], [LIST.reduce((n, t) => n + t.accounts, 0), 'Tài khoản đăng nhập'], [LIST.filter((t) => t.api_keys > 0).length, 'Dùng API & MCP']]
       .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
     const rows = LIST.filter((t) => !q || (t.code + ' ' + t.name + ' ' + (t.owners || '')).toLowerCase().includes(q));
     $('rows').innerHTML = rows.length ? rows.map((t) => `<tr>
@@ -75,23 +76,25 @@ import SuperTop from '../../components/SuperTop.astro';
       <td class="wrap-any">${t.owners ? esc(t.owners).replace(/@/g, '<wbr>@').replace(/, /g, ',<br>') : '<span class="muted">Chưa có</span>'}</td>
       <td><button class="btn sm" data-act="accs" data-id="${t.id}" aria-label="Xem ${t.accounts} tài khoản của ${esc(t.code)}">${t.accounts} tài khoản</button>${t.api_keys || t.api_calls ? `<br><small class="muted" title="API key đang hoạt động · số lần gọi API / MCP 30 ngày qua${t.api_last ? ' · dùng gần nhất ' + fmtTime(t.api_last) : ''}">API: ${t.api_keys} key · ${t.api_calls} lần/30 ngày</small>` : ''}</td>
       <td><dl class="dn-a"><dt>Đăng nhập</dt><dd>${when(t.last_login_at)}</dd><dt>Thao tác</dt><dd>${t.last_action_at ? fmtTime(t.last_action_at) : '<span class="muted">Chưa ghi nhận</span>'}${t.last_action_by && t.accounts > 1 ? `<small class="muted wrap-any">${esc(t.last_action_by)}</small>` : ''}</dd><dt>Dữ liệu đổi</dt><dd>${when(t.data_updated_at)}</dd></dl></td>
-      <td>${t.status === 'Active' ? '<span class="pill ok">Hoạt động</span>' : '<span class="pill bad">Tạm ngừng</span>'}<br><button type="button" class="sw" role="switch"${can('export') ? '' : ' disabled'} aria-checked="${!!t.data_export}" data-act="export" data-id="${t.id}" aria-label="Quyền xuất dữ liệu của ${esc(t.code)}"><i></i><span>Xuất dữ liệu: ${t.data_export ? 'bật' : 'tắt'}</span></button></td>
-      <td class="n acts-cell">${t.status === 'Active' && can('enter') ? `<select class="input enter-sel" data-enter="${t.id}" aria-label="Vào nhanh doanh nghiệp ${esc(t.code)}"><option value="">Vào nhanh…</option><option value="dashboard">Bảng tổng quan</option><option value="receipts">Phiếu nhập</option><option value="outbounds">Phiếu xuất</option><option value="debt">Công nợ</option><option value="container">Lãi lỗ container</option><option value="audit">Nhật ký</option><option value="accounts">Nhân sự & tài khoản</option><option value="versions">Phiên bản dữ liệu</option></select>` : ''} ${can('edit') ? `<button class="btn sm" data-act="edit" data-id="${t.id}">Sửa</button>` : ''} ${can('password') ? `<button class="btn sm" data-act="owner" data-id="${t.id}">Mật khẩu chủ</button>` : ''} ${can('sample') ? `<button class="btn sm" data-act="sample" data-id="${t.id}">Dữ liệu mẫu</button>` : ''} ${!can('edit') ? '' : t.status === 'Active' ? `<button class="btn sm d" data-act="suspend" data-id="${t.id}">Tạm ngừng</button>` : `<button class="btn sm" data-act="resume" data-id="${t.id}">Mở lại</button>`}</td>
+      <td>${t.status === 'Active' ? '<span class="pill ok">Đang hoạt động</span>' : '<span class="pill bad">Ngừng hoạt động</span>'}<br><small class="muted">Xuất dữ liệu: ${t.data_export ? 'bật' : 'tắt'}</small></td>
+      <td class="n acts-cell">${t.status === 'Active' && can('enter') ? `<select class="input enter-sel" data-enter="${t.id}" aria-label="Vào nhanh doanh nghiệp ${esc(t.code)}"><option value="">Vào nhanh…</option><option value="dashboard">Bảng tổng quan</option><option value="receipts">Phiếu nhập</option><option value="outbounds">Phiếu xuất</option><option value="debt">Công nợ</option><option value="container">Lãi lỗ container</option><option value="audit">Nhật ký</option><option value="accounts">Nhân sự & tài khoản</option><option value="versions">Phiên bản dữ liệu</option></select>` : ''} ${['edit', 'password', 'export', 'sample'].some(can) ? `<button class="btn sm dn-e" data-act="edit" data-id="${t.id}" aria-label="Chỉnh sửa ${esc(t.code)}">Chỉnh sửa</button>` : ''}</td>
     </tr>`).join('') : `<tr><td colspan="6" class="empty">${LIST.length ? 'Không có doanh nghiệp nào khớp.' : 'Bạn chưa được giao doanh nghiệp nào.'}</td></tr>`;
   }
 
   let onSubmit: (() => Promise<void>) | null = null;
-  function open(title: string, html: string, okLabel: string, fn: () => Promise<void>) {
+  function open(title: string, html: string, okLabel: string, fn: () => Promise<void>, cls = '') {
+    dlg.className = cls;
     $('dTitle').textContent = title; $('dBody').innerHTML = html; $('dErr').textContent = ''; $('dOk').textContent = okLabel;
     onSubmit = fn; bindPwToggles($('dBody')); dlg.showModal();
   }
+  const fail = (ex: unknown) => { $('dErr').textContent = ex instanceof Error ? ex.message : 'Lỗi'; $('dErr').scrollIntoView({ block: 'nearest' }); };
   $('dCancel').addEventListener('click', () => dlg.close());
   $('df').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!onSubmit) return;
     const ok = $('dOk') as HTMLButtonElement; ok.disabled = true;
     try { await onSubmit(); if (ME.mustChange) return; dlg.close(); await load(); }
-    catch (ex) { $('dErr').textContent = ex instanceof Error ? ex.message : 'Lỗi'; }
+    catch (ex) { fail(ex); }
     finally { ok.disabled = false; }
   });
 
@@ -100,10 +103,12 @@ import SuperTop from '../../components/SuperTop.astro';
       <div class="field"><label for="fCode">Mã doanh nghiệp</label><input class="input" id="fCode" placeholder="VD: CTY-ABC" style="text-transform:uppercase" spellcheck="false" /><small>Dùng khi đăng nhập. Chữ, số, gạch ngang.</small></div>
       <div class="field"><label for="fName">Tên doanh nghiệp</label><input class="input" id="fName" /></div>
     </div>
+    <div class="field"><label for="fInd">Ngành nghề</label><select class="input" id="fInd">${industryOptions}</select><small>Tính năng đi theo ngành, tạo xong không đổi được.</small></div>
     <div class="field"><label for="fEmail">Email chủ doanh nghiệp</label><input class="input" id="fEmail" type="email" autocomplete="off" /></div>
     ${pwField('Mật khẩu tạm')}
     <div class="field"><label for="fNote">Ghi chú (không bắt buộc)</label><input class="input" id="fNote" /></div>`, 'Tạo doanh nghiệp', async () => {
-    const body = { code: val('fCode'), name: val('fName'), ownerEmail: val('fEmail'), password: val('fPw'), note: val('fNote') };
+    if (!val('fInd')) throw new Error('Chọn ngành nghề của doanh nghiệp.');
+    const body = { code: val('fCode'), name: val('fName'), industry: val('fInd'), ownerEmail: val('fEmail'), password: val('fPw'), note: val('fNote') };
     await api('/api/super/tenants', { body });
     toast('Đã tạo doanh nghiệp ' + body.code.toUpperCase());
   }));
@@ -123,7 +128,6 @@ import SuperTop from '../../components/SuperTop.astro';
     if (!b) return;
     const t = LIST.find((x) => x.id === +b.dataset.id!);
     if (!t) return;
-    const patch = (body: any) => api('/api/super/tenants/' + t.id, { method: 'PATCH', body });
     if (b.dataset.act === 'accs') {
       b.disabled = true;
       try {
@@ -134,37 +138,71 @@ import SuperTop from '../../components/SuperTop.astro';
         accDlg.showModal();
       } catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); } finally { b.disabled = false; }
     } else if (b.dataset.act === 'edit') {
-      open('Sửa doanh nghiệp · ' + t.code, `
-        <div class="field"><label for="fName">Tên doanh nghiệp</label><input class="input" id="fName" value="${esc(t.name)}" /></div>
-        <div class="field"><label for="fNote">Ghi chú</label><input class="input" id="fNote" value="${esc(t.note || '')}" /></div>
-        <p class="muted" style="margin:0">Mã doanh nghiệp <b>${esc(t.code)}</b> không đổi được vì nhân sự đang dùng để đăng nhập.</p>`, 'Lưu', async () => {
-        await patch({ name: val('fName'), note: val('fNote') }); toast('Đã lưu');
-      });
-    } else if (b.dataset.act === 'owner') {
-      const first = (t.owners || '').split(',')[0].trim();
-      open('Mật khẩu chủ doanh nghiệp · ' + t.code, `
-        <div class="field"><label for="fEmail">Email chủ doanh nghiệp</label><input class="input" id="fEmail" type="email" value="${esc(first)}" /><small>Email đã có: đặt lại mật khẩu. Email mới: thêm một chủ doanh nghiệp.</small></div>
-        ${pwField('Mật khẩu tạm mới')}`, 'Lưu', async () => {
-        await patch({ ownerEmail: val('fEmail'), ownerPassword: val('fPw') }); toast('Đã cập nhật chủ doanh nghiệp');
-      });
-    } else if (b.dataset.act === 'sample') {
-      open('Nạp dữ liệu mẫu · ' + t.code, `
-        <div class="alert warn" style="margin-top:0">Toàn bộ dữ liệu kho hiện tại của <b>${esc(t.name)}</b> sẽ được thay bằng bộ dữ liệu mẫu. Hệ thống tự lưu một bản sao trước khi thay; có thể khôi phục ở trang Phiên bản của doanh nghiệp.</div>
-        <div class="field"><label for="fSample">Bộ dữ liệu</label><select class="input" id="fSample"><option value="durian-30d">Trái cây: sầu riêng xuất khẩu Trung Quốc – 30 ngày, 15 container, công nợ, hiện trường</option><option value="agri-input-30d">Phân bón, thuốc BVTV: đại lý vật tư – 30 ngày, hạn dùng, giấy phép, hiện trường</option></select></div>
-        <div class="field"><label for="fConfirm">Gõ NAP-MAU để xác nhận</label><input class="input" id="fConfirm" autocomplete="off" /></div>`, 'Nạp dữ liệu', async () => {
-        await api('/api/super/tenants/' + t.id + '/sample', { body: { sample: val('fSample'), confirm: val('fConfirm').trim().toUpperCase() } }); toast('Đã nạp dữ liệu mẫu cho ' + t.code);
-      });
-    } else if (b.dataset.act === 'export') {
-      const on = !t.data_export; b.disabled = true;
-      try { await patch({ dataExport: on }); toast((on ? 'Đã bật' : 'Đã tắt') + ' quyền xuất dữ liệu cho ' + t.code); await load(); document.querySelector<HTMLElement>(`.sw[data-id="${t.id}"]`)?.focus(); }
-      catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); b.disabled = false; }
-    } else if (b.dataset.act === 'suspend') {
-      if (!confirm(`Tạm ngừng ${t.code}? Mọi người dùng của doanh nghiệp này bị đăng xuất và không đăng nhập được cho đến khi mở lại. Dữ liệu vẫn được giữ.`)) return;
-      try { await patch({ status: 'Suspended' }); toast('Đã tạm ngừng ' + t.code); load(); } catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
-    } else if (b.dataset.act === 'resume') {
-      try { await patch({ status: 'Active' }); toast('Đã mở lại ' + t.code); load(); } catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); }
+      b.disabled = true;
+      try { const [d, m] = await Promise.all([api<Detail>('/api/super/tenants/' + t.id), can('sample') ? api<{ samples: Sample[] }>('/api/super/tenants/' + t.id + '/sample') : null]); editTenant(t, d, m ? m.samples : []); }
+      catch (ex) { toast(ex instanceof Error ? ex.message : 'Lỗi', true); } finally { b.disabled = false; }
     }
   });
+
+  type Detail = { industry: string; industryLabel: string; orgLabel: string; info?: Record<string, string>; contact?: Record<string, string>; owners?: string[] };
+  type Sample = { id: string; label: string; industry: string };
+  const industryOptions = `<option value="">Chọn ngành…</option>${Object.entries(INDUSTRIES).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}`;
+
+  function editTenant(t: T, d: Detail, allSamples: Sample[]) {
+    const inp = (id: string, label: string, v = '', attr = '', cls = '') => `<div class="field ${cls}"><label for="${id}">${label}</label><input class="input" id="${id}" value="${esc(v)}" autocomplete="off" ${attr}/></div>`;
+    const samples = allSamples.filter((x) => !d.industry || x.industry === d.industry);
+    const info = d.info, contact = d.contact, on = t.status === 'Active';
+    const industry = d.industry
+      ? `<div class="field dn-w"><span class="dn-lb">Ngành nghề</span><div class="dn-ro"><b>${esc(d.industryLabel)}</b>${d.orgLabel ? ` · ${esc(d.orgLabel)}` : ''}</div><small>Tính năng đi theo ngành nên ngành đã chọn không đổi được.</small></div>`
+      : info ? `<div class="field dn-w"><label for="eInd">Ngành nghề</label><select class="input" id="eInd">${industryOptions}</select><small>Doanh nghiệp này chưa chọn ngành. Chọn và lưu xong sẽ không đổi được.</small></div>`
+      : '<div class="field dn-w"><span class="dn-lb">Ngành nghề</span><div class="dn-ro">Chưa chọn</div></div>';
+    open('Chỉnh sửa · ' + t.code, `
+      <section><h4>Thông tin doanh nghiệp</h4><div class="dn-g">
+        ${info ? inp('eName', 'Tên doanh nghiệp', t.name, 'maxlength="200"', 'dn-w') + inp('eTax', 'Mã số thuế', info.tax, 'inputmode="numeric" maxlength="20"') + inp('ePhone', 'Điện thoại', info.phone, 'type="tel" maxlength="40"') + inp('eAddress', 'Địa chỉ', info.address, 'maxlength="300"', 'dn-w') + inp('eDirector', 'Người đại diện', info.director, 'maxlength="120"') + inp('eNote', 'Ghi chú nội bộ', t.note || '', 'maxlength="500"') : ''}
+        ${industry}
+      </div>${info ? `<small class="muted">Mã doanh nghiệp <b>${esc(t.code)}</b> dùng để đăng nhập nên không đổi. Mã số thuế, địa chỉ, điện thoại in trên chứng từ của doanh nghiệp.</small>` : ''}</section>
+      ${contact ? `<section><h4>Người liên hệ</h4><div class="dn-g">${inp('cName', 'Họ tên', contact.name, 'maxlength="120"')}${inp('cTitle', 'Chức vụ', contact.title, 'maxlength="120"')}${inp('cPhone', 'Điện thoại', contact.phone, 'type="tel" maxlength="40"')}${inp('cEmail', 'Email', contact.email, 'type="email" maxlength="200"')}</div></section>` : ''}
+      ${info || can('export') ? `<section><h4>Trạng thái và quyền</h4>
+        ${info ? `<div class="dn-st" role="radiogroup" aria-label="Trạng thái tài khoản doanh nghiệp"><label><input type="radio" name="eStatus" value="Active"${on ? ' checked' : ''} /><span><b>Kích hoạt</b><small>Đăng nhập và làm việc bình thường</small></span></label><label><input type="radio" name="eStatus" value="Suspended"${on ? '' : ' checked'} /><span><b>Ngừng hoạt động</b><small>Mọi người bị đăng xuất, dữ liệu vẫn giữ</small></span></label></div>` : ''}
+        ${can('export') ? `<label class="dn-ck"><input type="checkbox" id="eExport"${t.data_export ? ' checked' : ''} /><span><b>Cho phép xuất dữ liệu</b><small>Xuất CSV, Excel, tải bản sao lưu, tạo API key</small></span></label>` : ''}</section>` : ''}
+      ${d.owners ? `<details><summary>Đổi mật khẩu chủ doanh nghiệp</summary>
+        <div class="field"><label for="pWho">Tài khoản</label><select class="input" id="pWho">${d.owners.map((e) => `<option value="${esc(e)}">${esc(e)}</option>`).join('')}<option value="">Thêm chủ doanh nghiệp khác…</option></select></div>
+        <div class="field" id="pNewBox"${d.owners.length ? ' hidden' : ''}><label for="pEmail">Email chủ doanh nghiệp mới</label><input class="input" id="pEmail" type="email" autocomplete="off" /></div>
+        <div class="dn-g">${inp('pNew', 'Mật khẩu mới', '', 'type="password"').replace('autocomplete="off"', 'autocomplete="new-password"')}${inp('pAgain', 'Nhập lại mật khẩu mới', '', 'type="password"').replace('autocomplete="off"', 'autocomplete="new-password"')}</div>
+        <small class="muted">Không xem được mật khẩu đang dùng. Tối thiểu 8 ký tự, có cả chữ và số. Lưu xong, tài khoản này bị đăng xuất ở mọi máy và phải tự đặt mật khẩu riêng ở lần đăng nhập sau.</small></details>` : ''}
+      ${can('sample') ? `<details><summary>Nạp dữ liệu mẫu</summary>${samples.length ? `
+        <div class="alert warn">Thay toàn bộ dữ liệu kho hiện tại. Hệ thống tự lưu một bản sao trước khi thay, khôi phục được ở trang Phiên bản của doanh nghiệp.</div>
+        <div class="field"><label for="sWhich">Bộ dữ liệu</label><select class="input" id="sWhich">${samples.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')}</select></div>
+        <div class="dn-sm"><div class="field"><label for="sConfirm">Gõ NAP-MAU để xác nhận</label><input class="input" id="sConfirm" autocomplete="off" /></div><button class="btn d" type="button" id="sGo">Nạp dữ liệu</button></div>` : '<p class="muted">Chưa có bộ dữ liệu mẫu cho ngành này.</p>'}</details>` : ''}`, 'Lưu thay đổi', async () => {
+      const body: any = {}, diff = (o: Record<string, string>, ids: Record<string, string>) => { const r = Object.fromEntries(Object.entries(ids).filter(([k, id]) => val(id).trim() !== (o[k] || '')).map(([k, id]) => [k, val(id).trim()])); return Object.keys(r).length ? r : undefined; };
+      if (info) {
+        if (val('eName').trim() !== t.name) body.name = val('eName');
+        if (val('eNote').trim() !== (t.note || '')) body.note = val('eNote');
+        body.info = diff(info, { tax: 'eTax', phone: 'ePhone', address: 'eAddress', director: 'eDirector' });
+        body.contact = diff(contact!, { name: 'cName', title: 'cTitle', phone: 'cPhone', email: 'cEmail' });
+        if (!d.industry && val('eInd')) body.industry = val('eInd');
+        const st = document.querySelector<HTMLInputElement>('input[name=eStatus]:checked')!.value;
+        if (st !== t.status) body.status = st;
+      }
+      if (can('export') && ($('eExport') as HTMLInputElement).checked !== !!t.data_export) body.dataExport = !t.data_export;
+      if (d.owners && (val('pNew') || val('pAgain') || (!val('pWho') && val('pEmail').trim()))) {
+        if (val('pNew') !== val('pAgain')) throw new Error('Hai ô mật khẩu mới chưa giống nhau.');
+        body.ownerEmail = val('pWho') || val('pEmail'); body.ownerPassword = val('pNew');
+      }
+      if (!Object.values(body).some((v) => v !== undefined)) return;
+      if (body.status === 'Suspended' && !confirm(`Ngừng hoạt động ${t.code}? Mọi người dùng của doanh nghiệp này bị đăng xuất và không đăng nhập được cho đến khi kích hoạt lại. Dữ liệu vẫn được giữ.`)) throw new Error('Chưa lưu. Trạng thái vẫn là Kích hoạt.');
+      await api('/api/super/tenants/' + t.id, { method: 'PATCH', body }); toast('Đã lưu ' + t.code);
+    }, 'edit');
+    const who = document.getElementById('pWho') as HTMLSelectElement | null;
+    who?.addEventListener('change', () => { $('pNewBox').hidden = !!who.value; });
+    const go = document.getElementById('sGo') as HTMLButtonElement | null;
+    go?.addEventListener('click', async () => {
+      go.disabled = true; $('dErr').textContent = '';
+      try { await api('/api/super/tenants/' + t.id + '/sample', { body: { sample: val('sWhich'), confirm: val('sConfirm').trim().toUpperCase() } }); dlg.close(); toast('Đã nạp dữ liệu mẫu cho ' + t.code); await load(); }
+      catch (ex) { fail(ex); } finally { go.disabled = false; }
+    });
+    document.getElementById('sConfirm')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go!.click(); } });
+  }
 
   const changePw = () => open('Đổi mật khẩu Superadmin', `
     <div class="field"><label for="fOld">Mật khẩu hiện tại</label><div class="pw"><input class="input" id="fOld" type="password" autocomplete="current-password" /><button type="button">Hiện</button></div></div>
@@ -192,9 +230,17 @@ import SuperTop from '../../components/SuperTop.astro';
   .dn-n{min-width:170px} .dn-a{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:13.5px} .dn-a dt{color:var(--muted);white-space:nowrap} .dn-a dd{margin:0;white-space:nowrap} .dn-a dd small{display:block;white-space:normal;max-width:220px}
   .dn-l{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto} .dn-l li{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)} .dn-l li:last-child{border-bottom:0}
   #accDlg{width:min(640px,calc(100vw - 32px));padding:22px;box-sizing:border-box} @media (max-width:560px){.dn-l li{grid-template-columns:1fr;gap:6px}}
-  .sw{display:inline-flex;align-items:center;gap:8px;min-height:32px;border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
-  .sw i{width:38px;height:22px;border-radius:99px;background:#8b8a99;position:relative;transition:background .15s}
-  .sw i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
-  .sw[aria-checked="true"] i{background:#17794a} .sw[aria-checked="true"] i::after{transform:translateX(16px)}
-  .sw:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:8px} .sw:disabled{opacity:.6}
+  #dlg.edit{width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px)} #dlg.edit form{padding-bottom:0}
+  #dlg.edit .acts{position:sticky;bottom:0;background:var(--surface);margin:0 -22px;padding:12px 22px;border-top:1px solid var(--line)}
+  #dlg.edit #dErr{position:sticky;top:0;z-index:1}
+  #dlg.edit section,#dlg.edit details{border-top:1px solid var(--line);padding:16px 0} #dlg.edit section:first-child{border-top:0;padding-top:0}
+  #dlg.edit h4{margin:0 0 12px;font-size:15px} #dlg.edit summary{cursor:pointer;font-weight:600;font-size:15px;min-height:28px} #dlg.edit details[open] summary{margin-bottom:12px}
+  .dn-g{display:grid;grid-template-columns:1fr 1fr;gap:0 14px} .dn-g .dn-w{grid-column:1/-1} .dn-g .field{min-width:0} .dn-lb{font-weight:500;font-size:13px}
+  .dn-ro{padding:9px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
+  .dn-st{display:grid;grid-template-columns:1fr 1fr;gap:10px} .dn-st label,.dn-ck{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+  .dn-ck{margin-top:10px} .dn-st small,.dn-ck small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px} .dn-st input,.dn-ck input{flex:none;width:18px;height:18px;margin:2px 0 0}
+  .dn-st label:has(:checked){border-color:var(--blue-600);background:var(--blue-50)}
+  .dn-sm{display:flex;gap:10px;align-items:flex-end} .dn-sm .field{flex:1;margin:0} .dn-sm .btn{height:40px}
+  :root .acts-cell .btn.dn-e{width:100%;height:34px}
+  @media (max-width:560px){.dn-g,.dn-st{grid-template-columns:1fr} .dn-sm{flex-direction:column;align-items:stretch}}
 </style>

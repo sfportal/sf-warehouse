@@ -131,6 +131,8 @@ export async function restoreSnapshot(db, tid, id, by) {
   if (!snap) return null;
   if (!validState(snap.state)) throw new Error('Bản sao lưu không hợp lệ.');
   await createSnapshot(db, tid, { label: 'Trước khi khôi phục bản #' + id, kind: 'before-restore', by });
+  const cur = await readState(db, tid), biz = ((cur && cur.state.settings) || {}).bizType; // bản lưu trước lúc chọn ngành: giữ ngành đang dùng
+  if (biz && !(snap.state.settings || {}).bizType) snap.state.settings = Object.assign({}, snap.state.settings, { bizType: biz });
   const blob = await gzip(JSON.stringify(Object.assign({}, snap.state, { derived: {} })));
   await db.prepare("UPDATE mi_state SET state = ?, rev = rev + 1, updated_at = datetime('now') WHERE id = ?").bind(blob, tid).run();
   const now = await db.prepare('SELECT rev FROM mi_state WHERE id = ?').bind(tid).first();

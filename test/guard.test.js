@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { covers, rightsProblem, statusProblem } from '../functions/_lib/guard.js';
+import { industryProblem, setIndustry } from '../functions/_lib/industry.js';
 
 const base = () => ({ roles: { QT: { perms: ['*'] }, CH: { perms: ['settings', 'approve'] }, KT: { perms: ['post'] }, QL: { perms: ['approve'] } },
   users: [{ id: 'U1', name: 'A', role: 'QT', status: 'Active' }, { id: 'U2', name: 'B', role: 'CH', status: 'Active' }, { id: 'U3', name: 'C', role: 'QL', status: 'Active' }], docs: { receipts: [{ id: 'D1', status: 'DRAFT' }, { id: 'D0', status: 'LEGACY' }] } });
@@ -25,4 +26,11 @@ test('trạng thái chứng từ lạ bị từ chối, phiếu cũ không đổ
   assert.ok(statusProblem(base(), change((n) => { n.docs.receipts[0].status = '<img src=x>'; })));
   assert.ok(statusProblem(base(), change((n) => { n.docs.receipts.push({ id: 'D2' }); })));
   assert.ok(statusProblem(base(), change((n) => { n.docs.receipts.push(null); })));
+});
+test('ngành kinh doanh: chọn được một lần, sau đó không đổi, không bỏ được', () => {
+  const st = (bizType) => ({ settings: bizType ? { bizType } : {}, units: ['Kg'] });
+  assert.equal(industryProblem(st(), st()), null); assert.equal(industryProblem(st(), st('fmcg')), null); assert.equal(industryProblem(st('input'), st('input')), null);
+  assert.ok(industryProblem(st(), st('constructor'))); assert.ok(industryProblem(st('input'), st('fresh'))); assert.ok(industryProblem(st('input'), st('la')));
+  const n = st(); assert.equal(industryProblem(st('input'), n), null); assert.equal(n.settings.bizType, 'input', 'bản lưu thiếu ngành thì điền lại');
+  const f = st(); setIndustry(f, 'fmcg'); setIndustry(f, 'fmcg'); assert.deepEqual(f.units, ['Kg', 'Lon', 'Gói', 'Lốc']);
 });
