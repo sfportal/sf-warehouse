@@ -3,6 +3,15 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.46.0',
+    date: '2026-12-29',
+    title: 'Chọn hiện hoặc ẩn cột Giá vốn FIFO ở danh sách phiếu xuất',
+    changes: [
+      'Danh sách Phiếu xuất ở mọi ngành có ô chọn "Hiện cột Giá vốn FIFO", đặt cạnh Tiền hàng bán. Mặc định hiện, trình duyệt nhớ lựa chọn của từng người.',
+      'Phiếu chưa ghi sổ chưa có giá vốn nên cột này để dấu gạch.',
+    ],
+  },
+  {
     version: '2.45.0',
     date: '2026-12-29',
     title: 'Danh sách phiếu xuất hiện tiền hàng bán',
