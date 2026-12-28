@@ -666,7 +666,7 @@ const go=r=>{ location.hash='#/'+r; };
 function parseRoute(){ const h=(location.hash||'#/dashboard').replace(/^#\/?/,''); return h.split('/').filter(Boolean).map(decodeURIComponent); }
 function pendingCount(k){ return S.docs[k].filter(d=>['DRAFT','SUBMITTED','APPROVED'].includes(d.status)).length; }
 const GICON={'Kho hàng':'box','Nhập kho':'in','Xuất kho':'out','Hoàn & Hủy':'undo','Báo cáo':'book','Công cụ':'refresh','Quản trị':'gear'};
-const isOn=(r,cur)=>cur===r||(r.startsWith('list/')&&cur.startsWith('doc/'+r.slice(5)+'/'));
+const isOn=(r,cur)=>(r==='count'&&cur.startsWith('count/'))||cur===r||(r.startsWith('list/')&&cur.startsWith('doc/'+r.slice(5)+'/'));
 function navHtml(){
   const cur=ROUTE.join('/'); UI.nav=UI.nav||{}; const changed=render.last!==cur;
   const link=([r,l,i])=>{ const on=isOn(r,cur), c=r.startsWith('list/')?pendingCount(r.slice(5)):0;

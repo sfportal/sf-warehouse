@@ -13,19 +13,27 @@ const pushRecent=it=>{ const r=recent().filter(x=>x.k!==it.k); r.unshift({k:it.k
 const SYN={'phieu nhap':'nhap kho mua hang pn','phieu xuat':'xuat kho ban hang px container','cong no':'no phai thu phai tra','phai tra':'no ncc tra tien','phai thu':'no khach thu tien',
   'phieu thu / chi':'thu chi thanh toan tien','giao dich ngan hang':'sepay bank chuyen khoan doi soat','theo doi giao nhan':'van chuyen xe tai xe giao hang','ho so xuat khau':'phap ly gacc msvt csdg checklist sau rieng',
   'bang ke 02':'khong hoa don nong dan thue','nhat ky thay doi':'log audit lich su','cau hinh':'thiet lap settings nganh hang','ton kho':'stock hang con','lai lo theo container':'loi nhuan bien container',
-  'so nhap xuat ton':'bao cao nxt','phan quyen':'quyen vai tro role','nguoi dung':'user nhan vien'};
+  'so nhap xuat ton':'bao cao nxt','phan quyen':'quyen vai tro role','nguoi dung':'user nhan vien',
+  'kiem ke':'dem kho dem hang chenh lech lech so giai trinh bien ban kiem ke bien ban huy quyet dinh huy xac dinh gia tri hao hut mat hang',
+  'viec can lam':'tu kiem tuan thu canh bao thue thieu giay to','tien mat':'5 trieu mot ngay chuyen khoan nguoi ban chi phi bi loai duoc tru','thue suat':'gtgt vat 8% 10% 5% giam thue doi thue 2027',
+  'hoa don':'so hoa don gtgt vat chua lap hoa don xuat hoa don tre ngay lap','lich nop thue':'han nop to khai ke khai gtgt tncn tndn quyet toan quy thang','ho so bang ke 02':'cccd can cuoc giay to dat nha vuon nguoi ban thieu ho so',
+  'hoan thue':'gtgt xuat khau container 300 trieu ho so hoan','nguong doanh thu':'tndn thue thu nhap doanh nghiep 1 ty 3 ty 10 ty 50 ty mien giam 30%','quy dinh moi':'nghi dinh thong tu luat van ban cap nhat'};
 
 function features(){
   const out=[];
-  const hide=window.BIZ?BIZ.hiddenNav():[];
-  for(const g of NAV) for(const [r,l,i] of g.i) if(!hide.includes(r)) out.push({k:'f:'+r,g:'Chức năng',t:l,s:g.h,ic:i||'chev',run:{go:r},hay:fold(l+' '+g.h+' '+(SYN[fold(l)]||''))});
+  // Ẩn đúng những trang mà menu trái đang ẩn với vai trò và ngành này
+  const hide=(window.BIZ?BIZ.hiddenNav():[]).concat(window.TAX_UI?TAX_UI.hidden():[],window.COUNTS&&!COUNTS.sees()?['count']:[]), tax=SCOPE.pay&&!!window.TAX_UI, noMoney=r=>!SCOPE.pay&&!!window.SF_MONEY_ROUTE&&SF_MONEY_ROUTE(r);
+  for(const g of NAV) for(const [r,l,i] of g.i) if(!hide.includes(r)&&!noMoney(r)) out.push({k:'f:'+r,g:'Chức năng',t:l,s:g.h,ic:i||'chev',run:{go:r},hay:fold(l+' '+g.h+' '+(SYN[fold(l)]||''))});
   const A=[];
   if(can('create_receipt')) A.push(['doc/receipts/new','Tạo phiếu nhập kho','in','mua hang nhap moi']);
   if(can('create_outbound')) A.push(['doc/outbounds/new','Tạo phiếu xuất kho','out','ban hang xuat container moi']);
   if(can('create_cost')) A.push(['doc/costs/new','Tạo phiếu '+KIND_ROUTE.costs.toLowerCase(),'coin','chi phi moi']);
   if(can('create_disposal')) A.push(['doc/disposals/new','Tạo phiếu hủy hàng','trash','huy hao hut can moi']);
   if(can('debt')||can('post')){ A.push(['act:PAY','Tạo phiếu chi trả nhà cung cấp','coin','tra tien ncc thanh toan']); A.push(['act:RECEIPT','Tạo phiếu thu tiền khách hàng','coin','thu tien khach']); }
-  for(const [r,l,i,h] of A) out.push({k:'a:'+r,g:'Thao tác nhanh',t:l,s:'',ic:i,run:r.startsWith('act:')?{pay:r.slice(4)}:{go:r},hay:fold(l+' '+h+' tao them moi')});
+  if(window.COUNTS&&COUNTS.make()) A.push(['do:ctNew','Lập phiếu kiểm kê','check','tao phieu kiem ke dem kho dem hang chenh lech']);
+  for(const [r,l,i,h] of A) out.push({k:'a:'+r,g:'Thao tác nhanh',t:l,s:'',ic:i,run:r.startsWith('act:')?{pay:r.slice(4)}:r.startsWith('do:')?{act:r.slice(3)}:{go:r},hay:fold(l+' '+h+' tao them moi')});
+  if(tax&&can('post')) for(const [r,l,i,h] of [['tax/hoadon','Ghi số hóa đơn cho phiếu xuất','log','nhap so hoa don gtgt'],['tax/thuesuat','Duyệt đổi thuế suất 8% sang 10%','refresh','gtgt vat 2027']]) out.push({k:'a:'+r,g:'Thao tác nhanh',t:l,s:'',ic:i,run:{go:r},hay:fold(l+' '+h)});
+  if(tax) out.push({k:'f:tax/camnang',g:'Chức năng',t:'Cẩm nang',s:'Thuế & tuân thủ',ic:'book',run:{go:'tax/camnang'},hay:'cam nang thue tinh huong hay gap thue & tuan thu huong dan'});
   out.push({k:'u:/guide',g:'Chức năng',t:'Hướng dẫn sử dụng',s:'Trợ giúp',ic:'book',run:{href:'/guide'},hay:'huong dan su dung tro giup help guide'});
   out.push({k:'u:/account',g:'Chức năng',t:'Tài khoản của tôi',s:'Đổi mật khẩu',ic:'user',run:{href:'/account'},hay:'tai khoan doi mat khau account'});
   return out;
@@ -43,6 +51,11 @@ function docs(){
       out.push({k:'d:'+kind+':'+d.id,g:'Chứng từ',t:d.no||'(chưa số)',s:sub,st:d.status,ic:kind==='receipts'?'in':kind==='outbounds'?'out':'log',run:{doc:[kind,d.id]},
         code:fold(d.no),hay:fold([d.no,KIND_ROUTE[kind],party,d.containerNo,d.invoiceNo,d.bk02No,d.note,d.deliverer,lots,d.date,d.delivery&&d.delivery.vehicle,d.delivery&&d.delivery.driver].join(' ')),date:d.date||''});
     }
+  }
+  if(window.COUNTS&&COUNTS.sees()) for(const c of COUNTS.list()){
+    const w=COUNTS.wName(c.warehouseId), bad=c.lines.filter(l=>COUNTS.diff(l)).length;
+    out.push({k:'c:'+c.id,g:'Chứng từ',t:c.no,s:['Kiểm kê',c.date,w,bad?bad+' LOT lệch':''].filter(Boolean).join(' · '),st:COUNTS.state(c),ic:'check',run:{go:'count/'+c.id},
+      code:fold(c.no),hay:fold([c.no,'kiem ke',w,c.lines.map(l=>l.lot).join(' '),c.date,c.createdBy].join(' ')),date:c.date||''});
   }
   for(const p of (Array.isArray(S.payments)?S.payments:[])){
     const nm=partyName(p.party,p.partyId);
@@ -82,7 +95,7 @@ const GROUP_ORDER=['Thao tác nhanh','Chức năng','Chứng từ','Khách hàng
 const LIMIT={'Chức năng':6,'Thao tác nhanh':4,'Chứng từ':8,'Khách hàng':5,'Nhà cung cấp':5,'Sản phẩm':5,'LOT':4,'Kho':3};
 
 /* Bộ lọc nhanh bằng tiền tố: "px:", "pn:", "kh:", "ncc:", "sp:", "lot:" */
-const PREFIX={'pn':it=>it.k.startsWith('d:receipts'),'px':it=>it.k.startsWith('d:outbounds'),'ct':it=>it.g==='Chứng từ','kh':it=>it.g==='Khách hàng','ncc':it=>it.g==='Nhà cung cấp','sp':it=>it.g==='Sản phẩm','lot':it=>it.g==='LOT','cn':it=>it.g==='Chức năng'||it.g==='Thao tác nhanh'};
+const PREFIX={'kk':it=>it.k.startsWith('c:'),'pn':it=>it.k.startsWith('d:receipts'),'px':it=>it.k.startsWith('d:outbounds'),'ct':it=>it.g==='Chứng từ','kh':it=>it.g==='Khách hàng','ncc':it=>it.g==='Nhà cung cấp','sp':it=>it.g==='Sản phẩm','lot':it=>it.g==='LOT','cn':it=>it.g==='Chức năng'||it.g==='Thao tác nhanh'};
 
 function search(qRaw){
   let q=fold(qRaw).trim(), only=null;
@@ -105,7 +118,7 @@ function search(qRaw){
 
 /* ---------- Giao diện ---------- */
 let box=null, items=[], sel=0;
-const STL={DRAFT:'Nháp',SUBMITTED:'Chờ duyệt',APPROVED:'Đã duyệt',POSTED:'Đã ghi sổ',CANCELLED:'Đã hủy'};
+const STL={DRAFT:'Nháp',SUBMITTED:'Chờ duyệt',APPROVED:'Đã duyệt',POSTED:'Đã ghi sổ',CANCELLED:'Đã hủy',DONE:'Hoàn tất'};
 function hl(text,q){
   const t=String(text||''); const toks=fold(q).replace(/^[a-z]+:\s*/,'').split(/\s+/).filter(x=>x.length>0); if(!toks.length) return esc(t);
   const f=fold(t); const mark=new Array(t.length).fill(false);
@@ -117,7 +130,7 @@ function draw(){
   let g=null, h='';
   items.forEach((it,i)=>{
     if(it.g!==g){ g=it.g; h+='<div class="sx-g" role="presentation">'+esc(g)+'</div>'; }
-    h+='<div class="sx-i'+(i===sel?' on':'')+'" role="option" id="sx-'+i+'" aria-selected="'+(i===sel)+'" data-i="'+i+'">'+ico(it.ic||'chev')+'<div class="sx-t"><b>'+hl(it.t,q)+'</b>'+(it.s?'<small>'+hl(it.s,q)+'</small>':'')+'</div>'+(it.st&&STL[it.st]?'<span class="pill'+(it.st==='POSTED'?' ok':it.st==='CANCELLED'?' mute':' warn')+'">'+STL[it.st]+'</span>':'')+'<kbd>↵</kbd></div>';
+    h+='<div class="sx-i'+(i===sel?' on':'')+'" role="option" id="sx-'+i+'" aria-selected="'+(i===sel)+'" data-i="'+i+'">'+ico(it.ic||'chev')+'<div class="sx-t"><b>'+hl(it.t,q)+'</b>'+(it.s?'<small>'+hl(it.s,q)+'</small>':'')+'</div>'+(it.st&&STL[it.st]?'<span class="pill'+(it.st==='POSTED'||it.st==='DONE'?' ok':it.st==='CANCELLED'?' mute':' warn')+'">'+STL[it.st]+'</span>':'')+'<kbd>↵</kbd></div>';
   });
   if(!items.length) h='<div class="sx-empty"><b>Không tìm thấy “'+esc(q)+'”.</b><span>Thử số phiếu, số container, biển số xe, tên khách, mã LOT hoặc tên chức năng. Gõ không dấu cũng được.</span></div>';
   const L=box.querySelector('.sx-list'); L.innerHTML=h;
@@ -131,6 +144,7 @@ function run(it){
   if(r.go) go(r.go);
   else if(r.href) location.href=r.href;
   else if(r.doc) ACT.goDoc({a:r.doc[0],b:r.doc[1]});
+  else if(r.act&&ACT[r.act]) ACT[r.act]({});
   else if(r.pay&&ACT.payNew) ACT.payNew({a:r.pay});
   else if(r.product){ UI.drawer=[{t:'product',p:r.product,w:''}]; render(); }
   else if(r.mf) ACT.mfEdit({a:r.mf[0],b:r.mf[1]});
@@ -140,7 +154,7 @@ function open(prefill){
   if(!box){
     box=document.createElement('div'); box.className='sx-wrap'; box.hidden=true;
     box.innerHTML='<div class="sx-ov" data-sx="close"></div><div class="sx" role="dialog" aria-modal="true" aria-label="Tìm kiếm nhanh"><div class="sx-in">'+ico('search')+'<input type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="sx-list" placeholder="Tìm chức năng, số phiếu, container, khách hàng, LOT…"><kbd>Esc</kbd></div>'
-      +'<div class="sx-list" id="sx-list" role="listbox"></div><div class="sx-foot"><span><kbd>↑</kbd><kbd>↓</kbd> chọn</span><span><kbd>↵</kbd> mở</span><span>Lọc nhanh: <code>pn:</code> phiếu nhập · <code>px:</code> phiếu xuất · <code>kh:</code> khách · <code>ncc:</code> · <code>sp:</code> · <code>lot:</code></span></div></div>';
+      +'<div class="sx-list" id="sx-list" role="listbox"></div><div class="sx-foot"><span><kbd>↑</kbd><kbd>↓</kbd> chọn</span><span><kbd>↵</kbd> mở</span><span>Lọc nhanh: <code>pn:</code> phiếu nhập · <code>px:</code> phiếu xuất · <code>kk:</code> kiểm kê · <code>kh:</code> khách · <code>ncc:</code> · <code>sp:</code> · <code>lot:</code></span></div></div>';
     document.body.appendChild(box);
     const inp=box.querySelector('input');
     inp.addEventListener('input',()=>{ sel=0; draw(); });

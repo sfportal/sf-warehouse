@@ -41,4 +41,5 @@ const _nav=navHtml; navHtml=function(){ sortNav(); if(SCOPE.pay) return _nav.app
   try{ return _nav.apply(this,arguments); } finally{ all.forEach((g,i)=>{ g.i=it[i]; }); NAV.length=0; all.forEach(g=>NAV.push(g)); } };
 const _view=view; view=function(r){ return !SCOPE.pay&&MONEY.includes(r[0]==='tax'?'tax':r[0]+'/'+r[1])?empty('Vai trò của bạn không xem được công nợ và thu chi','Cần quyền Công nợ & thu chi, Phê duyệt hoặc Ghi sổ.'):_view(r); };
 window.SF_NAV_SORT=sortNav;
+window.SF_MONEY_ROUTE=money;
 })();

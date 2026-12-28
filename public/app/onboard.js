@@ -103,9 +103,9 @@ const routeIs=p=>location.hash.startsWith('#/'+p);
 // Bước: {go?: hash cần mở, el, t, d, wait?: 'click'|'change' (người dùng thao tác đúng chỗ để đi tiếp), until?: () => true khi xong}
 const TOURS={
   main:{t:'Làm quen giao diện',steps:[
-    {go:'dashboard',el:'.side .nav, .side nav, #side',t:'Menu chức năng',d:'Chức năng xếp theo trình tự công việc: Nhập kho, Xuất kho, Hoàn & Hủy, Tồn kho, Công nợ, Báo cáo, Ký số; Danh mục và Quản trị ở cuối. Số đỏ cạnh mục là chứng từ chưa ghi sổ.',pos:'right'},
+    {go:'dashboard',el:'.side .nav, .side nav, #side',t:'Menu chức năng',d:'Chức năng xếp theo trình tự công việc: Nhập kho, Xuất kho, Hoàn & Hủy, Tồn kho, Công nợ, Thuế & tuân thủ, Báo cáo, Ký số; Danh mục và Quản trị ở cuối. Số đỏ cạnh mục là chứng từ chưa ghi sổ.',pos:'right'},
     {el:'.sx-btn',t:'Tìm kiếm thông minh',d:'Tìm chức năng, số phiếu, khách hàng, nhà cung cấp, LOT, container. Phím tắt Ctrl+K. Gõ không dấu vẫn khớp.'},
-    {el:'details.qk > summary',t:'Tạo mới chứng từ',d:'Lập nhanh phiếu nhập, chi phí, phiếu xuất, phiếu hủy, phiếu thu, phiếu chi chỉ với một lần bấm.'},
+    {el:'details.qk > summary',t:'Tạo mới chứng từ',d:'Lập nhanh phiếu nhập, chi phí, phiếu xuất, phiếu hủy, phiếu kiểm kê, phiếu thu, phiếu chi chỉ với một lần bấm.'},
     {el:'.help-btn, .hb',t:'Hướng dẫn',d:'Mở lại hướng dẫn thao tác này hoặc trang hướng dẫn đầy đủ bất cứ lúc nào.'},
     {el:'.db-alerts',t:'Cảnh báo & phân tích',d:'Hệ thống tự cảnh báo: phiếu thiếu hồ sơ đính kèm, công nợ quá hạn, hàng tồn lâu, thiếu thông tin xuất khẩu… Bấm vào cảnh báo để mở danh sách cần xử lý.'},
     {el:'a[href="#/setup"]',t:'Thiết lập ban đầu',d:'Danh sách việc cần làm khi mới dùng: thông tin doanh nghiệp, kho, sản phẩm, nhà cung cấp, khách hàng. Mục nào xong được đánh dấu.',pos:'right'},
@@ -134,6 +134,27 @@ const TOURS={
   ]},
 };
 
+// Kiểm kê và thuế: chỉ hiện với người có quyền (khóa can). exact: phải mở đúng trang này, không tính trang con.
+Object.assign(TOURS,{
+  count:{t:'Kiểm kê từng bước',can:()=>!!window.COUNTS&&COUNTS.make(),steps:[
+    {go:'count',exact:1,el:'#page [data-act="ctNew"]',t:'Bấm "Lập phiếu kiểm kê"',d:'Ghi sổ hết phiếu trong ngày trước khi đếm, để số trên máy đúng với kho.',wait:'click'},
+    {el:'#ctWh',t:'Chọn kho',d:'Mỗi phiếu đếm một kho. Ngày chốt số là ngày lấy số tồn trên sổ để so.'},
+    {el:'.modal .btn.p',t:'Bấm "Tạo phiếu"',d:'Phần mềm liệt kê từng LOT còn tồn đến hết ngày chốt.',wait:'click',until:()=>/^#\/count\/./.test(location.hash)},
+    {el:'#page input[data-ct$=".counted"]',t:'Nhập số đếm được',d:'Đếm từng LOT rồi nhập số. LOT nào đã đếm và khớp thì bấm "Điền số khớp cho LOT chưa đếm".'},
+    {el:'#page table tbody tr',t:'Giải trình chênh lệch',d:'LOT lệch phải chọn nguyên nhân: hao hụt, hỏng, mất, ghi sổ nhầm. Chưa rõ thì chọn "Chưa rõ, chờ xử lý".'},
+    {el:'[data-act="ctGo"][data-b="SUBMITTED"]',t:'Gửi duyệt',d:'Quản lý duyệt xong, bấm "Lập phiếu xử lý" để tạo phiếu hủy, phiếu điều chỉnh. Tồn chỉ đổi khi hai phiếu đó được ghi sổ.'},
+    {el:()=>[...document.querySelectorAll('#page .panel')].find(p=>{ const h=p.querySelector('h2'); return h&&h.textContent==='Giấy tờ'; }),t:'In giấy tờ',d:'In biên bản kiểm kê tại đây. Có hàng hỏng thì có thêm biên bản xác định giá trị, quyết định hủy, biên bản hủy.'},
+  ]},
+  tax:{t:'Kiểm tra thuế trong tháng',can:()=>!!window.TAX_UI&&SCOPE.pay,steps:[
+    {go:'tax',exact:1,el:'#page .panel',t:'Việc cần làm',d:'Phần mềm tự soát chứng từ của đơn vị. Bấm "Mở" ở từng dòng để tới chỗ cần xử lý.'},
+    {go:'tax/tienmat',el:'#page table',t:'Tiền mặt',d:'Cộng mọi lần mua của một người bán trong ngày. Từ 5 triệu đồng mà có trả tiền mặt thì chi phí có thể bị loại.'},
+    {go:'tax/thuesuat',el:'#page .panel',t:'Thuế suất',d:'Kế toán duyệt đổi 8% sang 10%. Phần mềm tự áp dụng từ 01/01/2027, chứng từ đã lập giữ nguyên.'},
+    {go:'tax/hoadon',el:'#page .panel',t:'Hóa đơn',d:'Phiếu xuất chưa có số hóa đơn và số ngày trễ. Nhập số, ngày lập rồi bấm "Lưu số hóa đơn".'},
+    {go:'tax/lich',el:'#page .tx-cal',t:'Lịch nộp thuế',d:'Chọn khai theo quý hoặc theo tháng. Hạn trùng ngày nghỉ đã dời sang ngày làm việc kế tiếp.'},
+    {go:'tax/doanhthu',el:'#page .panel',t:'Ngưỡng doanh thu',d:'Doanh thu cả năm so với các mốc 1, 3, 10, 50 tỷ. Nhập thêm doanh thu ngoài phần mềm để tính cho đủ.'},
+  ]},
+});
+
 // Ngành phân bón, thuốc BVTV: chỉnh lời hướng dẫn (không có Bảng kê 02, container, xuất khẩu).
 const TOUR_BASE={receipt:TOURS.receipt.steps,outbound:TOURS.outbound.steps};
 const TOUR_IN={
@@ -158,7 +179,7 @@ let T=null; // {id, i, timer}
 function tourStart(id){
   if(!DESK()){ toast('Hướng dẫn thao tác chỉ dùng trên laptop / máy tính (màn hình rộng từ 1024px).',true); return; }
   if(!TOURS[id]) return; tourSync(); tourEnd(true);
-  T={id,i:0}; LS('sf.tour.seen.'+who(),'1'); build(); step(0);
+  T={id,i:0}; ACT.tourLater(); build(); step(0);
 }
 function tourEnd(silent,done){
   if(!T) return; const id=T.id; clearInterval(T.timer); document.removeEventListener('click',onClick,true); document.removeEventListener('change',onChange,true);
@@ -181,7 +202,7 @@ function target(){ const s=cur(); if(!s) return null; const e=Q(s.el); return e&
 function step(i){
   const L=TOURS[T.id].steps; if(i>=L.length){ tourEnd(false,true); return; }
   T.i=i; T.armed=false; const s=L[i];
-  if(s.go&&!routeIs(s.go)) location.hash='#/'+s.go;
+  if(s.go&&(s.exact?location.hash!=='#/'+s.go:!routeIs(s.go))) location.hash='#/'+s.go;
   setTimeout(()=>{ if(!T) return; if(s.prep) s.prep(); const e=target(); if(e) e.scrollIntoView({block:'center',behavior:'smooth'}); place(true); setTimeout(()=>{ if(T) T.armed=true; },350); },s.go?450:120);
 }
 function next(){ if(!T) return; step(T.i+1); }
@@ -220,7 +241,7 @@ function place(force){
 function pickTour(){
   if(!DESK()){ toast('Hướng dẫn thao tác chỉ dùng trên laptop / máy tính (màn hình rộng từ 1024px).',true); return; }
   openModal({title:'Hướng dẫn thao tác trên giao diện',html:'<p class="hint" style="margin:0 0 12px">Hệ thống tô sáng từng phần và chỉ chỗ cần bấm. Bấm "Bỏ qua" bất cứ lúc nào nếu đã tự thao tác được.</p><div class="tour-pick">'
-    +Object.entries(TOURS).map(([k,t])=>'<button class="tp-it" data-act="tourStart" data-a="'+k+'"><b>'+esc(t.t)+'</b><small>'+t.steps.length+' bước</small></button>').join('')+'</div>'
+    +Object.entries(TOURS).filter(([,t])=>!t.can||t.can()).map(([k,t])=>'<button class="tp-it" data-act="tourStart" data-a="'+k+'"><b>'+esc(t.t)+'</b><small>'+t.steps.length+' bước</small></button>').join('')+'</div>'
     +'<p class="hint" style="margin:12px 0 0">Hướng dẫn lập phiếu sẽ tạo phiếu nháp thật khi bạn bấm Lưu nháp ở bước cuối; có thể xóa nháp sau.</p>',actions:[{label:'Đóng',fn:closeModal}]});
 }
 ACT.tourStart=d=>{ closeModal(); tourStart(d.a); };

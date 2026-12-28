@@ -28,7 +28,7 @@ const parts: Part[] = [
       { t: 'Thiết lập ban đầu và hướng dẫn thao tác', d: ['Lần đầu dùng: mở Bảng tổng quan → Thiết lập ban đầu. Trang liệt kê mục bắt buộc (thông tin doanh nghiệp, ngành hàng, quy trình duyệt, kho và địa chỉ kho, sản phẩm, nhà cung cấp, khách hàng) và mục tùy chọn (tài khoản nhân sự, vị trí kho, tồn đầu kỳ, CSĐG / MSVT, người ký, ngân hàng, ký số, API). Mục đã xong tự được đánh dấu.', 'Trên laptop, bấm “? Hướng dẫn” → “Hướng dẫn thao tác trên giao diện”: hệ thống tô sáng từng phần, chỉ chỗ cần bấm để làm quen giao diện, lập phiếu nhập, lập phiếu xuất. Bấm “Bỏ qua” bất cứ lúc nào.'] },
       { t: 'Chọn ngành kinh doanh', d: ['Thiết lập ban đầu (hoặc Quản trị → Cấu hình → Ngành kinh doanh) có 3 lựa chọn: Trái cây tươi, nông sản sau chế biến; Phân bón, thuốc BVTV, vật tư nông nghiệp; hoặc Hàng tiêu dùng nhanh (FMCG). Tính năng đi theo ngành nên chọn xong không đổi được. Doanh nghiệp dùng từ trước mà chưa chọn được hiểu là Trái cây tươi, nông sản.', 'Ngành phân bón, thuốc BVTV: không có xuất khẩu, container, Bảng kê 02. Phiếu nhập ghi số hóa đơn GTGT, ngày sản xuất, hạn dùng; tệp bắt buộc là hóa đơn GTGT đầu vào và phiếu giao hàng (thêm nhóm CO/CQ, giấy hợp quy). Phiếu xuất bán bắt buộc phiếu giao hàng và hóa đơn GTGT bán ra.', 'Sản phẩm có thêm loại vật tư, số đăng ký / QĐ lưu hành và hạn, hoạt chất, nhà sản xuất, nhóm độc, hạn dùng theo tháng (tự điền hạn dùng LOT khi nhập). Bảng tổng quan tính theo giá trị, cảnh báo LOT hết hạn hoặc sắp hết hạn, hàng tồn lâu, sản phẩm thiếu số đăng ký hoặc hết hạn lưu hành, giấy chứng nhận đủ điều kiện buôn bán sắp hết hạn.', 'Ngành FMCG: chứng từ như ngành vật tư (hóa đơn GTGT, phiếu giao hàng), không có ô thuốc, phân bón. Menu Tồn kho có trang Hạn dùng theo LOT, hạn gần nhất lên đầu. Sản phẩm có nhãn hàng, số công bố, hạn dùng theo tháng; hàng không có hạn dùng thì đánh dấu để không bị nhắc.', 'Hợp tác xã: chọn ngành theo mặt hàng chính, rồi chọn Loại hình đơn vị ngay bên dưới (sản xuất, thu mua, hoặc cả hai). Thành viên khai ở Nhà cung cấp với loại “Thành viên HTX”; Báo cáo → Giao dịch với thành viên tách phần mua, bán với thành viên và bên ngoài.', 'Đổi ngành lúc nào cũng được, dữ liệu đã nhập không bị sửa hay xóa.'] },
       { t: 'Bảng tổng quan', d: ['Hàng ô lớn phía trên là lối tắt cho các việc hằng ngày: Mua hàng, Xuất hàng, Công nợ, Chờ duyệt/ghi sổ, Hướng dẫn.', 'Bên dưới là giá trị tồn kho, tổng nhập/xuất, cảnh báo. Menu bên trái chứa toàn bộ chức năng theo nhóm.'], img: '05-dashboard', cap: 'Bảng tổng quan với các lối tắt bắt đầu nhanh.' },
-      { t: 'Nút “Tạo mới”', d: ['Ở góc trên, nút “Tạo mới” mở danh sách các chứng từ bạn được phép lập: phiếu nhập, chi phí thu mua, phiếu xuất, phiếu chi, phiếu thu…', 'Nút “? Hướng dẫn” luôn mở trang này.'], img: '06-quick', cap: 'Menu Tạo mới: lập chứng từ chỉ với một lần bấm.' },
+      { t: 'Nút “Tạo mới”', d: ['Ở góc trên, nút “Tạo mới” mở danh sách các chứng từ bạn được phép lập: phiếu nhập, chi phí thu mua, phiếu xuất, phiếu kiểm kê, phiếu chi, phiếu thu…', 'Nút “? Hướng dẫn” mở danh sách hướng dẫn: thao tác từng bước trên màn hình, thiết lập ban đầu và trang này.'], img: '06-quick', cap: 'Menu Tạo mới: lập chứng từ chỉ với một lần bấm.' },
     ],
   },
   {
@@ -79,14 +79,34 @@ const parts: Part[] = [
     intro: 'Mỗi phiếu nhập đã ghi sổ tạo khoản phải trả cho nhà cung cấp; mỗi phiếu xuất tạo khoản phải thu từ khách hàng. Phiếu chi, phiếu thu làm giảm công nợ.',
     steps: [
       { t: 'Xem công nợ phải trả', d: ['Công nợ → Phải trả nhà cung cấp: tổng phát sinh, đã trả, còn nợ, quá hạn của từng nhà vườn, lái.', 'Bấm vào một dòng để xem chi tiết từng chứng từ.'], img: '14-payable', cap: 'Công nợ phải trả theo từng nhà cung cấp.' },
-      { t: 'Lập phiếu chi trả tiền', d: ['Bấm “Lập phiếu chi”, chọn nhà cung cấp, số tiền, hình thức (tiền mặt/chuyển khoản).', 'Có thể tick các chứng từ muốn trả; nếu không chọn, tiền tự trừ vào chứng từ cũ nhất trước.'], img: '15-pay-modal', cap: 'Phiếu chi: chọn chứng từ cần thanh toán.' },
+      { t: 'Lập phiếu chi trả tiền', d: ['Bấm “Lập phiếu chi”, chọn nhà cung cấp, số tiền, hình thức (tiền mặt/chuyển khoản).', 'Có thể tick các chứng từ muốn trả; nếu không chọn, tiền tự trừ vào chứng từ cũ nhất trước.'], img: '15-pay-modal', cap: 'Phiếu chi: chọn chứng từ cần thanh toán.', tip: 'Mua của một người từ 5 triệu đồng trong một ngày mà chọn Tiền mặt thì phần mềm nhắc chuyển khoản, vì chi phí có thể bị loại khi tính thuế.' },
       { t: 'Thu tiền khách hàng', d: ['Công nợ → Phải thu khách hàng: theo dõi tiền hàng từng container chưa thu.', 'Lập phiếu thu khi khách chuyển tiền, cách làm giống phiếu chi.'], img: '16-receivable', cap: 'Công nợ phải thu khách hàng.' },
       { t: 'Bảng kê 02', d: ['Gom toàn bộ phiếu mua của cá nhân không có hóa đơn trong tháng.', '“Tải PDF” hoặc “Tải Excel” (khi doanh nghiệp được bật quyền xuất dữ liệu) theo mẫu 02/TNDN (bảng 10 cột: ngày mua, tên, địa chỉ, số căn cước, SĐT người bán, tên hàng, số lượng, đơn giá, tổng giá thanh toán, ghi chú). Thông tin doanh nghiệp, người lập, người đại diện nhớ lại cho lần sau.', '“Gửi sang Ký số” lưu PDF vào Ký số và mở trình ký để đặt chữ ký, con dấu.'], img: '17-bk02', cap: 'Bảng kê 02 tổng hợp hàng mua của cá nhân.' },
       { t: 'Lãi lỗ theo container', d: ['Mỗi container: doanh thu, giá vốn FIFO, chi phí bán hàng, hao hụt và lãi gộp.', 'Dùng để so sánh hiệu quả từng chuyến hàng.'], img: '18-container', cap: 'Lãi lỗ từng container xuất khẩu.' },
     ],
   },
   {
-    id: 'admin', n: '8', h: 'Quản trị: nhân sự, vai trò, phiên bản', who: 'Chủ sở hữu, Quản trị viên',
+    id: 'count', n: '8', h: 'Kiểm kê và hủy hàng', who: 'Thủ kho đếm, Quản lý duyệt, Kế toán ghi sổ',
+    intro: 'Phiếu kiểm kê so số đếm với sổ kho theo từng LOT. Phiếu này không tự đổi tồn: duyệt xong mới lập phiếu hủy, phiếu điều chỉnh.',
+    steps: [
+      { t: 'Lập phiếu kiểm kê', d: ['Hoàn & Hủy → Kiểm kê, bấm “Lập phiếu kiểm kê”, chọn kho và ngày chốt số. Ghi sổ hết phiếu trong ngày trước khi đếm.', 'Nhập số đếm được cho từng LOT. LOT đã đếm và khớp thì bấm “Điền số khớp cho LOT chưa đếm”.', 'LOT lệch phải chọn nguyên nhân: hao hụt, hỏng, mất, ghi sổ nhầm. Chưa rõ thì để “Chưa rõ, chờ xử lý”, phần mềm không tự cân số.'], img: '23-count', cap: 'Phiếu kiểm kê: số sổ sách, số đếm và nguyên nhân lệch.' },
+      { t: 'Duyệt và lập phiếu xử lý', d: ['Thủ kho bấm “Gửi duyệt”. Quản lý duyệt, hoặc trả về để đếm lại.', 'Duyệt xong, bấm “Lập phiếu xử lý”: hàng hỏng vào phiếu hủy, phần lệch còn lại vào phiếu điều chỉnh. Tồn chỉ đổi khi hai phiếu này được ghi sổ.'], img: '24-count-approved', cap: 'Phiếu kiểm kê đã duyệt, chờ lập phiếu xử lý.' },
+      { t: 'Giấy tờ khi hủy hàng', d: ['In được bốn mẫu: biên bản kiểm kê, biên bản xác định giá trị, quyết định hủy, biên bản hủy. In ở khung “Giấy tờ” của phiếu kiểm kê hoặc trên phiếu hủy.', 'Ký xong thì chụp lại, đính kèm vào phiếu hủy. Thiếu giấy tờ thì phần mềm nhắc, không chặn ghi sổ.'] },
+    ],
+  },
+  {
+    id: 'tax', n: '9', h: 'Thuế và tuân thủ', who: 'Kế toán, Quản lý',
+    intro: 'Nhóm menu Thuế & tuân thủ soát chứng từ của đơn vị theo quy định đang áp dụng. Nội dung để nhắc việc, kế toán đối chiếu văn bản gốc trước khi kê khai.',
+    steps: [
+      { t: 'Việc cần làm', d: ['Danh sách phần mềm tự soát: tiền mặt vượt mức, người bán thiếu căn cước, phiếu xuất chưa có số hóa đơn, sản phẩm còn ghi 8%. Bấm “Mở” để tới chỗ cần sửa.', 'Khung bên phải ghi các hạn nộp sắp tới. “Lịch nộp thuế” cho xem cả năm, theo quý hoặc theo tháng.'], img: '25-tax', cap: 'Việc cần làm và hạn nộp sắp tới.' },
+      { t: 'Tiền mặt theo người bán', d: ['Cộng mọi lần mua của một người trong một ngày. Từ 5 triệu đồng mà có trả tiền mặt thì ghi “Có rủi ro”.', 'Người bán trên bảng kê đang ở địa bàn khó khăn được miễn: tích “Nơi ở thuộc địa bàn khó khăn” trong hồ sơ nhà cung cấp.'], img: '26-cash', cap: 'Tổng mua và tiền mặt của từng người bán theo ngày.' },
+      { t: 'Đổi thuế suất 8% sang 10%', d: ['Mức 8% áp dụng đến hết ngày 31/12/2026. Kế toán mở “Thuế suất”, kiểm tra danh sách rồi bấm duyệt; đến 01/01/2027 phần mềm tự đổi.', 'Chứng từ đã lập giữ nguyên. Hàng giao năm 2026 vẫn lập hóa đơn 8% dù sang 2027 mới lập.'], img: '27-vat', cap: 'Duyệt trước danh sách sản phẩm đổi thuế suất.' },
+      { t: 'Ghi số hóa đơn', d: ['“Hóa đơn” liệt kê phiếu xuất chưa có số hóa đơn và số ngày trễ. Bán trong nước lập trong ngày giao; xuất khẩu chậm nhất ngày làm việc sau khi thông quan.', 'Phần mềm chỉ ghi lại số hóa đơn, không phát hành hóa đơn điện tử. Số đã dùng cho phiếu khác thì bị chặn.'], img: '28-invoice', cap: 'Nhập số và ngày lập hóa đơn cho nhiều phiếu một lần.' },
+      { t: 'Bảng kê 02, hoàn thuế, ngưỡng doanh thu', d: ['“Hồ sơ Bảng kê 02” chấm điểm giấy tờ của từng người bán, bấm “Hồ sơ” để bổ sung.', '“Hoàn thuế” hiện khi có hàng xuất khẩu: container nào đủ giấy tờ, còn thiếu bao nhiêu để đủ 300 triệu đồng.', '“Ngưỡng doanh thu” so doanh thu cả năm với các mốc 1, 3, 10 và 50 tỷ đồng.'], img: '29-refund', cap: 'Hồ sơ hoàn thuế theo từng container.' },
+    ],
+  },
+  {
+    id: 'admin', n: '10', h: 'Quản trị: nhân sự, vai trò, phiên bản', who: 'Chủ sở hữu, Quản trị viên',
     intro: 'Chủ doanh nghiệp tạo tài khoản cho nhân viên, gán vai trò. Có thể tạo bản lưu dữ liệu và khôi phục khi cần.',
     steps: [
       { t: 'Vai trò và quyền', d: ['Quản trị → Vai trò: xem, sửa hoặc tạo vai trò mới bằng cách tick quyền.', 'Mỗi người dùng gắn với một vai trò.'], img: '20-roles', cap: 'Bảng vai trò và quyền.' },
@@ -95,10 +115,10 @@ const parts: Part[] = [
     ],
   },
   {
-    id: 'tools', n: '9', h: 'Tìm nhanh, ký số, API và MCP', who: 'Mọi tài khoản; API & MCP: Quản trị viên',
+    id: 'tools', n: '11', h: 'Tìm nhanh, ký số, API và MCP', who: 'Mọi tài khoản; API & MCP: Quản trị viên',
     intro: 'Các công cụ hỗ trợ xử lý nghiệp vụ nhanh và kết nối hệ thống khác.',
     steps: [
-      { t: 'Tìm kiếm thông minh', d: ['Bấm ô tìm kiếm trên đầu trang hoặc Ctrl+K: tìm chức năng, phiếu, khách hàng, nhà cung cấp, sản phẩm, LOT, container. Gõ không dấu vẫn khớp.', 'Gõ tiền tố để lọc: pn: phiếu nhập, px: phiếu xuất, kh: khách hàng, ncc: nhà cung cấp, sp: sản phẩm, lot: LOT, ct: container, cn: chức năng.'] },
+      { t: 'Tìm kiếm thông minh', d: ['Bấm ô tìm kiếm trên đầu trang hoặc Ctrl+K: tìm chức năng, phiếu, khách hàng, nhà cung cấp, sản phẩm, LOT, container. Gõ không dấu vẫn khớp.', 'Gõ tiền tố để lọc: pn: phiếu nhập, px: phiếu xuất, kh: khách hàng, ncc: nhà cung cấp, sp: sản phẩm, lot: LOT, ct: chứng từ, kk: phiếu kiểm kê, cn: chức năng.', 'Tìm theo việc cũng ra đúng trang: gõ “8%”, “hạn nộp”, “số hóa đơn”, “biên bản hủy”.'] },
       { t: 'Chọn nhanh và tạo nhanh danh mục trên phiếu', d: ['Bấm ô Nhà cung cấp, Khách hàng, Kho, Sản phẩm hoặc Vị trí kho rồi gõ mã hay tên để lọc (không dấu vẫn khớp), mũi tên và Enter để chọn.', 'Chưa có thì bấm "+ Tạo … mới" ở cuối danh sách: hộp tạo có sẵn mã gợi ý và tên vừa gõ, lưu xong tự chọn vào phiếu.'] },
       { t: 'Không lo mất nội dung đang nhập', d: ['Khi phiếu hoặc trang thiết lập còn thay đổi chưa lưu mà bấm sang trang khác, hệ thống hỏi trước: chọn Ở lại tiếp tục nhập hoặc Rời trang, bỏ thay đổi.', 'Form dài: cuộn xuống vẫn thấy thanh thao tác ở đáy màn hình với các nút Lưu nháp, Gửi duyệt, Ghi sổ; nhãn Chưa lưu nhắc khi còn thay đổi.'] },
       { t: 'Kho lưu trữ', d: ['Menu Tổng quan → Kho lưu trữ: mọi tệp đã tải lên (hợp đồng, hóa đơn, vận đơn, biên bản giao nhận, tờ khai, chứng thư…) và hồ sơ Ký số ở một nơi.', 'Gõ số phiếu, tên đối tác, tên tệp, số hóa đơn, container hoặc người tải để tra cứu ngay (gõ không dấu vẫn khớp); lọc theo nguồn, loại chứng từ, nhóm tệp, người tải và khoảng ngày. Mỗi dòng có nút Mở, Tải và đường dẫn tới chứng từ gốc.'] },
@@ -113,10 +133,10 @@ const roles = [
   { r: 'Chủ sở hữu', c: 'k-own', d: 'Người được Superadmin cấp tài khoản. Toàn quyền trong doanh nghiệp, tạo được chủ sở hữu khác và mọi tài khoản nhân viên.', can: ['Toàn quyền nghiệp vụ', 'Quản lý tài khoản, vai trò', 'Khôi phục phiên bản'] },
   { r: 'Quản trị viên', c: 'k-own', d: 'Toàn quyền nghiệp vụ và cấu hình, quản lý người dùng trong doanh nghiệp.', can: ['Mọi chức năng', 'Cấu hình hệ thống'] },
   { r: 'Thu mua', c: 'k-op', d: 'Đi mua hàng tại vườn, từ lái. Lập phiếu nhập và chi phí thu mua.', can: ['Lập phiếu nhập', 'Lập chi phí thu mua', 'Tải lên nhập kho'] },
-  { r: 'Thủ kho', c: 'k-op', d: 'Quản lý hàng thực tế trong kho: nhập, xuất, hủy, điều chỉnh, danh mục.', can: ['Danh mục hàng, kho', 'Phiếu nhập / xuất / hủy / điều chỉnh'] },
+  { r: 'Thủ kho', c: 'k-op', d: 'Quản lý hàng thực tế trong kho: nhập, xuất, hủy, điều chỉnh, danh mục.', can: ['Danh mục hàng, kho', 'Phiếu nhập / xuất / hủy / điều chỉnh', 'Kiểm kê'] },
   { r: 'Kinh doanh', c: 'k-op', d: 'Bán hàng, đóng container xuất khẩu, xử lý hàng hoàn.', can: ['Lập phiếu xuất', 'Lập phiếu hoàn hàng'] },
-  { r: 'Quản lý', c: 'k-ctl', d: 'Kiểm tra và phê duyệt chứng từ trước khi ghi sổ.', can: ['Duyệt chứng từ'] },
-  { r: 'Kế toán', c: 'k-ctl', d: 'Ghi sổ, đảo chứng từ, theo dõi giá vốn, công nợ, lập phiếu thu chi, xuất Bảng kê 02.', can: ['Ghi sổ / đảo chứng từ', 'Công nợ, phiếu thu / chi'] },
+  { r: 'Quản lý', c: 'k-ctl', d: 'Kiểm tra và phê duyệt chứng từ trước khi ghi sổ.', can: ['Duyệt chứng từ, phiếu kiểm kê', 'Xem Thuế & tuân thủ'] },
+  { r: 'Kế toán', c: 'k-ctl', d: 'Ghi sổ, đảo chứng từ, theo dõi giá vốn, công nợ, lập phiếu thu chi, xuất Bảng kê 02.', can: ['Ghi sổ / đảo chứng từ', 'Công nợ, phiếu thu / chi', 'Thuế & tuân thủ'] },
   { r: 'Kiểm toán', c: 'k-view', d: 'Xem toàn bộ dữ liệu và Nhật ký thay đổi, không sửa.', can: ['Xem Nhật ký thay đổi'] },
   { r: 'Chỉ xem', c: 'k-view', d: 'Chỉ đọc số liệu, báo cáo.', can: ['Xem báo cáo'] },
 ];
@@ -225,6 +245,7 @@ const flow = [
         <details><summary>Thông báo và cập nhật realtime hoạt động thế nào?</summary><p>Khi nhân viên hiện trường gửi phiếu về, hoặc phiếu được gửi duyệt, duyệt, ghi sổ, trả về, đảo, người liên quan nhận thông báo ngay ở chuông trên thanh trên cùng (quản lý, kế toán nhận việc cần xử lý; người lập phiếu nhận kết quả). Màn hình tự cập nhật dữ liệu mới sau vài giây, không cần tải lại trang. Muốn nhận cả khi đã đóng ứng dụng hoặc khóa màn hình, bấm "Bật thông báo" trong chuông (xem mục dưới).</p></details>
         <details><summary>Cài ứng dụng lên điện thoại và nhận thông báo khi khóa màn hình?</summary><p><b>Android:</b> mở trang bằng Chrome, đăng nhập, vào Nhập liệu hiện trường (hoặc bấm chuông), bấm "Bật thông báo" rồi Cho phép; bấm "Cài lên màn hình chính" để mở như ứng dụng. <b>iPhone, iPad (iOS 16.4 trở lên):</b> mở trang bằng Safari, bấm Chia sẻ → Thêm vào MH chính, mở SF Kho từ màn hình chính, đăng nhập lại rồi bấm "Bật thông báo". Bấm "Gửi thử" để kiểm tra. Mỗi máy bật một lần; đăng xuất, đổi mật khẩu hoặc bị khóa tài khoản thì máy ngừng nhận, mở lại ứng dụng và đăng nhập là nhận tiếp.</p></details>
         <details><summary>Xem lãi lỗ khi nhiều chứng từ còn là bản nháp?</summary><p>Vào Tổng quan, bấm <b>Gồm chứng từ nháp</b> cạnh ô chọn thời gian. Hệ thống tạm tính như mọi chứng từ nháp, chờ duyệt, đã duyệt đều đã ghi sổ, rồi so sánh với số đã ghi sổ trong bảng Cân đối đầu vào, đầu ra, lợi nhuận. Đây chỉ là số để xem, sổ kho và công nợ thật không đổi. Phiếu xuất vượt tồn hoặc thiếu đơn giá được nêu trong phần cảnh báo vì làm số lãi chưa chính xác.</p></details>
+        <details><summary>Vì sao tôi không thấy nhóm Thuế & tuân thủ?</summary><p>Vai trò cần quyền Công nợ & thu chi, Phê duyệt hoặc Ghi sổ. Trang Hoàn thuế chỉ hiện khi đơn vị có hàng xuất khẩu.</p></details>
         <details><summary>Khi nào cần Bảng kê 02?</summary><p>Khi mua hàng của cá nhân không có hóa đơn (nhà vườn, lái cá nhân). Mua từ lái doanh nghiệp thì dùng hóa đơn của người bán.</p></details>
       </section>
     </main>
