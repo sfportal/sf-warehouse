@@ -12,7 +12,6 @@ const PDFJS = '/app/kyso/vendor/';
 IC.sign = 'M3 21h18M5 17l3-1 10-10a2.1 2.1 0 00-3-3L5 13l-1 3zM14 5l3 3';
 IC.key = 'M15 7a4 4 0 11-3.9 4.9L3 20v-3h3v-3h3l2.1-2.1A4 4 0 0115 7zM16 8h.01';
 IC.stamp = 'M8 21h8M6 17h12v-3a2 2 0 00-2-2h-2V9a2 2 0 10-4 0v3H8a2 2 0 00-2 2z';
-GICON['Ký số'] = 'sign';
 if (!NAV.some((g) => g.h === 'Ký số')) {
   const at = NAV.findIndex((g) => g.h === 'Quản trị');
   NAV.splice(at >= 0 ? at : NAV.length, 0, { h: 'Ký số', i: [['kyso/docs', 'Hồ sơ ký số', 'sign'], ['kyso/keys', 'Chữ ký số', 'key'], ['kyso/appearance', 'Mẫu chữ ký & con dấu', 'stamp']] });

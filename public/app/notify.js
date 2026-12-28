@@ -16,7 +16,7 @@ const unread=()=>items.filter(n=>n.id>seen()).length;
 const ago=iso=>{ const s=Math.max(0,(Date.now()-Date.parse(iso))/1000); if(s<50) return 'vừa xong'; if(s<3600) return Math.round(s/60)+' phút trước'; if(s<86400) return Math.round(s/3600)+' giờ trước'; return new Date(iso).toLocaleDateString('vi-VN'); };
 
 function css(){ if(document.getElementById('nt-css')) return; const st=document.createElement('style'); st.id='nt-css'; st.textContent=
-  '.nt-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;border:1px solid var(--line,#ccd);border-radius:9px;background:var(--surface,#fff);color:inherit;cursor:pointer;margin-left:6px}'
+  '.nt-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line,#ccd);border-radius:9px;background:var(--surface,#fff);color:inherit;cursor:pointer}'
   +'.nt-bell svg{width:19px;height:19px}.nt-bell.ring svg{animation:ntring .9s ease-in-out 2}@keyframes ntring{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-5deg)}}'
   +'.nt-badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e11d48;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--surface,#fff)}'
   +'.nt-panel{position:fixed;z-index:900;top:56px;right:12px;width:min(400px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 80px));display:flex;flex-direction:column;background:var(--surface,#fff);color:var(--text,#1b2430);border:1px solid var(--line,#dde);border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.22);overflow:hidden}'
@@ -40,8 +40,7 @@ function itemHtml(n,isNew){ return '<button class="nt-it'+(isNew?' new':'')+'" d
 
 /* ---- Chuông trên thanh trên ---- */
 const bellHtml=()=>{ const u=unread(); return '<button class="nt-bell" type="button" data-act="ntOpen" title="Thông báo" aria-label="Thông báo'+(u?' ('+u+' chưa đọc)':'')+'">'+ico('bell')+(u?'<span class="nt-badge">'+(u>99?'99+':u)+'</span>':'')+'</button>'; };
-const _shell=shell;
-shell=function(c){ return _shell(c).replace('<div class="lang"',bellHtml()+'<div class="lang"'); };
+TOPBAR.bell=bellHtml;
 function refreshBell(ring){ document.querySelectorAll('.nt-bell').forEach(b=>{ const tmp=document.createElement('div'); tmp.innerHTML=bellHtml(); const nb=tmp.firstChild; if(ring) nb.classList.add('ring'); b.replaceWith(nb); }); }
 
 function openPanel(){ css(); if(panel){ closePanel(); return; }

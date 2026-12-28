@@ -28,7 +28,6 @@ const canDebt=()=>can('debt')||can('post');
 /* ---- Menu ---- */
 const iX=NAV.findIndex(g=>g.h==='Xuất kho');
 NAV.splice(iX+1,0,{h:'Công nợ',i:[['debt/payable','Phải trả nhà cung cấp','coin'],['debt/receivable','Phải thu khách hàng','coin'],['debt/payments','Phiếu thu / chi','book'],['debt/bk02','Bảng kê 02','log'],['debt/container','Lãi lỗ theo container','chart']]});
-GICON['Công nợ']='coin';
 
 /* ---- Danh mục ---- */
 const ms=MASTER.suppliers, mc=MASTER.customers;
@@ -233,7 +232,7 @@ function bkPdfDialog(mode,scope){
       +'<div class="f"><label for="bk_date">Ngày lập</label><input id="bk_date" type="date" value="'+(one?(one.date||todayISO()):(v.lastDate&&v.lastDate.slice(0,7)===m?v.lastDate:lastISO))+'"></div>'
       +f('bkNo','Số bảng kê',one?(one.bkNo||''):(v.bkNo&&v.bkMonth===m?v.bkNo:''),'','VD: BK02-'+m.slice(5)+'/'+m.slice(0,4))
       +f('formCode','Mẫu số (in góc trên)',v.formCode,'w2')+f('formNote','Căn cứ ban hành mẫu',v.formNote,'w3')
-      +'</div>'+(mode==='sign'?'<div class="alert info" style="margin-top:10px">Bảng kê được tạo PDF rồi lưu vào <b>Ký số → Hồ sơ ký số</b> (loại "Bảng kê 02"), sau đó mở trình ký để đặt chữ ký và ký số.</div>':''),
+      +'</div>'+(mode==='sign'?'<div class="alert info" style="margin-top:10px">Bảng kê được tạo PDF rồi lưu vào <b>Chứng từ và ký số → Hồ sơ ký số</b> (loại "Bảng kê 02"), sau đó mở trình ký để đặt chữ ký và ký số.</div>':''),
     actions:[{label:'Hủy',fn:closeModal},{label:mode==='sign'?'Tạo PDF và mở trình ký':'Tải PDF',cls:'p',fn:()=>bkPdfGo(mode)}]});
 }
 let BK_LIB=null, BK_SCOPE=null;

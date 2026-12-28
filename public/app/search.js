@@ -20,10 +20,9 @@ const SYN={'phieu nhap':'nhap kho mua hang pn','phieu xuat':'xuat kho ban hang p
   'hoan thue':'gtgt xuat khau container 300 trieu ho so hoan','nguong doanh thu':'tndn thue thu nhap doanh nghiep 1 ty 3 ty 10 ty 50 ty mien giam 30%','quy dinh moi':'nghi dinh thong tu luat van ban cap nhat'};
 
 function features(){
-  const out=[];
-  // Ẩn đúng những trang mà menu trái đang ẩn với vai trò và ngành này
-  const hide=(window.BIZ?BIZ.hiddenNav():[]).concat(window.TAX_UI?TAX_UI.hidden():[],window.COUNTS&&!COUNTS.sees()?['count']:[]), tax=SCOPE.pay&&!!window.TAX_UI, noMoney=r=>!SCOPE.pay&&!!window.SF_MONEY_ROUTE&&SF_MONEY_ROUTE(r);
-  for(const g of NAV) for(const [r,l,i] of g.i) if(!hide.includes(r)&&!noMoney(r)) out.push({k:'f:'+r,g:'Chức năng',t:l,s:g.h,ic:i||'chev',run:{go:r},hay:fold(l+' '+g.h+' '+(SYN[fold(l)]||''))});
+  const out=[], tax=SCOPE.pay&&!!window.TAX_UI;
+  // Đúng những trang mà menu trái đang hiện với vai trò và ngành này
+  for(const g of NAV_SEEN) for(const [r,l,i] of g.i) out.push({k:'f:'+r,g:'Chức năng',t:l,s:g.h===l?'':g.h,ic:i||'chev',run:{go:r},hay:fold(l+' '+g.h+' '+(SYN[fold(l)]||''))});
   const A=[];
   if(can('create_receipt')) A.push(['doc/receipts/new','Tạo phiếu nhập kho','in','mua hang nhap moi']);
   if(can('create_outbound')) A.push(['doc/outbounds/new','Tạo phiếu xuất kho','out','ban hang xuat container moi']);
@@ -33,7 +32,7 @@ function features(){
   if(window.COUNTS&&COUNTS.make()) A.push(['do:ctNew','Lập phiếu kiểm kê','check','tao phieu kiem ke dem kho dem hang chenh lech']);
   for(const [r,l,i,h] of A) out.push({k:'a:'+r,g:'Thao tác nhanh',t:l,s:'',ic:i,run:r.startsWith('act:')?{pay:r.slice(4)}:r.startsWith('do:')?{act:r.slice(3)}:{go:r},hay:fold(l+' '+h+' tao them moi')});
   if(tax&&can('post')) for(const [r,l,i,h] of [['tax/hoadon','Ghi số hóa đơn cho phiếu xuất','log','nhap so hoa don gtgt'],['tax/thuesuat','Duyệt đổi thuế suất 8% sang 10%','refresh','gtgt vat 2027']]) out.push({k:'a:'+r,g:'Thao tác nhanh',t:l,s:'',ic:i,run:{go:r},hay:fold(l+' '+h)});
-  if(tax) out.push({k:'f:tax/camnang',g:'Chức năng',t:'Cẩm nang',s:'Thuế & tuân thủ',ic:'book',run:{go:'tax/camnang'},hay:'cam nang thue tinh huong hay gap thue & tuan thu huong dan'});
+  if(tax) out.push({k:'f:tax/camnang',g:'Chức năng',t:'Cẩm nang',s:'Thuế',ic:'book',run:{go:'tax/camnang'},hay:'cam nang thue tinh huong hay gap thue & tuan thu huong dan'});
   out.push({k:'u:/guide',g:'Chức năng',t:'Hướng dẫn sử dụng',s:'Trợ giúp',ic:'book',run:{href:'/guide'},hay:'huong dan su dung tro giup help guide'});
   out.push({k:'u:/account',g:'Chức năng',t:'Tài khoản của tôi',s:'Đổi mật khẩu',ic:'user',run:{href:'/account'},hay:'tai khoan doi mat khau account'});
   return out;
@@ -175,9 +174,7 @@ window.SMART_SEARCH={open,close,search};
 
 IC.search='M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3';
 const isMac=/Mac|iPhone|iPad/.test(navigator.platform||'');
-const btn=()=>'<button class="sx-btn" type="button" data-act="smartSearch" aria-label="Tìm kiếm nhanh" title="Tìm kiếm nhanh ('+(isMac?'⌘':'Ctrl')+'+K)">'+ico('search')+'<span class="sx-ph">Tìm chức năng, phiếu, khách hàng…</span><kbd>'+(isMac?'⌘':'Ctrl')+' K</kbd></button>';
-const _shell=shell;
-shell=function(c){ return _shell(c).replace('<span class="sp"></span>',btn()+'<span class="sp"></span>'); };
+TOPBAR.search=()=>'<button class="sx-btn" type="button" data-act="smartSearch" aria-label="Tìm kiếm nhanh" title="Tìm kiếm nhanh ('+(isMac?'⌘':'Ctrl')+'+K)">'+ico('search')+'<span class="sx-ph">Tìm chức năng, phiếu, khách hàng…</span><span class="sx-ph sm">Tìm kiếm</span><kbd>'+(isMac?'⌘':'Ctrl')+' K</kbd></button>';
 ACT.smartSearch=()=>open('');
 document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='k'||e.key==='K')){ e.preventDefault(); if(box&&!box.hidden) close(); else open(''); return; }

@@ -662,37 +662,50 @@ const NAV=[
   {h:'Quản trị',i:[['admin/users','Người dùng','user'],['admin/roles','Phân quyền','shield'],['admin/settings','Cấu hình','gear'],['admin/audit','Nhật ký thay đổi','log']]}
 ];
 let ROUTE=[];
+const NAV_KEY='sf.nav'; try{ if(localStorage.getItem(NAV_KEY)==='mini') document.documentElement.dataset.nav='mini'; }catch(e){}
 const go=r=>{ location.hash='#/'+r; };
 function parseRoute(){ const h=(location.hash||'#/dashboard').replace(/^#\/?/,''); return h.split('/').filter(Boolean).map(decodeURIComponent); }
 function pendingCount(k){ return S.docs[k].filter(d=>['DRAFT','SUBMITTED','APPROVED'].includes(d.status)).length; }
-const GICON={'Kho hàng':'box','Nhập kho':'in','Xuất kho':'out','Hoàn & Hủy':'undo','Báo cáo':'book','Công cụ':'refresh','Quản trị':'gear'};
-const isOn=(r,cur)=>(r==='count'&&cur.startsWith('count/'))||cur===r||(r.startsWith('list/')&&cur.startsWith('doc/'+r.slice(5)+'/'));
+/* Menu trái: mỗi nhóm trong NAV là một dòng (biểu tượng g.ic, chú thích đầu mục g.s, xếp ở navorder.js); các trang con nằm trên hàng thẻ dưới thanh trên. */
+const ALIAS={'debt/sup':'debt/payable','debt/cus':'debt/receivable','tax/camnang':'tax/quydinh','tax/moi':'tax/quydinh','import/product':'import/in'};
+const isOn=(r,cur)=>{ const c=cur.split('/').slice(0,2).join('/'); return cur===r||ALIAS[c]===r||(r==='count'&&cur.startsWith('count/'))||(r.startsWith('list/')&&cur.startsWith('doc/'+r.slice(5)+'/')); };
+let NAV_SEEN=[]; // các nhóm và trang người dùng hiện tại thấy được, chốt lại mỗi lần vẽ menu
+const navCount=r=>r.startsWith('list/')?pendingCount(r.slice(5)):r==='tax'&&window.TAX_UI?TAX_UI.todo():0;
+const cntHtml=(c,tax)=>c?'<span class="cnt" title="'+(tax?'Việc thuế cần làm':'Chứng từ chưa ghi sổ')+'">'+c+'</span>':'';
+const subLink=([r,l],cur)=>{ const on=isOn(r,cur); return '<a href="#/'+r+'"'+(on?' class="on" aria-current="page"':'')+'><span>'+l+'</span>'+cntHtml(navCount(r),r==='tax')+'</a>'; };
 function navHtml(){
-  const cur=ROUTE.join('/'); UI.nav=UI.nav||{}; const changed=render.last!==cur;
-  const link=([r,l,i])=>{ const on=isOn(r,cur), c=r.startsWith('list/')?pendingCount(r.slice(5)):0;
-    return '<a href="#/'+r+'" class="'+(on?'on':'')+'"'+(on?' aria-current="page"':'')+'>'+ico(i)+'<span>'+l+'</span>'+(c?'<span class="cnt" title="Chứng từ chưa ghi sổ">'+c+'</span>':'')+'</a>'; };
-  return NAV.map(g=>{
-    if(!GICON[g.h]) return '<div class="gflat">'+g.i.map(link).join('')+'</div>';
-    const act=g.i.some(([r])=>isOn(r,cur)); if(act&&changed) UI.nav[g.h]=true;
-    const open=UI.nav[g.h]===undefined?act:UI.nav[g.h];
-    const pc=g.i.reduce((s,[r])=>s+(r.startsWith('list/')?pendingCount(r.slice(5)):0),0);
-    return '<div class="grp'+(open?' open':'')+(act?' has':'')+'"><button class="gh" data-act="navToggle" data-a="'+esc(g.h)+'" aria-expanded="'+!!open+'">'+ico(GICON[g.h])+'<span>'+g.h+'</span>'+(pc?'<span class="cnt" title="Chứng từ chưa ghi sổ">'+pc+'</span>':'')+ico('chev').replace('<svg','<svg class="chev"')+'</button><div class="gi"><div>'+g.i.map(link).join('')+'</div></div></div>'; }).join('');
+  const cur=ROUTE.join('/')||'dashboard'; let cap='';
+  NAV_SEEN=NAV.map(g=>({h:g.i.length===1&&g.n>1?g.i[0][1]:g.h,ic:g.ic||g.i[0][2],s:g.s||'',i:g.i.slice()}));
+  return NAV_SEEN.map(g=>{
+    const on=g.i.some(([r])=>isOn(r,cur)), c=g.i.reduce((n,[r])=>n+navCount(r),0), h=g.s!==cap&&g.s?'<h6'+(g.s==='-'?' class="end"></h6>':'><span>'+g.s+'</span></h6>'):''; cap=g.s;
+    return h+'<div class="nv"><a href="#/'+g.i[0][0]+'" class="nm'+(on?' on':'')+'"'+(on?' aria-current="'+(g.i.length>1?'true':'page')+'"':'')+'>'+ico(g.ic)+'<span class="nl">'+g.h+'</span>'+cntHtml(c,g.i[0][0]==='tax')+'</a>'
+      +'<div class="fly"><b>'+g.h+'</b>'+(g.i.length>1?g.i.map(x=>subLink(x,cur)).join(''):'')+'</div></div>'; }).join('');
+}
+/* Hàng thẻ các trang con. Nhóm dài: 6 thẻ đầu nằm ngoài, phần còn lại trong nút "Xem thêm"; trên điện thoại vuốt ngang để thấy hết. */
+function subsHtml(){
+  const cur=ROUTE.join('/')||'dashboard', g=NAV_SEEN.find(x=>x.i.some(([r])=>isOn(r,cur))); if(!g||g.i.length<2) return '';
+  const cut=g.i.length>7?6:g.i.length, rest=g.i.slice(cut), hit=rest.find(([r])=>isOn(r,cur));
+  return '<nav class="subs" aria-label="Các trang trong mục '+esc(g.h)+'"><div class="subs-in">'+g.i.map((x,i)=>i<cut?subLink(x,cur):subLink(x,cur).replace('<a ','<a data-more ')).join('')+'</div>'
+    +(rest.length?'<details class="more"><summary'+(hit?' class="on"':'')+'><span>'+(hit?hit[1]:'Xem thêm')+'</span>'+ico('chev')+'</summary><div class="qk-menu">'+rest.map(x=>subLink(x,cur)).join('')+'</div></details>':'')+'</nav>';
 }
 function titleOf(){ const [a,b]=ROUTE; for(const g of NAV) for(const [r,l] of g.i) if(r===ROUTE.slice(0,2).join('/')||r===a) return l; return a==='doc'?KIND_ROUTE[b]:'MANAGEMENT INVENTORY'; }
 function accountMenuHtml(u){
   const ini=String(u.name||'?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
   const links=[['/account','Tài khoản của tôi'],can('settings')?['/admin/accounts','Nhân sự & tài khoản']:null,can('settings')?['/admin/api','API & MCP']:null,['/versions','Lịch sử dữ liệu']].filter(Boolean);
-  return '<details class="acct"><summary aria-label="Tài khoản"><span class="acct-av">'+esc(ini)+'</span><span class="acct-tx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></summary>'
-    +'<div class="acct-menu" role="menu">'+(ACCOUNT&&ACCOUNT.email?'<div class="acct-mail">'+esc(ACCOUNT.email)+(TENANT?'<br><small>'+esc(TENANT.name)+' · '+esc(TENANT.code)+'</small>':'')+'</div>':'')
+  return '<details class="acct"><summary aria-label="Tài khoản, ngôn ngữ, giao diện" title="'+esc(u.name)+' · '+esc(u.role)+'"><span class="acct-av">'+esc(ini)+'</span></summary>'
+    +'<div class="acct-menu" role="menu"><div class="acct-tx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></div>'+(ACCOUNT&&ACCOUNT.email?'<div class="acct-mail">'+esc(ACCOUNT.email)+(TENANT?'<br><small>'+esc(TENANT.name)+' · '+esc(TENANT.code)+'</small>':'')+'</div>':'')
     +links.map(([h,l])=>'<a role="menuitem" href="'+h+'">'+esc(trText(l))+'</a>').join('')
-    +'<button role="menuitem" type="button" data-act="logout">'+esc(trText(VIA_SUPER?'Thoát, về Superadmin':'Đăng xuất'))+'</button></div></details>';
+    +'<a role="menuitem" class="ph" href="/guide">Hướng dẫn sử dụng</a>'
+    +'<div class="acct-set"><span>Ngôn ngữ</span><div class="lang" role="group" aria-label="Ngôn ngữ / Language">'+[['vi','VI'],['en','EN']].map(([k,l])=>'<button type="button" data-act="lang" data-a="'+k+'" class="'+(LANG===k?'on':'')+'" aria-pressed="'+(LANG===k)+'">'+l+'</button>').join('')+'</div></div>'
+    +'<button role="menuitem" type="button" class="acct-th" data-act="theme">'+ico('moon')+'Đổi giao diện sáng/tối</button>'
+    +'<button role="menuitem" type="button" class="acct-out" data-act="logout">'+esc(trText(VIA_SUPER?'Thoát, về Superadmin':'Đăng xuất'))+'</button></div></details>';
 }
+// Các ô trên thanh trên do script riêng điền: search.js, scan.js, ux.js (tạo mới), onboard.js (hướng dẫn), notify.js (chuông)
+const TOPBAR={search:()=>'',scan:()=>'',quick:()=>'',help:()=>'',bell:()=>''};
 function shell(content){
-  const u=me();
-  return '<div class="app"><aside class="side" id="side"><a href="#/dashboard" class="brand" title="Trang tổng quan"><div class="brand-logo">'+LOGO+'</div><div class="brand-info"><div class="brand-title">Salefronts</div><div class="brand-sub"><span class="brand-badge">FIFO</span><span class="brand-desc" title="'+esc(TENANT?TENANT.name+' · '+TENANT.code:'')+'">'+esc(TENANT?TENANT.name:'ERP Quản lý kho')+'</span></div></div></a><nav class="nav">'+navHtml()+'</nav></aside>'
-  +'<div class="main"><header class="top"><button class="btn ghost burger" data-act="menu" aria-label="Mở menu">'+ico('menu')+'</button><span class="ttl">'+esc(titleOf())+'</span><span class="sp"></span>'
-  +accountMenuHtml(u)
-  +'<div class="lang" role="group" aria-label="Ngôn ngữ / Language"><button data-act="lang" data-a="vi" class="'+(LANG==='vi'?'on':'')+'" aria-pressed="'+(LANG==='vi')+'">VI</button><button data-act="lang" data-a="en" class="'+(LANG==='en'?'on':'')+'" aria-pressed="'+(LANG==='en')+'">EN</button></div><button class="btn ghost" data-act="theme" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện">'+ico('moon')+'</button></header>'
+  return '<div class="app"><aside class="side" id="side"><a href="#/dashboard" class="brand" title="Trang tổng quan"><div class="brand-logo">'+LOGO+'</div><div class="brand-info"><div class="brand-title">Salefronts</div><div class="brand-sub"><span class="brand-badge">FIFO</span><span class="brand-desc" title="'+esc(TENANT?TENANT.name+' · '+TENANT.code:'')+'">'+esc(TENANT?TENANT.name:'ERP Quản lý kho')+'</span></div></div></a><button class="side-x" type="button" data-act="menu" aria-label="Đóng menu">'+ico('x')+'</button><nav class="nav" aria-label="Menu chính">'+navHtml()+'</nav></aside><div class="side-ov" data-act="menu"></div>'
+  +'<div class="main"><header class="top"><button class="burger" type="button" data-act="menu" aria-label="Thu gọn hoặc mở menu" title="Thu gọn hoặc mở menu">'+ico('menu')+'</button><div class="find">'+TOPBAR.search()+TOPBAR.scan()+'</div><span class="sp"></span>'
+  +TOPBAR.quick()+TOPBAR.help()+TOPBAR.bell()+accountMenuHtml(me())+'</header>'+subsHtml()
   +'<main class="page" id="page"><div class="wrap">'+content+'</div></main></div></div>'+drawerHtml()+modalHtml();
 }
 function render(){
@@ -705,6 +718,7 @@ function render(){
   const np=document.getElementById('page'); if(same&&np) np.scrollTop=sc;
   const sd2=document.getElementById('side'); if(sd2){ sd2.scrollTop=sdT; const nv2=sd2.querySelector('.nav'); if(nv2) nv2.scrollTop=nvT; }
   render.last=ROUTE.join('/');
+  const tb=[...document.querySelectorAll('.subs-in .on')].find(x=>x.offsetWidth); if(tb) tb.parentNode.scrollLeft=tb.offsetLeft-(tb.parentNode.clientWidth-tb.offsetWidth)/2;
   if(typeof afterRender==='function') afterRender();
   if(fk!==undefined&&!UI.modal){ const n=[...document.querySelectorAll('[data-fd]')].find(x=>x.dataset.fd===fk&&x.tagName===ae.tagName); if(n){ n.focus({preventScroll:true}); if(sel&&sel[0]!=null) try{ n.setSelectionRange(sel[0],sel[1]); }catch(_){} } }
 }
@@ -1931,11 +1945,17 @@ function roleSave(){
   else { S.roles[nm]={perms,desc:x.desc||''}; aud('Tạo vai trò',nm,'',perms.length?perms.map(p=>PERMS[p]).join(', '):'Không có quyền thao tác',''); }
   UI.modal=null; UI.mf=null; save(); toast(ex?'Đã lưu vai trò '+nm:'Đã tạo vai trò '+nm); render();
 }
+/* Menu thu gọn: bảng trang con hiện cạnh biểu tượng, đẩy lên nếu chạm đáy màn hình */
+function placeFly(e){ const n=e.target.closest&&e.target.closest('.nv'); if(!n||document.documentElement.dataset.nav!=='mini') return; const f=n.querySelector('.fly'); f.style.top=Math.max(8,Math.min(n.getBoundingClientRect().top,innerHeight-f.offsetHeight-8))+'px'; }
+document.addEventListener('mouseover',placeFly); document.addEventListener('focusin',placeFly);
+document.addEventListener('click',e=>{ document.querySelectorAll('details.more[open],details.acct[open]').forEach(d=>{ if(!d.contains(e.target)) d.removeAttribute('open'); }); });
+document.addEventListener('keydown',e=>{ if(e.key!=='Escape') return; const s=document.querySelector('.side.open'); if(s) ACT.menu(); document.querySelectorAll('.top details[open],.subs details[open]').forEach(d=>d.removeAttribute('open')); });
 /* =====================  ACTIONS  ===================== */
 const ACT={
-  navToggle:(d,el)=>{ const g=el.closest('.grp'); const open=!g.classList.contains('open'); g.classList.toggle('open',open); el.setAttribute('aria-expanded',String(open)); (UI.nav=UI.nav||{})[d.a]=open; },
   lang:d=>{ setLang(d.a); UI.tests.res=null; render(); },
-  menu:()=>document.getElementById('side').classList.toggle('open'),
+  // Máy tính: thu menu còn cột biểu tượng (nhớ cho lần sau). Điện thoại: mở, đóng ngăn menu.
+  menu:()=>{ if(matchMedia('(max-width:860px)').matches){ const s=document.getElementById('side'), o=s.classList.toggle('open'), f=o?s.querySelector('.side-x'):document.querySelector('.burger'); if(f) f.focus(); return; }
+    const r=document.documentElement, mini=r.dataset.nav!=='mini'; if(mini) r.dataset.nav='mini'; else delete r.dataset.nav; try{ localStorage.setItem(NAV_KEY,mini?'mini':''); }catch(e){} },
   theme:()=>{ const r=document.documentElement, dark=getComputedStyle(r).colorScheme==='dark'; r.dataset.theme=dark?'light':'dark'; },
   goto:d=>{ UI.drawer=[]; UI.modal=null; go(d.a); },
   goDoc:d=>{ UI.drawer=[]; UI.modal=null; ED=null; go('doc/'+d.a+'/'+d.b); },

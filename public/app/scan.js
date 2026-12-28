@@ -97,8 +97,6 @@ function css(){ if(document.getElementById('scx-css')) return; const st=document
   +'.scx-log{font-size:13px;opacity:.85;display:flex;flex-direction:column;gap:3px;max-height:22vh;overflow:auto}.scx-log span{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(255,255,255,.08);padding:3px 0}'
   +'.scan-in{display:flex;gap:6px}.scan-in input{flex:1;min-width:0}.scan-in .btn{flex:0 0 auto}'
   +'.scan-btn svg{width:16px;height:16px}'
-  +'.scan-top{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:1px solid var(--line,#ccd);border-radius:9px;background:var(--surface,#fff);color:inherit;cursor:pointer;font:inherit;font-size:13.5px;margin-left:6px}'
-  +'.scan-top svg{width:18px;height:18px}@media(max-width:760px){.scan-top span{display:none}.scan-top{padding:0 8px}}'
   +'.fd-scan{display:flex;gap:8px;margin:0 0 10px}.fd-scan .btn{flex:1;justify-content:center;min-height:48px;font-size:16px}';
   document.head.appendChild(st); }
 
@@ -273,8 +271,7 @@ ACT.scanField=d=>{ const k=d.a; if(!UI.mf) return;
     return {ok:true,msg:'Đã nhận mã '+code}; }}); };
 
 /* Nút quét trên thanh trên (mọi màn hình) */
-const _shell=shell;
-shell=function(c){ return _shell(c).replace('<span class="sp"></span>','<button class="scan-top" type="button" data-act="scan" title="Quét mã vạch / QR" aria-label="Quét mã vạch">'+ico('scan')+'<span>Quét mã</span></button><span class="sp"></span>'); };
+TOPBAR.scan=()=>'<button class="scan-top" type="button" data-act="scan" title="Quét mã vạch / QR" aria-label="Quét mã vạch">'+ico('scan')+'</button>';
 /* Nút "Quét mã" cạnh "Thêm dòng" trên các phiếu */
 window.SCAN_BTN=()=>docCtx()&&!locked()?'<button class="btn sm scan-btn" data-act="scan" title="Quét mã vạch bằng camera hoặc máy quét cầm tay">'+ico('scan')+'Quét mã</button> ':'';
 css();

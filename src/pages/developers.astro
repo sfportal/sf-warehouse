@@ -145,7 +145,7 @@ const toc = [
         <h2>Tổng quan</h2>
         <p class="g-lead">Salefronts chạy nhiều doanh nghiệp trên cùng hệ thống, dữ liệu mỗi doanh nghiệp tách biệt hoàn toàn. API và MCP cũng theo đúng nguyên tắc đó: <b>mỗi API key thuộc về đúng một doanh nghiệp</b> và chỉ thấy dữ liệu của doanh nghiệp đó.</p>
         <div class="d-grid3">
-          <article class="d-box"><h3>Theo từng doanh nghiệp</h3><p>Quản trị viên của doanh nghiệp tạo key ở <b>Quản trị → API & MCP</b>. Bên thứ ba không tự đăng ký được; mỗi đối tác nhận key riêng từ doanh nghiệp đã thuê dịch vụ.</p></article>
+          <article class="d-box"><h3>Theo từng doanh nghiệp</h3><p>Quản trị viên của doanh nghiệp tạo key ở <b>Ảnh đại diện → API & MCP</b>. Bên thứ ba không tự đăng ký được; mỗi đối tác nhận key riêng từ doanh nghiệp đã thuê dịch vụ.</p></article>
           <article class="d-box"><h3>Quyền tối thiểu</h3><p>Mỗi key chọn phạm vi quyền (đọc, công nợ, tạo phiếu nháp, ghi danh mục), giới hạn kho được phép, hạn dùng và số yêu cầu mỗi phút.</p></article>
           <article class="d-box"><h3>Không tự ghi sổ</h3><p>Phiếu tạo qua API / MCP luôn ở trạng thái <b>Nháp</b> hoặc <b>Chờ duyệt</b>. Việc duyệt và ghi sổ (làm thay đổi tồn kho, giá vốn, công nợ) do người của doanh nghiệp làm trong ứng dụng.</p></article>
         </div>
@@ -163,7 +163,7 @@ const toc = [
       <section id="start" class="g-sec">
         <h2>Bắt đầu trong 5 bước</h2>
         <ol class="d-steps">
-          <li><b>Doanh nghiệp tạo key cho bạn.</b> Quản trị viên vào <b>Quản trị → API & MCP → + Tạo API key</b>, đặt tên theo đối tác (VD "Phần mềm kế toán ABC"), chọn quyền, kho, hạn dùng. Key dạng <code>sfw_xxxxxxxx_…</code> chỉ hiện <b>một lần</b>.</li>
+          <li><b>Doanh nghiệp tạo key cho bạn.</b> Quản trị viên vào <b>Ảnh đại diện → API & MCP → + Tạo API key</b>, đặt tên theo đối tác (VD "Phần mềm kế toán ABC"), chọn quyền, kho, hạn dùng. Key dạng <code>sfw_xxxxxxxx_…</code> chỉ hiện <b>một lần</b>.</li>
           <li><b>Nhận key qua kênh an toàn</b> (trình quản lý mật khẩu, tin nhắn tự hủy). Không gửi key qua email nhóm, không dán vào tài liệu chung.</li>
           <li><b>Kiểm tra key:</b> gọi <code>GET /api/v1/</code>. Kết quả cho biết doanh nghiệp, tên key, phạm vi quyền, kho được phép và giới hạn tốc độ.</li>
           <li><b>Đọc và ghi dữ liệu</b> theo danh sách API bên dưới. Dùng mã (sản phẩm, kho, đối tác) như trong phần mềm của doanh nghiệp; gửi <code>externalRef</code> khi tạo phiếu để không tạo trùng.</li>
