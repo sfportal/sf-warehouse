@@ -60,9 +60,10 @@ const DMY = /\b(\d{1,2})[/-](\d{1,2})[/-](20\d\d)\b/g;
 const valid = (s) => { const t = Date.parse(s + 'T00:00:00Z'); return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === s; };
 const dates = (s) => [...s.matchAll(DMY)].map((m) => m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0')).filter(valid);
 const cut = (s) => (s.length > 400 ? s.slice(0, 397).replace(/\s+\S*$/, '') + '...' : s);
-const anchors = (html) => [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].map((m) => {
-  const at = (k) => { const x = m[1].match(new RegExp('\\b' + k + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')', 'i')); return x ? x[1] || x[2] || '' : ''; };
-  const a = plain(at('title')), b = plain(m[2]); return { i: m.index, href: at('href'), t: a.length > b.length ? a : b };
+const HREF = /(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)')/i, TITLE = /(?:^|\s)title\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+const anchors = (html) => [...html.matchAll(/<a\b([^>]{0,3000})>([\s\S]{0,6000}?)<\/a>/gi)].map((m) => {
+  const h = m[1].match(HREF) || [], t = m[1].match(TITLE) || [], a = plain(t[1] || t[2] || ''), b = plain(m[2]);
+  return { i: m.index, href: h[1] || h[2] || '', t: a.length > b.length ? a : b };
 });
 /** Bảng văn bản: mỗi dòng có số ký hiệu, ngày ban hành, trích yếu, liên kết docid. */
 export function parseTable(html, url, host) {
