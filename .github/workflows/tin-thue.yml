@@ -1,0 +1,29 @@
+name: Tin thuế
+
+# Thứ Ba, thứ Năm, thứ Bảy (giờ Việt Nam): gọi ứng dụng đọc tin mới từ ba trang của Chính phủ.
+# Chạy thêm vài lượt trong ngày để nguồn nào lỗi buổi sáng thì được thử lại. Đọc xong rồi thì gọi thừa không tải thêm (functions/api/tin-thue.js).
+# Lịch này tắt thì trang Tin thuế mới vẫn tự cập nhật khi có người mở.
+on:
+  schedule:
+    - cron: '17 0,3,7 * * 2,4,6'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tin-thue
+  cancel-in-progress: false
+
+jobs:
+  doc:
+    name: Đọc tin thuế
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Gọi ứng dụng đọc từng nguồn
+        run: |
+          for _ in 1 2 3; do
+            body=$(curl -fsS --retry 2 --retry-all-errors --max-time 90 -X POST https://sf-warehouse.pages.dev/api/tin-thue)
+            echo "$body" | grep -o '"err":"[^"]*"' || true
+            case "$body" in *'"more":true'*) sleep 1 ;; *) exit 0 ;; esac
+          done

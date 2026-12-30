@@ -95,6 +95,7 @@ export const TU = [
 
 // Roadmap: các mốc đã phát hành (gộp từ src/data/changelog.ts). Phần sắp tới lấy thẳng từ MO_RONG theo uu, nên không khai lại ở đây.
 export const DA_XONG = [
+  ['2.49', 'Tin thuế mới từ trang nhà nước', 'Thứ Ba, thứ Năm, thứ Bảy tự đọc ba trang của Chính phủ, lọc theo ngành và loại hình, kèm việc nên làm. Có thêm bộ mẫu hợp tác xã bóc múi cấp đông.'],
   ['2.48', 'Thông báo cho quản lý', 'Báo thêm việc sản xuất, kiểm kê, thu chi. Mỗi người chọn loại tin, giờ yên lặng, giờ nhận tổng hợp cuối ngày và tự kiểm tra điện thoại có nhận tin không.'],
   ['2.47', 'Sản xuất, truy xuất nguồn gốc, hồ sơ pháp lý', 'Phiếu sản xuất tính giá thành từng mẻ. Truy xuất từ đơn hàng về người bán và từ lô ra khách. Theo dõi giấy tờ theo ngành và đối soát cuối tháng.'],
   ['2.28 đến 2.31', 'An toàn dữ liệu và quản trị', 'Link chứng từ được mã hóa và xem ngay trên trang. Superadmin bật, tắt quyền xuất dữ liệu, cấp tài khoản nhân sự theo quyền. Roadmap có trang riêng.'],

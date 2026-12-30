@@ -2,7 +2,7 @@
  * Thuần dữ liệu và phép tính, không đụng DOM, có kiểm thử ở test/tax.test.js. Trang hiển thị: tax.js.
  * Đổi quy định thì sửa ở đây, nhớ đổi UPDATED và ghi rõ văn bản ở "law". */
 (function(){
-const UPDATED='2026-12-28', STALE='2027-07-01'; // quá STALE mà chưa cập nhật thì trang tự nhắc nội dung có thể đã cũ
+const UPDATED='2026-12-30', STALE='2027-07-01'; // quá STALE mà chưa cập nhật thì trang tự nhắc nội dung có thể đã cũ
 const CASH_LIMIT=5000000, VAT_END='2026-12-31';
 const ALL=['fresh','input','fmcg'];
 
@@ -29,45 +29,48 @@ function deadlines(period,y){ // period: 'm' khai theo tháng, 'q' khai theo qu�
 
 /* ---- Quy định mới ---- for: ngành xem được; htx: chỉ hợp tác xã */
 const NEWS=[
-  {id:'vat10',t:'Thuế GTGT 8% trở lại 10%',when:'Từ 01/01/2027',for:ALL,law:'Nghị quyết 204/2025/QH15, công văn 20931/BTC-CST ngày 22/12/2026',
+  {id:'vat10',url:'https://xaydungchinhsach.chinhphu.vn/tu-1-1-2027-ket-thuc-chinh-sach-giam-2-thue-gia-tri-gia-tang-119261228121252129.htm',t:'Thuế GTGT 8% trở lại 10%',when:'Từ 01/01/2027',for:ALL,law:'Nghị quyết 204/2025/QH15, công văn 20931/BTC-CST ngày 22/12/2026',
     say:'Mức giảm 2% hết hiệu lực sau ngày 31/12/2026. Hàng đang chịu 5% hoặc không chịu thuế thì không đổi.',
     do:['Hàng giao đến hết 31/12/2026: lập hóa đơn 8% ngay trong ngày giao.','Hàng giao từ 01/01/2027: 10%, kể cả hợp đồng ký năm 2026.','Báo khách và sửa bảng giá đang ghi "đã gồm VAT 8%".'],go:'tax/camnang',gl:'Xem cách xử lý từng tình huống'},
-  {id:'cash5',t:'Mua từ 5 triệu đồng một ngày phải chuyển khoản',when:'Áp dụng từ kỳ tính thuế 2026',for:ALL,law:'Nghị định 320/2025/NĐ-CP, sửa đổi bởi Nghị định 441/2026/NĐ-CP',
+  {id:'cash5',url:'https://xaydungchinhsach.chinhphu.vn/nghi-dinh-so-441-2026-nd-cp-sua-doi-bo-sung-ve-thue-thu-nhap-doanh-nghiep-119261217103910713.htm',t:'Mua từ 5 triệu đồng một ngày phải chuyển khoản',when:'Áp dụng từ kỳ tính thuế 2026',for:ALL,law:'Nghị định 320/2025/NĐ-CP, sửa đổi bởi Nghị định 441/2026/NĐ-CP',
     say:'Tính tổng tiền mua của từng người bán trong một ngày, không tính theo từng phiếu chi. Chia nhỏ thành nhiều phiếu tiền mặt vẫn có thể bị loại chi phí.',
     do:['Xin số tài khoản đứng tên người bán ngay lần mua đầu.','Chuyển vào tài khoản người khác thì cần ủy quyền ghi trong hợp đồng.','Người bán cá nhân có nơi ở hiện tại thuộc địa bàn khó khăn, đặc biệt khó khăn được trả tiền mặt khi mua theo Bảng kê 02. Đánh dấu ở hồ sơ nhà cung cấp và giữ giấy tờ về nơi ở.'],go:'tax/tienmat',gl:'Mở Tiền mặt theo người bán'},
-  {id:'bk02',t:'Bảng kê 02 chỉ dùng cho đúng người bán',when:'Đang áp dụng',for:['fresh'],law:'Nghị định 320/2025/NĐ-CP, Thông tư 20/2026/TT-BTC',
+  {id:'bk02',url:'https://vanban.chinhphu.vn/?pageid=27160&docid=217191',t:'Bảng kê 02 chỉ dùng cho đúng người bán',when:'Đang áp dụng',for:['fresh'],law:'Nghị định 320/2025/NĐ-CP, Thông tư 20/2026/TT-BTC',
     say:'Dùng khi mua trực tiếp của người trồng hoặc người bán không phải lập hóa đơn. Dùng bảng kê để hợp thức hàng của thương lái, doanh nghiệp có thể bị loại toàn bộ chi phí.',
     do:['Đủ họ tên, CCCD, địa chỉ của từng người bán.','Giữ phiếu cân, biên bản giao nhận, chứng từ chuyển khoản.','Sản lượng mua phải hợp lý so với diện tích vườn. Nên giữ bản sao giấy tờ đất.','Người mua gom có doanh thu trên 1 tỷ đồng một năm phải tự lập hóa đơn, không dùng bảng kê.'],go:'tax/bangke',gl:'Mở Hồ sơ người bán'},
-  {id:'nongsan',t:'Bán nông sản chưa chế biến: xem người mua là ai',when:'Từ 01/01/2026',for:['fresh'],law:'Luật 149/2025/QH15 sửa đổi Luật Thuế GTGT',
+  {id:'nongsan',url:'https://xaydungchinhsach.chinhphu.vn/nhung-diem-moi-cua-luat-thue-gia-tri-gia-tang-sua-doi-2025-119260110094146844.htm',t:'Bán nông sản chưa chế biến: xem người mua là ai',when:'Từ 01/01/2026',for:['fresh'],law:'Luật 149/2025/QH15 sửa đổi Luật Thuế GTGT',
     say:'Bán cho doanh nghiệp, hợp tác xã để kinh doanh tiếp thì không phải kê khai, tính nộp thuế GTGT và vẫn được khấu trừ đầu vào. Bán cho hộ kinh doanh, người tiêu dùng thì áp dụng 5%.',
     do:['Khai đúng loại khách hàng trong danh mục.','Ghi thuế suất trên hóa đơn theo từng khách, không theo mặt hàng.'],go:'m/customers',gl:'Mở Khách hàng'},
-  {id:'hoan',t:'Hoàn thuế GTGT hàng xuất khẩu',when:'Đang áp dụng',for:['fresh'],law:'Luật Thuế GTGT 48/2024/QH15 và các luật sửa đổi, Thông tư 89/2026/TT-BTC',
+  {id:'hoan',url:'https://xaydungchinhsach.chinhphu.vn/noi-dung-moi-tai-thong-tu-89-2026-tt-btc-giam-thu-tuc-rut-ngan-thoi-gian-tao-thuan-loi-cho-nguoi-nop-thue-119260812152419765.htm',t:'Hoàn thuế GTGT hàng xuất khẩu',when:'Đang áp dụng',for:['fresh'],law:'Luật Thuế GTGT 48/2024/QH15 và các luật sửa đổi, Thông tư 89/2026/TT-BTC',
     say:'Đầu vào chưa khấu trừ từ 300 triệu đồng trở lên thì được đề nghị hoàn, tối đa 10% doanh thu xuất khẩu của kỳ hoàn.',
     do:['Mỗi container đủ hợp đồng, tờ khai hải quan, chứng từ thanh toán qua ngân hàng.','Lập hóa đơn xuất khẩu chậm nhất ngày làm việc tiếp theo sau khi thông quan.'],go:'tax/hoanthue',gl:'Mở Hồ sơ hoàn thuế'},
-  {id:'phanbon',t:'Phân bón, thuốc BVTV giữ mức 5%',when:'Đang áp dụng',for:['input'],law:'Luật Thuế GTGT 48/2024/QH15',
+  {id:'phanbon',url:'https://xaydungchinhsach.chinhphu.vn/6-diem-moi-noi-bat-cua-luat-thue-gia-tri-gia-tang-sua-doi-119241226090905298.htm',t:'Phân bón, thuốc BVTV giữ mức 5%',when:'Đang áp dụng',for:['input'],law:'Luật Thuế GTGT 48/2024/QH15',
     say:'Hai nhóm này không thuộc diện 8% nên không đổi khi sang 2027. Vật tư, dụng cụ khác đang 8% thì về 10%.',
     do:['Rà cột VAT ở danh mục Sản phẩm: phân bón, thuốc BVTV ghi 5%.'],go:'m/products',gl:'Mở Sản phẩm'},
-  {id:'tndn',t:'Thuế TNDN 15%, 17% cho đơn vị nhỏ và vừa',when:'Kỳ tính thuế 2026, 2027',for:ALL,law:'Luật Thuế TNDN 67/2025/QH15, Nghị định 141/2026/NĐ-CP, Nghị quyết 43/2026/QH16, Nghị định 398/2026/NĐ-CP',
+  {id:'tndn',url:'https://xaydungchinhsach.chinhphu.vn/toan-van-nghi-dinh-398-2026-nd-cp-ve-giam-thue-thu-nhap-ca-nhan-thue-thu-nhap-doanh-nghiep-doi-voi-ca-nhan-va-doanh-nghiep-119261031044659307.htm',t:'Thuế TNDN 15%, 17% cho đơn vị nhỏ và vừa',when:'Kỳ tính thuế 2026, 2027',for:ALL,law:'Luật Thuế TNDN 67/2025/QH15, Nghị định 141/2026/NĐ-CP, Nghị quyết 43/2026/QH16, Nghị định 398/2026/NĐ-CP',
     say:'Tổng doanh thu năm không quá 1 tỷ: miễn thuế. Doanh thu năm trước đến 3 tỷ: 15%. Trên 3 đến 50 tỷ: 17%. Trên 50 tỷ: 20%. Tổng doanh thu năm không quá 10 tỷ thì được giảm thêm 30% số thuế của năm 2026 và 2027, gồm cả hợp tác xã.',
     do:['Tổng doanh thu gồm cả doanh thu tài chính, thu nhập khác và đơn vị phụ thuộc.','Công ty con, công ty liên kết có thể không được áp dụng mức 15%, 17%.','Tổng tạm nộp 4 quý phải đạt ít nhất 80% số quyết toán.'],go:'tax/doanhthu',gl:'Xem Ngưỡng doanh thu'},
-  {id:'phathd',t:'Phạt lập hóa đơn sai thời điểm, không lập hóa đơn',when:'Đang áp dụng',for:ALL,law:'Nghị định 310/2025/NĐ-CP',
+  {id:'luat33',url:'https://xaydungchinhsach.chinhphu.vn/gioi-thieu-luat-so-33-2026-qh16-sua-doi-bo-sung-mot-so-dieu-cua-luat-thue-thu-nhap-doanh-nghiep-luat-thue-su-dung-dat-phi-nong-nghiep-luat-thue-thu-nhap-ca-nhan-119261220102718305.htm',t:'Doanh thu đến 10 tỷ được chọn cách nộp thuế TNDN',when:'Từ kỳ tính thuế 2027',for:ALL,law:'Luật 33/2026/QH16',
+    say:'Doanh nghiệp có tổng doanh thu năm không quá 10 tỷ đồng được chọn nộp thuế theo tỷ lệ trên doanh thu hoặc theo cách thông thường. Mức cũ là 3 tỷ. Doanh nghiệp nhỏ và vừa được miễn thuế TNDN 3 năm kể từ khi được cấp đăng ký doanh nghiệp lần đầu.',
+    do:['Tính thử cả hai cách trên số liệu năm 2026 rồi mới chọn. Chính phủ sẽ quy định thời gian phải giữ ổn định cách tính.','Hợp tác xã hỏi cơ quan thuế quản lý xem có thuộc diện áp dụng không.'],go:'tax/doanhthu',gl:'Xem Ngưỡng doanh thu'},
+  {id:'phathd',url:'https://xaydungchinhsach.chinhphu.vn/chi-tiet-cac-muc-phat-vi-pham-quy-dinh-ve-lap-hoa-don-119260904110823841.htm',t:'Phạt lập hóa đơn sai thời điểm, không lập hóa đơn',when:'Đang áp dụng',for:ALL,law:'Nghị định 310/2025/NĐ-CP',
     say:'Sai thời điểm: từ 0,5 đến 1,5 triệu đồng cho 1 hóa đơn, tối đa 50 đến 70 triệu khi từ 100 hóa đơn. Không lập: từ 1 đến 2 triệu, tối đa 60 đến 80 triệu khi từ 50 hóa đơn.',
     do:['Giao hàng ngày nào lập hóa đơn ngày đó.','Ghi số hóa đơn vào phiếu xuất để biết phiếu nào còn thiếu.'],go:'tax/hoadon',gl:'Mở Phiếu chưa có số hóa đơn'},
-  {id:'ngot',t:'Nước giải khát có đường chịu thuế tiêu thụ đặc biệt',when:'Từ 01/01/2027',for:['fmcg'],law:'Luật Thuế tiêu thụ đặc biệt 66/2025/QH15',
+  {id:'ngot',url:'https://xaydungchinhsach.chinhphu.vn/bieu-thue-tieu-thu-dac-biet-theo-luat-so-66-2025-qh155-ap-dung-tu-01-01-2026-119250719071456329.htm',t:'Nước giải khát có đường chịu thuế tiêu thụ đặc biệt',when:'Từ 01/01/2027',for:['fmcg'],law:'Luật Thuế tiêu thụ đặc biệt 66/2025/QH15',
     say:'Đồ uống có hơn 5g đường trên 100ml chịu 8% từ 2027. Nhà sản xuất, nhập khẩu nộp thuế, nhưng giá mua vào của đại lý có thể tăng.',
     do:['Hỏi nhà cung cấp bảng giá áp dụng từ tháng 01/2027.','Tính lại giá bán cho hàng nhập sau ngày 01/01/2027.'],go:'m/products',gl:'Mở Sản phẩm'},
-  {id:'txng',t:'Truy xuất nguồn gốc hàng rủi ro cao',when:'Từ 01/01/2027',for:ALL,law:'Nghị định 372/2026/NĐ-CP',
+  {id:'txng',url:'https://vanban.chinhphu.vn/?pageid=27160&docid=219673',t:'Truy xuất nguồn gốc hàng rủi ro cao',when:'Từ 01/01/2027',for:ALL,law:'Nghị định 372/2026/NĐ-CP',
     say:'Bắt buộc với hàng nằm trong danh mục rủi ro cao do các bộ quản lý ngành ban hành. Phần mềm chưa có danh mục này, cần kiểm tra theo từng mặt hàng.',
     do:['Ghi đủ LOT, ngày nhập, nhà cung cấp trên phiếu nhập.','Hỏi cơ quan quản lý ngành xem mặt hàng có thuộc danh mục không.'],go:'trace',gl:'Mở Truy xuất nguồn gốc'},
-  {id:'luong',t:'Lương tối thiểu vùng mới',when:'Năm 2027',for:ALL,law:'Nghị định 399/2026/NĐ-CP',
+  {id:'luong',url:'https://xaydungchinhsach.chinhphu.vn/nghi-dinh-so-399-2026-nd-cp-quy-dinh-muc-luong-toi-thieu-tu-01-01-2027-11926110315241276.htm',t:'Lương tối thiểu vùng mới',when:'Năm 2027',for:ALL,law:'Nghị định 399/2026/NĐ-CP',
     say:'Mỗi tháng: vùng I 5,70 triệu; vùng II 5,08 triệu; vùng III 4,45 triệu; vùng IV 4,04 triệu đồng.',
     do:['Rà hợp đồng lao động và mức đóng bảo hiểm.']},
-  {id:'dlcn',t:'Phạt vi phạm dữ liệu cá nhân',when:'Từ 19/8/2026',for:ALL,law:'Nghị định 330/2026/NĐ-CP',
+  {id:'dlcn',url:'https://vanban.chinhphu.vn/?pageid=27160&docid=219266',t:'Phạt vi phạm dữ liệu cá nhân',when:'Từ 19/8/2026',for:ALL,law:'Nghị định 330/2026/NĐ-CP',
     say:'CCCD, địa chỉ, số tài khoản của người bán là dữ liệu cá nhân. Nhiều hành vi bị phạt từ 20 đến 70 triệu đồng.',
     do:['Chỉ cấp quyền xem công nợ, xuất dữ liệu cho người cần dùng.','Không gửi ảnh CCCD của người bán qua nhóm chat.'],go:'admin/roles',gl:'Mở Phân quyền'},
-  {id:'dvkt',t:'Thuê dịch vụ kế toán vẫn tự chịu trách nhiệm',when:'Từ 01/3/2027',for:ALL,law:'Luật 62/2026/QH16',
-    say:'Đơn vị thuê ngoài làm kế toán vẫn chịu trách nhiệm về số liệu đã cung cấp.',
-    do:['Chốt chứng từ kho, công nợ hằng tháng rồi mới gửi bên dịch vụ.'],go:'r/nxt',gl:'Mở Sổ nhập xuất tồn'},
+  {id:'dvkt',url:'https://xaydungchinhsach.chinhphu.vn/cong-bo-lenh-cua-chu-tich-nuoc-ve-10-luat-linh-vuc-kinh-te-tai-chinh-dau-tu-119261212055150687.htm',t:'Dịch vụ kế toán: hỏi giấy chứng nhận của bên làm',when:'Từ 01/3/2027',for:ALL,law:'Luật 62/2026/QH16',
+    say:'Bỏ điều kiện kinh doanh dịch vụ kế toán, thay bằng tiêu chuẩn của người làm. Người ký báo cáo tài chính phải có giấy chứng nhận năng lực kinh doanh dịch vụ kế toán.',
+    do:['Đơn vị thuê ngoài: hỏi bên dịch vụ về giấy chứng nhận và ngày hết hạn hợp đồng.','Chốt chứng từ kho, công nợ hằng tháng rồi mới gửi bên dịch vụ.'],go:'r/nxt',gl:'Mở Sổ nhập xuất tồn'},
 ];
 
 /* ---- Cẩm nang: bảng tra và danh sách việc ---- */
@@ -76,7 +79,7 @@ const GUIDES=[
     ['Giao hàng đến hết 31/12/2026, lập hóa đơn cùng ngày','8%','Ghi số hóa đơn vào phiếu xuất'],
     ['Giao năm 2026, sang 2027 mới lập hóa đơn','8%','Bị phạt lập sai thời điểm. Lập sớm nhất có thể và trao đổi với cơ quan thuế'],
     ['Ký hợp đồng 2026, giao từ 01/01/2027','10%','Báo khách, làm phụ lục nếu giá đã gồm thuế'],
-    ['Khách trả lại năm 2027 hàng đã bán 8%','8%','Điều chỉnh theo hóa đơn gốc. Đây là ý kiến của đơn vị tư vấn, chưa thấy hướng dẫn riêng của cơ quan thuế'],
+    ['Khách trả lại năm 2027 hàng đã bán 8%','Hỏi cơ quan thuế','Chưa thấy hướng dẫn riêng trên trang của cơ quan nhà nước. Hỏi cơ quan thuế quản lý trước khi lập hóa đơn điều chỉnh'],
     ['Phân bón, thuốc BVTV, nông sản chịu 5%','5%','Không đổi']]},
   {id:'chung-tu-mua',t:'Mua hàng: lấy hóa đơn hay lập Bảng kê 02?',for:['fresh'],cols:['Người bán','Chứng từ','Lưu ý'],rows:[
     ['Nhà vườn, thành viên HTX bán hàng tự trồng','Bảng kê 02','CCCD, địa chỉ, phiếu cân, giấy tờ đất'],

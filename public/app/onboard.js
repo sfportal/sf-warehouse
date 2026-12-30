@@ -148,6 +148,7 @@ Object.assign(TOURS,{
   ]},
   tax:{t:'Kiểm tra thuế trong tháng',can:()=>!!window.TAX_UI&&SCOPE.pay,steps:[
     {go:'tax',exact:1,el:'#page .panel',t:'Việc cần làm',d:'Phần mềm tự soát chứng từ của đơn vị. Bấm "Mở" ở từng dòng để tới chỗ cần xử lý.'},
+    {go:'tax/tin',el:'#page .panel',t:'Tin thuế mới',d:'Tin từ ba trang của Chính phủ, cập nhật thứ Ba, thứ Năm, thứ Bảy, đã lọc theo ngành và loại hình của đơn vị. Luôn mở văn bản gốc trước khi áp dụng.'},
     {go:'tax/tienmat',el:'#page table',t:'Tiền mặt',d:'Cộng mọi lần mua của một người bán trong ngày. Từ 5 triệu đồng mà có trả tiền mặt thì chi phí có thể bị loại.'},
     {go:'tax/thuesuat',el:'#page .panel',t:'Thuế suất',d:'Kế toán duyệt đổi 8% sang 10%. Phần mềm tự áp dụng từ 01/01/2027, chứng từ đã lập giữ nguyên.'},
     {go:'tax/hoadon',el:'#page .panel',t:'Hóa đơn',d:'Phiếu xuất chưa có số hóa đơn và số ngày trễ. Nhập số, ngày lập rồi bấm "Lưu số hóa đơn".'},

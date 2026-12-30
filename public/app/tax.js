@@ -68,7 +68,7 @@ function vTodo(){
     +(t>=R.STALE?'<div class="alert warn"><div>Nội dung đã lâu chưa cập nhật, quy định có thể đã đổi. Kiểm tra văn bản mới trước khi áp dụng.</div></div>':'')
     +'<div class="tx-g">'+panel('Tự kiểm trên số liệu của đơn vị',pill(n?'warn':'ok',n?n+' việc':'Không có việc'),'<div class="tx-l">'+L.map(x=>'<div class="tx-row">'+pill(LV[x.lvl][1],LV[x.lvl][0])+'<div class="tx-b"><b>'+esc(x.t)+'</b><p>'+esc(x.why)+'</p></div>'+(x.n?'<div class="tx-a">'+btn(x.go,'Mở')+'</div>':'')+'</div>').join('')+'</div>')
     +'<div>'+panel('Hạn nộp sắp tới',btn('tax/lich','Xem cả năm'),'<div class="tx-l">'+next.map(x=>dueRow(x,t)).join('')+'</div>')
-    +'<div class="mt">'+panel('Doanh thu năm '+y,btn('tax/doanhthu','Mở'),'<div class="pb"><b class="tx-big">'+ty(v)+' đồng</b><p class="hint" style="margin:6px 0 0">'+esc(m?'Gần mốc '+ty(m[0])+'. '+m[1]:'Chưa gần mốc thuế nào.')+'</p></div>')+'</div></div></div>';
+    +'<div class="mt">'+panel('Doanh thu năm '+y,btn('tax/doanhthu','Mở'),'<div class="pb"><b class="tx-big">'+ty(v)+' đồng</b><p class="hint" style="margin:6px 0 0">'+esc(m?'Gần mốc '+ty(m[0])+'. '+m[1]:'Chưa gần mốc thuế nào.')+'</p></div>')+'</div>'+tinBox()+'</div></div>';
 }
 function dueRow(x,t){ const n=daysBetween(t,x.d); return '<div class="tx-row tx-d"><time>'+fd(x.d)+'</time><div class="tx-b"><b>'+esc(x.t)+'</b>'+(x.n?'<p>'+esc(x.n)+'</p>':'')+'</div>'+pill(n<=2?'bad':n<=7?'warn':'mute',n===0?'Hôm nay':'Còn '+n+' ngày')+'</div>'; }
 
@@ -202,7 +202,7 @@ function vNews(){
   const L=R.forBiz(R.NEWS,BIZ.type()).map(n=>({n,im:impact(n.id)})), rd=readSet(), cur=L.find(x=>x.n.id===U().n)||L.find(x=>x.im[0])||L[0], n=cur.n;
   return head('Quy định mới','Dành cho ngành: '+esc(BIZ.label())+'. Cập nhật đến '+fd(R.UPDATED)+'.',btn('tax/camnang','Cẩm nang'))
     +'<div class="tx-g tx-n">'+panel(L.length+' mục liên quan','','<div class="tx-li">'+L.map(({n:x,im})=>'<button data-act="setui" data-a="tx.n" data-b="'+x.id+'" class="'+(x===n?'on':'')+'" aria-pressed="'+(x===n)+'"><b>'+esc(x.t)+'</b><span>'+esc(x.when)+'</span>'+(im[0]?pill('warn','Có '+im[0]+' mục cần xử lý'):rd.has(x.id)?pill('mute','Đã đọc'):'')+'</button>').join('')+'</div>')
-    +panel(n.t,'','<div class="pb tx-one"><p>'+esc(n.say)+'</p>'+(cur.im[1]?'<div class="alert warn"><div>'+esc(cur.im[1])+'</div></div>':'')+'<h3>Việc cần làm</h3><ul>'+n.do.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><p class="hint">Căn cứ: '+esc(n.law)+'.</p><div class="tx-a">'+(n.go?'<a class="btn p" href="#/'+n.go+'">'+esc(n.gl)+'</a>':'')+'<button class="btn" data-act="taxRead" data-a="'+n.id+'">'+(rd.has(n.id)?'Bỏ đánh dấu đã đọc':'Đánh dấu đã đọc')+'</button></div></div>')+'</div>';
+    +panel(n.t,'','<div class="pb tx-one"><p>'+esc(n.say)+'</p>'+(cur.im[1]?'<div class="alert warn"><div>'+esc(cur.im[1])+'</div></div>':'')+'<h3>Việc cần làm</h3><ul>'+n.do.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><p class="hint">Căn cứ: '+esc(n.law)+'. <a class="lnk" href="'+esc(n.url)+'" target="_blank" rel="noopener noreferrer">Xem trên trang Chính phủ</a></p><div class="tx-a">'+(n.go?'<a class="btn p" href="#/'+n.go+'">'+esc(n.gl)+'</a>':'')+'<button class="btn" data-act="taxRead" data-a="'+n.id+'">'+(rd.has(n.id)?'Bỏ đánh dấu đã đọc':'Đánh dấu đã đọc')+'</button></div></div>')+'</div>';
 }
 function vGuide(){
   return head('Cẩm nang','Các tình huống hay gặp của ngành '+esc(BIZ.label())+'.',btn('tax/quydinh','Quy định mới'))+R.forBiz(R.GUIDES,BIZ.type()).map(g=>'<div class="panel tx-guide"><div class="ph"><h2>'+esc(g.t)+'</h2></div>'
@@ -210,11 +210,50 @@ function vGuide(){
       :'<ol class="tx-ol">'+g.list.map(([x,go])=>'<li>'+esc(x)+(go?' '+link(go,'Mở'):'')+'</li>').join('')+'</ol>')+'</div>').join('');
 }
 
+/* ---- 10. Tin thuế từ trang nhà nước ----
+ * Máy chủ đọc ba trang của Chính phủ thứ Ba, Năm, Bảy (functions/_lib/tin-thue.js); ở đây lọc theo ngành, loại hình và ghép với số liệu của đơn vị. */
+let TN=null, tnAt=0, tnBusy=false, tnErr=false;
+async function tnLoad(){
+  if(tnBusy||Date.now()-tnAt<36e5) return; tnBusy=true;
+  const call=async m=>{ const r=await fetch('/api/tin-thue',{method:m,credentials:'same-origin',cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); };
+  const show=()=>{ if(ROUTE[0]==='tax'&&['','tin'].includes(pg(ROUTE))&&!UI.modal) render(); };
+  try{ TN=await call('GET'); tnErr=false; tnAt=Date.now(); if(TN.due){ show(); for(let i=0,more=true;i<3&&more;i++){ const n=await call('POST'); more=n.more; TN=n; } } }
+  catch(e){ tnErr=!TN; tnAt=Date.now(); }
+  tnBusy=false; show();
+}
+const tnTopics=x=>x.top.map(id=>TN.topics.find(t=>t.id===id)).filter(t=>t&&t.for.includes(BIZ.type())&&(!t.org||BIZ.isHtx()));
+const tnKind=x=>x.k==='duthao'?pill('warn','Dự thảo, chưa áp dụng'):x.k==='hopnhat'?pill('mute','Văn bản hợp nhất'):x.eff&&x.eff>todayISO()?pill('info','Có hiệu lực từ '+fd(x.eff)):'';
+const tnFresh=(x,rd)=>x.seen>=addD(todayISO(),-6)&&!rd.has(x.u);
+const TN_OWN={hoadon:'phathd',tienmat:'cash5',gtgt:'vat10',hoan:'hoan',vattu:'phanbon'}, TN_TAB=[['','Liên quan'],['dt','Dự thảo'],['all','Tất cả']];
+const tnOrg=()=>BIZ.isHtx()?'hợp tác xã':'công ty', out=(u,t,p)=>'<a class="btn'+(p?' p':'')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(t)+'</a>';
+function vTin(){
+  tnLoad(); const h=(b)=>head('Tin thuế mới','Tự cập nhật thứ Ba, thứ Năm, thứ Bảy từ ba trang của Chính phủ. Lọc cho '+tnOrg()+', ngành '+esc(BIZ.label())+'.',btn('tax/quydinh','Quy định mới')+btn('tax/camnang','Cẩm nang'))+b;
+  if(!TN) return h(tnErr?'<div class="alert warn"><div>Chưa tải được tin thuế. Kiểm tra mạng rồi bấm thử lại. <button class="btn sm" data-act="tinTai">Thử lại</button></div></div>':'<div class="panel"><div class="pb"><p class="hint" style="margin:0">Đang tải tin thuế…</p></div></div>');
+  const f=U().tf||'', rd=readSet(), rel=TN.items.map(x=>({x,tp:tnTopics(x)})), pick={'':r=>r.tp.length&&r.x.k!=='duthao',dt:r=>r.tp.length&&r.x.k==='duthao',all:()=>true}, L=rel.filter(f==='dt'?pick.dt:f==='all'?pick.all:pick['']), cur=L.find(r=>r.x.u===U().tu)||L[0];
+  const tabs='<div class="db-per" role="group" aria-label="Lọc tin">'+TN_TAB.map(([k,l])=>'<button data-act="setui" data-a="tx.tf" data-b="'+k+'" class="'+(f===k?'on':'')+'" aria-pressed="'+(f===k)+'">'+l+'</button>').join('')+'</div>';
+  const src=panel('Nguồn tin',TN.due&&tnBusy?pill('info','Đang đọc'):'','<div class="tx-l">'+TN.sources.map(s=>'<div class="tx-row">'+(s.err?pill('warn','Chưa đọc được'):s.at?pill('ok','Đã cập nhật'):pill('mute','Đang chờ'))+'<div class="tx-b"><b>'+esc(s.name)+'</b><p>'+(s.err?esc(s.err)+'. '+(s.at?'Đang hiện tin đọc ngày '+fd(vnDay(s.at))+'. ':'')+'Phần mềm thử lại sau mỗi giờ.':s.at?'Cập nhật lần cuối '+fd(vnDay(s.at)):'')+'</p></div><div class="tx-a">'+'<a class="btn sm" href="'+esc(s.home)+'" target="_blank" rel="noopener noreferrer">Mở trang</a></div></div>').join('')
+    +'</div><div class="pb"><p class="hint" style="margin:0">Lần cập nhật kế tiếp: '+fd(TN.next)+'. Trang của Cục Thuế không cho phần mềm đọc tự động, mở bằng tay tại <a class="lnk" href="https://www.gdt.gov.vn" target="_blank" rel="noopener noreferrer">gdt.gov.vn</a>.</p></div>');
+  const list=panel(L.length+' tin',tabs,L.length?'<div class="tx-li tx-news">'+L.map(({x,tp})=>'<button data-act="setui" data-a="tx.tu" data-b="'+esc(x.u)+'" class="'+(cur.x===x?'on':'')+'" aria-pressed="'+(cur.x===x)+'"><b>'+esc(x.t)+'</b><span>'+fd(x.d)+(x.no?' · '+esc(x.no):'')+(tp.length?' · '+esc(tp.map(t=>t.t).join(', ')):'')+'</span>'+(tnFresh(x,rd)?'<em class="nw">Mới</em>':rd.has(x.u)?pill('mute','Đã đọc'):'')+'</button>').join('')+'</div>':empty('Chưa có tin trong mục này','Bấm Tất cả để xem các tin khác.'));
+  if(!cur) return h('<div class="tx-g tx-n">'+list+'<div>'+src+'</div></div>');
+  const {x,tp}=cur, s=TN.sources.find(z=>z.id===x.src)||{}, own=[...new Set(tp.map(t=>impact(TN_OWN[t.id]||'')[1]).filter(Boolean))], go=tp.filter(t=>t.go&&!hidden().includes(t.go));
+  const one=panel('Khuyến nghị cho đơn vị',tnKind(x),'<div class="pb tx-one"><p><b>'+esc(x.t)+'</b></p><p class="hint">'+(x.no?'Số '+esc(x.no)+'. ':'')+(x.src==='cs'?'Đăng ngày ':'Ban hành ngày ')+fd(x.d)+'. '+(x.eff?'Có hiệu lực từ '+fd(x.eff)+'. ':x.k==='duthao'?'':'Ngày có hiệu lực xem trong văn bản gốc. ')+'Nguồn: '+esc(s.name||'')+'.</p>'
+    +(x.k==='duthao'?'<div class="alert info"><div>Đây là dự thảo hoặc đề xuất. Chưa cần đổi cách làm, chỉ nên theo dõi và góp ý nếu ảnh hưởng tới đơn vị.</div></div>':'')+(own.length?'<div class="alert warn"><div>'+own.map(esc).join('<br>')+'</div></div>':'')
+    +(tp.length?'<h3>Việc nên làm</h3><ul><li>Đọc văn bản gốc, xem đối tượng áp dụng có gồm '+tnOrg()+' không.</li>'+tp.map(t=>'<li>'+esc(t.act)+'</li>').join('')+'</ul><h3>Lưu ý</h3><ul>'+tp.map(t=>'<li>'+esc(t.note)+'</li>').join('')+'</ul>':'<p>Tin này ít liên quan tới '+tnOrg()+' ngành '+esc(BIZ.label())+'. Mở văn bản gốc nếu cần.</p>')
+    +'<div class="tx-a">'+out(x.u,'Mở văn bản gốc',true)+go.slice(0,2).map(t=>'<a class="btn" href="#/'+t.go+'">'+esc(t.gl)+'</a>').join('')+'<button class="btn" data-act="taxRead" data-a="'+esc(x.u)+'">'+(rd.has(x.u)?'Bỏ đánh dấu đã đọc':'Đánh dấu đã đọc')+'</button></div><p class="hint" style="margin:14px 0 0">Khuyến nghị soạn sẵn theo chủ đề của tin, không thay cho nội dung văn bản.</p></div>');
+  return h('<div class="tx-g tx-n">'+list+'<div>'+one+'<div class="mt">'+src+'</div></div></div>');
+}
+const vnDay=s=>new Date(Date.parse(s)+7*36e5).toISOString().slice(0,10);
+/* Khung nhỏ ở trang Việc cần làm */
+function tinBox(){
+  tnLoad(); if(!TN) return ''; const L=TN.items.filter(x=>x.k!=='duthao'&&tnTopics(x).length).slice(0,3); if(!L.length) return ''; const rd=readSet();
+  return '<div class="mt">'+panel('Tin thuế mới',btn('tax/tin','Xem tất cả'),'<div class="tx-li tx-news">'+L.map(x=>'<button data-act="tinMo" data-a="'+esc(x.u)+'"><b>'+esc(x.t)+'</b><span>'+fd(x.d)+(x.no?' · '+esc(x.no):'')+'</span>'+(tnFresh(x,rd)?'<em class="nw">Mới</em>':'')+'</button>').join('')+'</div>')+'</div>';
+}
+
 /* ---- Khung trang ---- */
-const PAGES={'':['Việc cần làm','check',vTodo],tienmat:['Tiền mặt','coin',vCash],thuesuat:['Thuế suất','refresh',vVat],hoadon:['Hóa đơn','log',vInv],lich:['Lịch nộp thuế','flag',vCal],bangke:['Hồ sơ Bảng kê 02','user',vBk],hoanthue:['Hoàn thuế','undo',vRefund],doanhthu:['Ngưỡng doanh thu','chart',vRev],quydinh:['Quy định mới','book',vNews],camnang:['Cẩm nang','book',vGuide]};
+const PAGES={'':['Việc cần làm','check',vTodo],tin:['Tin thuế mới','bell',vTin],tienmat:['Tiền mặt','coin',vCash],thuesuat:['Thuế suất','refresh',vVat],hoadon:['Hóa đơn','log',vInv],lich:['Lịch nộp thuế','flag',vCal],bangke:['Hồ sơ Bảng kê 02','user',vBk],hoanthue:['Hoàn thuế','undo',vRefund],doanhthu:['Ngưỡng doanh thu','chart',vRev],quydinh:['Quy định mới','book',vNews],camnang:['Cẩm nang','book',vGuide]};
 const OLD={moi:'quydinh'}, pg=r=>{ const k=OLD[r[1]]||r[1]||''; return PAGES[k]?k:''; };
 NAV.push({h:'Thuế & tuân thủ',i:Object.entries(PAGES).filter(([k])=>k!=='camnang').map(([k,[l,ic]])=>['tax'+(k?'/'+k:''),l,ic])});
-const _view=view; view=function(r){ applyVat(); return r[0]==='tax'?'<div data-vi>'+PAGES[pg(r)][2]()+'<p class="hint tx-note">Nội dung để nhắc việc, tổng hợp từ báo chí và đơn vị tư vấn thuế. Kế toán đối chiếu văn bản gốc trước khi kê khai.</p></div>':_view(r); };
+const _view=view; view=function(r){ applyVat(); return r[0]==='tax'?'<div data-vi>'+PAGES[pg(r)][2]()+'<p class="hint tx-note">Nội dung để nhắc việc, căn cứ văn bản đăng trên trang của cơ quan nhà nước. Kế toán đọc văn bản gốc trước khi kê khai.</p></div>':_view(r); };
 const _titleOf=titleOf; titleOf=function(){ return ROUTE[0]==='tax'?PAGES[pg(ROUTE)][0]:_titleOf(); };
 // Ẩn trang không dùng tới: Bảng kê 02 với ngành có hóa đơn, Hoàn thuế khi chưa có hàng xuất khẩu
 const hidden=()=>(INP()?['tax/bangke']:[]).concat(hasExport()?[]:['tax/hoanthue']);
@@ -238,6 +277,8 @@ Object.assign(ACT,{
   taxVatIn:d=>{ if(!canW()) return deny(); const o=S.docs.outbounds.find(z=>z.id===d.a), v=val('txVi'); if(!o) return; if(v!==''&&!(+v>=0)){ toast('Số tiền không hợp lệ.',true); return; } const t=Object.assign({},o.taxInfo,{by:me().name,at:new Date().toISOString()}), old=(o.taxInfo||{}).vatIn; if(v===''||+v===vatInAuto(o)) delete t.vatIn; else t.vatIn=Math.round(+v); if(old===t.vatIn){ toast('Không có thay đổi.'); return; } o.taxInfo=t; aud('Ghi thuế đầu vào',o.no,old==null?'':fm(old),t.vatIn==null?'Tự tính':fm(t.vatIn),''); toast('Đã lưu'); commit(); },
   taxQ:d=>{ if(!canW()) return deny(); const old=book()['q:'+d.a]||{}, n={carry:Math.round(+val('txCarry')||0),dom:Math.round(+val('txDom')||0)}; if(n.carry<0||n.dom<0){ toast('Số tiền không hợp lệ.',true); return; } putBook('q:'+d.a,n,'Bù trừ thuế GTGT',fm(old.carry)+' / '+fm(old.dom),fm(n.carry)+' / '+fm(n.dom)); toast('Đã lưu'); commit(); },
   taxRev:d=>{ if(!canW()) return deny(); const y=+d.a, a=Math.round(+val('txOther')||0), p=Math.round(+val('txPrev')||0), oa=+(book()['rev:'+y]||{}).other||0, op=+(book()['prev:'+(y-1)]||{}).total||0; if(a<0||p<0){ toast('Số tiền không hợp lệ.',true); return; } if(a!==oa) putBook('rev:'+y,{other:a},'Doanh thu ngoài phần mềm',fm(oa),fm(a)); if(p!==op) putBook('prev:'+(y-1),{total:p},'Doanh thu năm trước',fm(op),fm(p)); toast('Đã lưu'); commit(); },
+  tinTai:()=>{ tnErr=false; tnAt=0; TN=null; render(); },
+  tinMo:d=>{ U().tf=''; U().tu=d.a; go('tax/tin'); },
   taxRead:d=>{ const s=readSet(); s.has(d.a)?s.delete(d.a):s.add(d.a); try{ localStorage.setItem(rkey(),JSON.stringify([...s])); }catch(e){} render(); },
   taxCsv:d=>{ if(noExport()) return; const m=curM();
     if(d.a==='tienmat') return csvOut('tien-mat-theo-nguoi-ban-'+m,[['Người bán','Mã','Ngày','Tổng mua','Tiền mặt','Chuyển khoản','Kết quả','Phiếu nhập','Phiếu chi'],...R.cashRows(S,H(),m+'-01',mEnd(m)).map(r=>[r.s.name,r.s.code,r.date,r.buy,r.cash,r.bank,CST[r.st][1],r.docs.map(x=>x.no).join(' '),r.ps.map(x=>x.no).join(' ')])]);

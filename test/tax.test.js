@@ -96,6 +96,6 @@ test('doanh thu trừ hàng trả lại theo giá phiếu gốc', () => {
 });
 test('ngành nào cũng có nội dung, mỗi quy định có văn bản và việc cần làm', () => {
   for (const t of ['fresh', 'input', 'fmcg']) { assert.ok(T.forBiz(T.NEWS, t).length >= 8); assert.ok(T.forBiz(T.GUIDES, t).length >= 3); }
-  for (const n of T.NEWS) assert.ok(n.law && n.when && n.say && n.do.length, n.id);
+  for (const n of T.NEWS) { assert.ok(n.law && n.when && n.say && n.do.length, n.id); assert.match(n.url, /^https:\/\/(vanban|xaydungchinhsach)\.chinhphu\.vn\//, 'nguồn phải là trang nhà nước: ' + n.id); }
   assert.ok(!T.forBiz(T.NEWS, 'fmcg').some((n) => n.id === 'bk02')); assert.doesNotMatch(JSON.stringify([T.NEWS, T.GUIDES]), /undefined|NaN|—|→/);
 });

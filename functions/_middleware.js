@@ -21,6 +21,7 @@ const PUBLIC = [
   /^\/api\/super\/(login|logout)$/,
   /^\/api\/(health|errors)$/,
   /^\/api\/digest$/, // hẹn giờ gọi: chỉ gửi bản tổng hợp đã đến giờ, mỗi người một lần mỗi ngày, không trả dữ liệu
+  /^\/api\/tin-thue$/, // tin thuế công khai từ trang nhà nước, không có dữ liệu doanh nghiệp
   /^\/kiem-tra-ky-so\/?$/,
   /^\/api\/kyso\/verify(\/[A-Za-z0-9-]+)?$/,
 ];

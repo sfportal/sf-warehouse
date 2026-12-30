@@ -67,6 +67,10 @@ npx astro build && npx wrangler pages dev --binding SETUP_KEY=ma-thu
 
 **Tổng hợp cuối ngày:** `functions/_lib/digest.js` tính và gửi, mỗi tài khoản một bản mỗi ngày. Gửi khi có người đang mở ứng dụng (`/api/notify`), và theo lịch `.github/workflows/tong-hop.yml` gọi `POST /api/digest` mỗi giờ từ 15 giờ đến 22 giờ khi không ai mở. Lời gọi này không cần khóa bí mật: không trả dữ liệu, gọi thừa không gửi trùng. GitHub tự tắt lịch nếu kho mã 60 ngày không có thay đổi, bật lại ở mục Actions.
 
+**Tin thuế mới:** `functions/_lib/tin-thue.js` đọc ba trang của Chính phủ (vanban, xaydungchinhsach, congbao .chinhphu.vn) vào thứ Ba, Năm, Bảy từ 6 giờ. Lịch `.github/workflows/tin-thue.yml` gọi `POST /api/tin-thue`; lịch tắt thì trang vẫn tự lấy khi có người mở. Mỗi nguồn mỗi giờ tối đa một lượt, nguồn lỗi giữ tin cũ. Lưu ở `tenant_integrations` với `tenant_id = 0`, `kind = tin-thue:<nguồn>`. Từ khóa lọc và câu khuyến nghị nằm ở mảng `TOPICS`. Chỉ dùng trang của cơ quan nhà nước, không thêm trang báo hoặc trang tư nhân.
+
+**Bộ mẫu sản xuất:** `node scripts/gen-durian-prod-sample.mjs` tạo lại `functions/_lib/samples/durian-prod-30d.json`. Người, số giấy tờ, số hóa đơn trong bộ mẫu là hư cấu.
+
 **Phát hành phiên bản mới:** tăng `version` trong `package.json`, thêm mục vào `src/data/changelog.ts`, chạy migration mới (nếu có) trước khi gộp vào `main`.
 
 **Giám sát lỗi, log, quét bảo mật (từ v2.24):** xem [`docs/GIAM-SAT-BAO-MAT.md`](docs/GIAM-SAT-BAO-MAT.md).

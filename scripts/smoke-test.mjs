@@ -347,6 +347,7 @@ try {
     const D = async () => (await get('/api/notify?since=0')).items.filter((x) => x.event === 'digest'); await until('bản tổng hợp', async () => (await D()).length);
     await D(); await wait(300); assert.equal((await D()).length, 1); assert.match((await D())[0].title, /^Tổng hợp \d\d\/\d\d/);
     assert.equal((await post(P + 'check', {}, { cookie: c })).status, 200); assert.deepEqual((await get(P + 'team')).people.map((x) => [x.role, x.count, x.at]), [['Chủ sở hữu', 0, null]]);
+    const tt = await (await fetch(site + '/api/tin-thue')).json(); assert.equal(tt.sources.length, 3); assert.ok(tt.sources.every((x) => /^https:\/\/[a-z]+\.chinhphu\.vn\//.test(x.home))); assert.deepEqual(Object.keys(tt).sort(), ['due', 'items', 'next', 'slot', 'sources', 'topics'], 'chỉ trả tin công khai');
     const h = await post('/api/digest', {}); assert.equal(h.status, 200); assert.deepEqual(await h.json(), { more: false }); assert.equal((await fetch(site + '/api/digest')).status, 405);
     const via = (await post('/api/super/tenants/' + id + '/enter', {}, { cookie })).headers.get('set-cookie').split(';')[0]; assert.equal((await fetch(site + P + 'settings', { headers: { cookie: via } })).status, 403, 'Superadmin vào nhanh không đổi thiết lập của khách');
   });
