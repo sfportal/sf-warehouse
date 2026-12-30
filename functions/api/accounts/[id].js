@@ -97,6 +97,7 @@ export const onRequestDelete = handle(async (context) => {
   await db.batch([
     db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(a.id),
     db.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id),
+    db.prepare('DELETE FROM tenant_integrations WHERE tenant_id = ? AND kind IN (?, ?)').bind(tid, 'notify:' + a.id, 'digest:' + a.id), // thiết lập thông báo của người đó
   ]);
   await logAccount(db, tid, data.session.actor, a.email, 'Thu hồi tài khoản', '');
   return json({ ok: true });

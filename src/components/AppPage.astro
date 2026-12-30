@@ -62,6 +62,7 @@ const { title, app, manifest = '/manifest.webmanifest', appTitle = 'SF Kho' } = 
   <script is:inline src={`/app/scan.js?v=${ASSET_V}`}></script>
   <script is:inline src={`/app/notify.js?v=${ASSET_V}`}></script>
   <script is:inline src={`/app/push.js?v=${ASSET_V}`}></script>
+  <script is:inline src={`/app/nhac.js?v=${ASSET_V}`}></script>
   {app !== 'field' && <script is:inline type="module" src={`/app/kyso/kyso.js?v=${ASSET_V}`}></script>}
 </body>
 </html>

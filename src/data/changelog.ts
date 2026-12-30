@@ -3,6 +3,20 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.48.0',
+    date: '2026-12-30',
+    title: 'Thông báo cho quản lý: sản xuất, kiểm kê, thu chi, tổng hợp cuối ngày, tự chọn loại tin',
+    changes: [
+      'Quản lý nhận thêm tin: mở mẻ, đưa nguyên liệu, ghi nhật ký, nhập thành phẩm, hoàn tất hoặc hủy mẻ sản xuất; bắt đầu kiểm kê, gửi duyệt kiểm kê kèm các lô lệch nhiều nhất; phiếu thu, phiếu chi vừa lập hoặc bị hủy.',
+      'Phiếu được ghi sổ, trả về, đảo nay báo cho cả người duyệt. Trước đây chỉ người lập phiếu biết.',
+      'Trang Thông báo, mở từ thẻ trên Tổng quan: bật tắt từng loại tin, chọn nhanh “Chỉ việc cần xử lý”, đặt giờ yên lặng. Thiết lập theo từng tài khoản, áp dụng cho chuông và mọi điện thoại.',
+      'Tổng hợp cuối ngày: một tin mỗi ngày gồm nhập, bán, giao, thu chi, sản xuất và việc còn chờ xử lý. Quản lý được bật sẵn lúc 18:00, đổi giờ hoặc tắt được.',
+      'Nút “Kiểm tra thông báo”: kiểm từng khâu trên máy, gửi tin thử và báo máy có nhận được không, kèm cách sửa. Gửi được tin mẫu của từng loại.',
+      'Thẻ “Nhân sự” cho quản lý biết ai đã bật thông báo, ai chưa.',
+      'Trên điện thoại chỉ hiện một thẻ nổi mỗi lần, không che màn hình đang làm.',
+    ],
+  },
+  {
     version: '2.47.1',
     date: '2026-12-30',
     title: 'Rà soát toàn hệ thống: giữ phần vừa nhập khi mạng chậm, siết quyền xem giấy tờ người bán, sửa số thuế và giao nhận',

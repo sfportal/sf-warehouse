@@ -340,7 +340,7 @@ vDashboard=function(){
   const nm=(me()||{}).name||'';
   const h=new Date().getHours(), hi=h<11?'Chào buổi sáng':h<14?'Chào buổi trưa':h<18?'Chào buổi chiều':'Chào buổi tối';
   return '<div class="db-head"><div><h1>'+hi+(nm?', '+esc(nm):'')+'</h1><p class="sub">Tình hình kinh doanh từ '+fd(o.from)+' đến '+fd(o.to)+(f.nhap?', gồm cả chứng từ chưa ghi sổ':'')+'. Bấm vào thẻ hoặc di chuột lên biểu đồ để xem chi tiết.</p></div></div>'
-    +'<div class="db-bar">'+nav+o.chips+'</div>'+o.body;
+    +(window.NHAC?NHAC.bar():'')+'<div class="db-bar">'+nav+o.chips+'</div>'+o.body;
 };
 
 ACT.dashDraft=d=>{ UI.dash.nhap=!!d.a; render(); };

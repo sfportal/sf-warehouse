@@ -20,6 +20,7 @@ const PUBLIC = [
   /^\/super\/login\/?$/,
   /^\/api\/super\/(login|logout)$/,
   /^\/api\/(health|errors)$/,
+  /^\/api\/digest$/, // hẹn giờ gọi: chỉ gửi bản tổng hợp đã đến giờ, mỗi người một lần mỗi ngày, không trả dữ liệu
   /^\/kiem-tra-ky-so\/?$/,
   /^\/api\/kyso\/verify(\/[A-Za-z0-9-]+)?$/,
 ];

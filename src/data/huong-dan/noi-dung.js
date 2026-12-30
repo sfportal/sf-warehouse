@@ -87,6 +87,14 @@ export function soan(g) {
       ['Chọn cách xử lý phiếu lùi ngày', '“Cảnh báo và cho phép” khi hay nhập bù. “Chặn” khi đã chốt sổ và không muốn số cũ thay đổi.', 'cau-hinh', 'luingay'],
       ['Thêm nhóm hàng, đơn vị tính', 'Thêm những nhóm, đơn vị bạn cần trước khi khai sản phẩm.', 'cau-hinh', 'nhom'],
     ], xong: 'Bảng tổng quan nhắc theo mức vừa đặt.', loi: [] },
+    { id: 'thong-bao', nhom: 'tl', t: 'Bật và chọn thông báo trên điện thoại', ai: ['chu', 'ql', 'kt'], menu: 'Tổng quan › Thiết lập thông báo', dt: 1, mo: 'Quản lý biết ngay việc nhân viên vừa làm ở văn phòng và ngoài hiện trường, kể cả khi khóa màn hình.', b: [
+      ['Bật trên điện thoại', 'Android mở bằng Chrome, bấm “Bật thông báo” rồi Cho phép. iPhone cần iOS 16.4 trở lên: mở bằng Safari, bấm Chia sẻ, chọn “Thêm vào MH chính”, mở SF Kho từ màn hình chính rồi mới bật. Mỗi điện thoại bật một lần.', 'thong-bao', 'may'],
+      ['Chọn loại tin', '“Nhận đủ” để theo sát mọi việc. “Chỉ việc cần xử lý” để chỉ nhận phiếu chờ duyệt, phiếu bị trả về hoặc đảo. Bật, tắt từng loại cũng được, phần mềm lưu ngay.', 'thong-bao', 'loai'],
+      ['Đặt giờ tổng hợp cuối ngày', 'Mỗi ngày một tin gồm nhập, bán, giao, thu chi' + (M ? ', sản xuất' : '') + ' và việc còn chờ. Quản lý được bật sẵn lúc 18:00, kế toán tự bật nếu cần.', 'thong-bao', 'tonghop'],
+      ['Đặt giờ yên lặng', 'Trong khoảng này điện thoại không báo, tin vẫn nằm trong chuông.', 'thong-bao', 'yen'],
+      ['Bấm “Kiểm tra thông báo”', 'Phần mềm kiểm từng khâu, gửi một tin thử và chỉ rõ chỗ cần sửa.', 'thong-bao', 'thu'],
+      ['Xem bản tổng hợp', 'Bấm vào tin tổng hợp hoặc nút “Tổng hợp hôm nay” trên Bảng tổng quan. Bấm từng dòng để mở danh sách tương ứng.', 'tong-hop', 'can'],
+    ], xong: 'Bấm “Kiểm tra thông báo”, dòng “Máy đã nhận tin gửi thử” có dấu xanh.', loi: [['Đã bật mà không thấy báo?', 'Bấm “Kiểm tra thông báo”. Thường do máy đang ở chế độ Không làm phiền, đang tiết kiệm pin, hoặc vừa đăng xuất, đổi mật khẩu. Đăng nhập lại là nhận tiếp.'], ['Muốn biết nhân viên đã bật chưa?', 'Mở thẻ “Nhân sự” trên trang Thông báo. Người chưa bật chỉ thấy tin khi đang mở phần mềm.']] },
     { id: 'ton-dau', nhom: 'tl', t: 'Nhập tồn đầu kỳ', ai: ['kho', 'kt'], menu: 'Tồn kho › Tồn đầu kỳ', mo: 'Làm một lần, khi kho đã có hàng trước ngày bắt đầu dùng phần mềm.', b: [
       ['Đếm hàng thật trước', 'Ghi ra giấy từng lô: tên hàng, số lượng, ngày nhập, giá mua.', 'ton-dau', 'menu'],
       ['Chọn ngày đầu kỳ và kho', 'Thường là ngày đầu tháng bắt đầu dùng. Mỗi kho lập một phiếu.', 'ton-dau', 'kho'],
@@ -286,6 +294,7 @@ export function soan(g) {
       ['Chọn khoảng thời gian', '7 ngày để xem việc trong tuần, 30 ngày để xem xu hướng.', 'tong-quan', 'ky'],
       ['Nhìn các ô số', 'Doanh thu, lãi gộp, tồn kho, nợ phải thu. Bấm vào ô để xem chi tiết.', 'tong-quan', 'o'],
       ['Đọc cảnh báo', 'Màu đỏ xử lý trước. Bấm vào từng dòng để mở đúng danh sách cần sửa.', 'tong-quan', 'canhbao'],
+      ['Xem thẻ thông báo', 'Cho biết máy này đã bật thông báo chưa. Bấm “Tổng hợp hôm nay” để xem nhanh việc trong ngày và việc còn chờ.', 'tong-quan', 'thongbao'],
     ], xong: 'Biết hôm nay cần xử lý việc gì.', loi: [['Số thấp hơn thực tế?', 'Bảng chỉ tính phiếu đã ghi sổ. Bấm “Gồm chứng từ nháp” để xem số tạm tính.']] },
     { id: 'so-kho', nhom: 'xem', t: 'Xem Sổ nhập xuất tồn', ai: ['kt', 'ql', 'kho'], menu: 'Báo cáo › Sổ nhập xuất tồn', mo: 'Đầu kỳ, nhập, xuất, hoàn, hủy, cuối kỳ của từng mặt hàng.', b: [
       ['Chọn thẻ cần xem', '“Tổng hợp theo sản phẩm” để chốt tháng. “Tồn cuối kỳ” để xem tồn tại một ngày đã qua.', 'so-kho', 'tab'],
