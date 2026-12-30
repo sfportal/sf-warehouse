@@ -22,7 +22,7 @@ jobs:
     steps:
       - name: Gọi ứng dụng cho đến khi xét hết doanh nghiệp
         run: |
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             body=$(curl -fsS --retry 3 --retry-all-errors --max-time 60 -X POST https://sf-warehouse.pages.dev/api/digest)
             echo "$body"
             case "$body" in *'"more":true'*) sleep 1 ;; *) exit 0 ;; esac

@@ -6,10 +6,10 @@ let D=null, G=null, T=null, CK=null, msg={}, saving=0, seen='';
 const at=k=>ROUTE[0]==='nhac'&&(ROUTE[1]||'')===(k||'');
 const HR=h=>String(h).padStart(2,'0')+':00';
 async function call(a,body){ const r=await fetch('/api/push/'+a,body?{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{credentials:'same-origin',cache:'no-store'}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.message||'Lỗi '+r.status); return j; }
-const LOAD={ // tải một lần, xong thì vẽ lại đúng chỗ đang xem
-  D:()=>call('settings').then(j=>{ D=j; }), G:()=>call('digest').then(j=>{ G=j; }), T:()=>call('team').then(j=>{ T=j.people; }) };
+// tải một lần, xong thì vẽ lại đúng chỗ đang xem
+const load=k=>k==='D'?call('settings').then(j=>{ D=j; }):k==='G'?call('digest').then(j=>{ G=j; }):call('team').then(j=>{ T=j.people; });
 const busy={};
-function need(k){ if(busy[k]||msg[k]||VIA_SUPER) return; busy[k]=1; LOAD[k]().catch(e=>{ msg[k]=e.message||'Không tải được.'; }).finally(()=>{ busy[k]=0; redraw(); }); }
+function need(k){ if(busy[k]||msg[k]||VIA_SUPER) return; busy[k]=1; load(k).catch(e=>{ msg[k]=e.message||'Không tải được.'; }).finally(()=>{ busy[k]=0; redraw(); }); }
 function redraw(){ if(ROUTE[0]==='nhac'){ if(!UI.modal) render(); return; } const b=document.querySelector('[data-nhbar]'); if(b) b.innerHTML=barIn(); }
 const wait=k=>msg[k]?'<div class="alert bad">'+esc(msg[k])+' <button class="btn sm" data-act="nhRetry" data-a="'+k+'">Thử lại</button></div>':'<p class="hint" style="padding:14px 0">Đang tải…</p>';
 

@@ -65,8 +65,8 @@ window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); install=e
 window.addEventListener('appinstalled',()=>{ install=null; redraw(); });
 
 /* ---- Bấm vào thông báo → mở phiếu ---- */
-const PAGE={productions:id=>'prod/'+id,counts:id=>'count/'+id,payments:()=>'debt/payments',digest:()=>'nhac/today',nhac:()=>'nhac'}; // tin không phải phiếu kho
-function route(k,id){ return '#/'+(Object.hasOwn(PAGE,k)?PAGE[k](id):'doc/'+k+'/'+id); }
+// Tin không phải phiếu kho mở trang riêng.
+function route(k,id){ return '#/'+(k==='productions'?'prod/'+id:k==='counts'?'count/'+id:k==='payments'?'debt/payments':k==='digest'?'nhac/today':k==='nhac'?'nhac':'doc/'+k+'/'+id); }
 function target(url){ const m=/^([a-z]+)\/([\w.-]+)$/.exec(new URL(url,location.origin).searchParams.get('open')||''); return m?route(m[1],m[2]):''; }
 const first=target(location.href); if(first) history.replaceState(null,'','/'+first); // mở từ trạng thái đóng: đổi địa chỉ trước khi ứng dụng khởi động
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',async e=>{
