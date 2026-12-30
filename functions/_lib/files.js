@@ -15,7 +15,7 @@ export function sniffMime(buf) {
   if (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') return 'image/webp';
   return s.startsWith('%PDF-') ? 'application/pdf' : null;
 }
-export const KINDS = ['receipts', 'costs', 'outbounds', 'returns', 'disposals', 'adjustments', 'openings'];
+export const KINDS = ['receipts', 'costs', 'outbounds', 'returns', 'disposals', 'adjustments', 'openings', 'dossiers'];
 /** Hàm kiểm nhanh nhiều tệp: (loại chứng từ, mã chứng từ) → người này có được xem không. */
 export async function fileFilter(db, s) {
   const { wide, viewer, field } = scopeOf(s.perms);
@@ -27,6 +27,6 @@ export async function fileFilter(db, s) {
 }
 export async function findDoc(db, tid, kind, id) {
   const cur = await readState(db, tid);
-  const list = cur && cur.state.docs && cur.state.docs[kind];
+  const list = cur && (kind === 'dossiers' ? cur.state.dossiers : cur.state.docs && cur.state.docs[kind]);
   return Array.isArray(list) ? list.find((d) => d.id === id) || null : null;
 }
