@@ -64,11 +64,14 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { /* nội dung hỏng: vẫn phải hiện thông báo */ }
   // iPhone thu hồi quyền nếu nhận tin đẩy mà không hiện thông báo, nên luôn hiện.
-  e.waitUntil(self.registration.showNotification(d.title || 'Salefronts có thông báo mới', {
+  const show = self.registration.showNotification(d.title || 'Salefronts có thông báo mới', {
     body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, lang: 'vi',
     icon: '/assets/pwa/icon-192.png', badge: '/assets/pwa/badge-96.png',
     data: { url: d.url || '/' },
-  }));
+  });
+  // Trang Thông báo đang mở biết máy đã nhận tin (phần Kiểm tra trên máy này).
+  const tell = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((W) => W.forEach((w) => w.postMessage({ type: 'sf-push', tag: d.tag || '' }))).catch(() => {});
+  e.waitUntil(Promise.all([show, tell]));
 });
 
 self.addEventListener('notificationclick', (e) => {

@@ -63,7 +63,9 @@ npx astro build && npx wrangler pages dev --binding SETUP_KEY=ma-thu
 # mở http://localhost:8788 → /setup để tạo quản trị viên
 ```
 
-**Thông báo đẩy (cài lên điện thoại):** `public/manifest.webmanifest`, `public/sw.js`, `public/app/push.js` (nút bật trên từng máy), `functions/api/push/[action].js`, `functions/_lib/push.js` (chọn người nhận), `functions/_lib/webpush.js` (mã hóa, ký, gửi). Khóa VAPID tự tạo và lưu trong D1 (bảng `push_keys`), không cần đặt biến môi trường. Kiểm thử: `npm test`.
+**Thông báo đẩy (cài lên điện thoại):** `public/manifest.webmanifest`, `public/sw.js`, `public/app/push.js` (nút bật trên từng máy), `functions/api/push/[action].js`, `functions/_lib/push.js` (chọn người nhận), `functions/_lib/webpush.js` (mã hóa, ký, gửi). Sự kiện sinh ở `functions/_lib/notify.js`; loại tin, giờ yên lặng của từng tài khoản ở `functions/_lib/prefs.js` (lưu trong `tenant_integrations`, kind `notify:<mã tài khoản>`, không cần migration); màn hình thiết lập và kiểm tra ở `public/app/nhac.js`. Khóa VAPID tự tạo và lưu trong D1 (bảng `push_keys`), không cần đặt biến môi trường. Kiểm thử: `npm test`.
+
+**Tổng hợp cuối ngày:** `functions/_lib/digest.js` tính và gửi, mỗi tài khoản một bản mỗi ngày. Gửi khi có người đang mở ứng dụng (`/api/notify`), và theo lịch `.github/workflows/tong-hop.yml` gọi `POST /api/digest` mỗi giờ từ 15 giờ đến 22 giờ khi không ai mở. Lời gọi này không cần khóa bí mật: không trả dữ liệu, gọi thừa không gửi trùng. GitHub tự tắt lịch nếu kho mã 60 ngày không có thay đổi, bật lại ở mục Actions.
 
 **Phát hành phiên bản mới:** tăng `version` trong `package.json`, thêm mục vào `src/data/changelog.ts`, chạy migration mới (nếu có) trước khi gộp vào `main`.
 

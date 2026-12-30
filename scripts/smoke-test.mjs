@@ -336,6 +336,20 @@ try {
     const via = (await post('/api/super/tenants/' + id + '/enter', {}, { cookie })).headers.get('set-cookie').split(';')[0];
     assert.equal((await fetch(site + '/api/versions/' + snap, { headers: { cookie: via } })).status, 200, 'Superadmin luôn xuất được');
   });
+  await t('thiết lập thông báo theo tài khoản, bản tổng hợp cuối ngày gửi một lần, người ngoài không lấy được dữ liệu', async () => {
+    const pw = 'matkhau-123', { id } = await J(await post('/api/super/tenants', { code: 'NHAC', name: 'Nhắc', industry: 'fresh', ownerEmail: 'chu@nhac.vn', password: pw, mustChange: false }, { cookie }), 201);
+    await J(await post('/api/super/tenants/' + id + '/sample', { sample: 'durian-30d', confirm: 'NAP-MAU' }, { cookie }));
+    const c = (await post('/api/auth/login', { tenant: 'NHAC', email: 'chu@nhac.vn', password: pw })).headers.get('set-cookie').split(';')[0], get = async (p) => J(await fetch(site + p, { headers: { cookie: c } })), P = '/api/push/';
+    for (const p of ['settings', 'digest', 'team']) assert.equal((await fetch(site + P + p)).status, 401, p);
+    const a = await get(P + 'settings'); assert.equal(a.prefs.digest.on, true); assert.ok(a.topics.length >= 6); assert.ok(!a.topics.some((x) => x.k === 'sx'));
+    const b = await J(await post(P + 'settings', { off: ['tien', 'la'], quiet: { on: true, from: 22, to: 5 }, digest: { on: true, hour: 0 }, tid: 1 }, { cookie: c })); assert.deepEqual(b.prefs, { off: ['tien'], quiet: { on: true, from: 22, to: 5 }, digest: { on: true, hour: 0 } }); assert.deepEqual((await get(P + 'settings')).prefs, b.prefs);
+    const g = await get(P + 'digest'); assert.ok(g.today.length + g.todo.length > 0);
+    const D = async () => (await get('/api/notify?since=0')).items.filter((x) => x.event === 'digest'); await until('bản tổng hợp', async () => (await D()).length);
+    await D(); await wait(300); assert.equal((await D()).length, 1); assert.match((await D())[0].title, /^Tổng hợp \d\d\/\d\d/);
+    assert.equal((await post(P + 'check', {}, { cookie: c })).status, 200); assert.deepEqual((await get(P + 'team')).people.map((x) => [x.role, x.count, x.at]), [['Chủ sở hữu', 0, null]]);
+    const h = await post('/api/digest', {}); assert.equal(h.status, 200); assert.deepEqual(await h.json(), { more: false }); assert.equal((await fetch(site + '/api/digest')).status, 405);
+    const via = (await post('/api/super/tenants/' + id + '/enter', {}, { cookie })).headers.get('set-cookie').split(';')[0]; assert.equal((await fetch(site + P + 'settings', { headers: { cookie: via } })).status, 403, 'Superadmin vào nhanh không đổi thiết lập của khách');
+  });
   await t('nhân sự Superadmin: chỉ làm được việc và doanh nghiệp được giao, Owner không bị ai đụng tới', async () => {
     const call = async (method, p, c, body) => { const r = await fetch(site + p, { method, headers: { cookie: c, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), redirect: 'manual' }); return { s: r.status, r, j: await r.clone().json().catch(() => null) }; };
     const S = '/api/super/staff', T = '/api/super/tenants', base = { name: 'Lan', email: 'lan@congty.vn', password: 'tamthoi123', perms: ['enter', 'edit'], allTenants: false };

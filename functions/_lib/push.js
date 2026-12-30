@@ -1,6 +1,7 @@
 // Thông báo đẩy: chọn các máy cần nhận sau mỗi lần lưu và gửi. Người nhận theo đúng quy tắc của chuông thông báo.
 import { OWNER_ID, permsOf } from './auth.js';
-import { isRecipient } from './notify.js';
+import { isNamed, isRecipient } from './notify.js';
+import { cleanPrefs, isQuiet, wants } from './prefs.js';
 import { getVapid, sendPush, SITE } from './webpush.js';
 import { logError } from './syslog.js';
 
@@ -13,12 +14,18 @@ export function payloadFor(events) {
   return { title: events.length + ' thông báo mới', body: events.slice(0, 3).map((x) => cut(x.title, 100)).join('\n') + (events.length > 3 ? '\n…' : ''), tag: 'sf-many', url: '/' };
 }
 
-/** Các sự kiện một tài khoản được nhận, theo nhân sự và quyền trong dữ liệu kho hiện tại. */
-export function eventsFor(events, who, acc, state) {
+/** Nhân sự và quyền của một tài khoản theo dữ liệu kho hiện tại; null nếu nhân sự không còn hoạt động. */
+export function personOf(acc, state) {
   const user = acc.is_owner ? { id: OWNER_ID, name: 'Chủ sở hữu' } : (state.users || []).find((u) => u.id === acc.user_id && u.status === 'Active');
-  if (!user) return [];
-  const perms = acc.is_owner ? ['*'] : permsOf(state, user), seen = new Set();
-  return events.filter((e) => isRecipient(Object.assign({ actor_id: who.id }, e), user, perms))
+  return user ? { user, perms: acc.is_owner ? ['*'] : permsOf(state, user) } : null;
+}
+
+/** Các sự kiện một tài khoản được nhận, theo quyền, loại tin đã chọn (acc.prefs) và giờ yên lặng. */
+export function eventsFor(events, who, acc, state, now = Date.now()) {
+  const p = personOf(acc, state); if (!p) return [];
+  const { user, perms } = p, prefs = cleanPrefs(acc.prefs), seen = new Set();
+  if (isQuiet(prefs, now)) return [];
+  return events.filter((e) => isRecipient(Object.assign({ actor_id: who.id }, e), user, perms) && wants(prefs, e, isNamed(e, user)))
     .filter((e) => { const k = e.doc_id + '|' + e.event; if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
@@ -40,8 +47,9 @@ export async function pushEvents(env, tid, who, events, state) {
   if (!events.length) return;
   try {
     const r = await env.DB.prepare(
-      `SELECT p.id, p.endpoint, p.p256dh, p.auth, a.user_id, a.is_owner FROM push_subscriptions p
+      `SELECT p.id, p.endpoint, p.p256dh, p.auth, a.user_id, a.is_owner, i.config AS prefs FROM push_subscriptions p
        JOIN accounts a ON a.id = p.account_id JOIN tenants t ON t.id = p.tenant_id
+       LEFT JOIN tenant_integrations i ON i.tenant_id = p.tenant_id AND i.kind = 'notify:' || p.account_id
        WHERE p.tenant_id = ? AND a.tenant_id = p.tenant_id AND a.status = 'Active' AND t.status = 'Active' ORDER BY p.updated_at DESC`).bind(tid).all();
     const todo = [];
     for (const sub of r.results || []) { const ev = eventsFor(events, who, sub, state); if (ev.length) todo.push({ sub, payload: payloadFor(ev) }); }

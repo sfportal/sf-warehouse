@@ -21,7 +21,7 @@ export const MO_RONG = {
   chan: { nhom: 'Duyệt và kiểm soát', uu: 1, ng: ['*'], t: 'Chặn ghi sổ khi thiếu hồ sơ', nay: 'Máy đếm giấy còn thiếu nhưng vẫn cho ghi sổ.', sau: 'Chọn loại giấy bắt buộc phải có. Cho qua thì phải ghi lý do và người chịu trách nhiệm.', lo: 'Hồ sơ đủ ngay từ đầu, không đi tìm lại khi bị kiểm tra.' },
   khoaky: { nhom: 'Duyệt và kiểm soát', uu: 1, ng: ['*'], t: 'Khóa sổ theo kỳ', nay: 'Có chặn phiếu lùi ngày, nhưng phiếu cũ vẫn đảo được.', sau: 'Khóa tháng đã chốt. Muốn mở lại thì chủ doanh nghiệp duyệt.', lo: 'Số báo cáo tháng trước không tự đổi.' },
   duyetchi: { nhom: 'Duyệt và kiểm soát', uu: 1, ng: ['*'], t: 'Duyệt phiếu chi trước khi trả tiền', nay: 'Phiếu chi có hiệu lực ngay khi lưu.', sau: 'Phiếu chi vượt mức đặt trước phải chờ duyệt, có thông báo trên điện thoại.', lo: 'Tiền ra khỏi tài khoản luôn có người thứ hai xem.' },
-  uyquyen: { nhom: 'Duyệt và kiểm soát', uu: 2, ng: ['*'], t: 'Hạn duyệt và ủy quyền duyệt', nay: 'Phiếu chờ duyệt có thông báo, nhưng quản lý đi vắng thì phiếu nằm chờ.', sau: 'Đặt số giờ phải duyệt xong. Quá hạn thì nhắc lại hoặc chuyển người khác. Ủy quyền được theo ngày.', lo: 'Xe chờ ở cổng không phải đợi một người.' },
+  uyquyen: { nhom: 'Duyệt và kiểm soát', uu: 2, ng: ['*'], t: 'Hạn duyệt và ủy quyền duyệt', nay: 'Phiếu chờ duyệt có thông báo và được nhắc lại trong bản tổng hợp cuối ngày, nhưng quản lý đi vắng thì phiếu vẫn nằm chờ.', sau: 'Đặt số giờ phải duyệt xong. Quá hạn thì nhắc lại hoặc chuyển người khác. Ủy quyền được theo ngày.', lo: 'Xe chờ ở cổng không phải đợi một người.' },
   baocao: { nhom: 'Duyệt và kiểm soát', uu: 2, ng: ['*'], t: 'Báo cáo tự gửi mỗi ngày', nay: 'Quản lý phải mở phần mềm mới thấy số.', sau: 'Cuối ngày gửi một bản tóm tắt: nhập, xuất, tồn, phiếu treo, nợ quá hạn, việc cần xử lý.', lo: 'Nắm tình hình trong một phút, không cần đăng nhập.' },
   /* Nhóm bán hàng và công nợ */
   hanmuc: { nhom: 'Bán hàng và công nợ', uu: 1, ng: ['*'], t: 'Hạn mức nợ của khách', nay: 'Nhân viên bán chịu bao nhiêu cũng được.', sau: 'Đặt số nợ tối đa và số ngày tối đa. Vượt thì phiếu xuất phải chờ quản lý.', lo: 'Chặn nợ xấu từ lúc bán, không đợi tới lúc đòi.' },
@@ -95,6 +95,7 @@ export const TU = [
 
 // Roadmap: các mốc đã phát hành (gộp từ src/data/changelog.ts). Phần sắp tới lấy thẳng từ MO_RONG theo uu, nên không khai lại ở đây.
 export const DA_XONG = [
+  ['2.48', 'Thông báo cho quản lý', 'Báo thêm việc sản xuất, kiểm kê, thu chi. Mỗi người chọn loại tin, giờ yên lặng, giờ nhận tổng hợp cuối ngày và tự kiểm tra điện thoại có nhận tin không.'],
   ['2.47', 'Sản xuất, truy xuất nguồn gốc, hồ sơ pháp lý', 'Phiếu sản xuất tính giá thành từng mẻ. Truy xuất từ đơn hàng về người bán và từ lô ra khách. Theo dõi giấy tờ theo ngành và đối soát cuối tháng.'],
   ['2.28 đến 2.31', 'An toàn dữ liệu và quản trị', 'Link chứng từ được mã hóa và xem ngay trên trang. Superadmin bật, tắt quyền xuất dữ liệu, cấp tài khoản nhân sự theo quyền. Roadmap có trang riêng.'],
   ['2.27', 'Ngành FMCG và loại hình hợp tác xã', 'Ngành hàng tiêu dùng nhanh có trang Hạn dùng theo LOT. Hợp tác xã sản xuất, thu mua hoặc cả hai có báo cáo Giao dịch với thành viên.'],

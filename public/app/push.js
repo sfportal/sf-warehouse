@@ -1,6 +1,6 @@
 /* Thông báo đẩy trên từng máy: cài ứng dụng lên màn hình chính, bật / tắt / gửi thử thông báo.
  * Máy đã bật nhận thông báo của máy chủ kể cả khi ứng dụng đang đóng hoặc điện thoại khóa màn hình (xem /sw.js).
- * Hiện ở 2 nơi: đầu màn Nhập liệu hiện trường và chân khung chuông thông báo. */
+ * Hiện ở 3 nơi: đầu màn Nhập liệu hiện trường, chân khung chuông, trang Thông báo (nhac.js). */
 (function(){
 'use strict';
 const UA=navigator.userAgent;
@@ -10,7 +10,7 @@ const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator
 const supported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const APP=(document.querySelector('meta[name="apple-mobile-web-app-title"]')||{}).content||'SF Kho'; // tên biểu tượng trên màn hình chính
 const OFF='sf.push.off'; // người dùng tự tắt trên máy này: không tự bật lại
-let reg=null, sub=null, busy=false, install=null, err='';
+let reg=null, sub=null, busy=false, install=null, err='', was=false;
 
 function css(){ if(document.getElementById('pu-css')) return; const st=document.createElement('style'); st.id='pu-css'; st.textContent=
   '.pu{display:block;font-size:13px;line-height:1.5;color:var(--text,#1b2430)}.pu b{display:block;font-size:14.5px}.pu p{margin:3px 0 0;color:var(--muted,#667)}.pu ol{margin:6px 0 0;padding-left:20px}.pu li{margin:3px 0}'
@@ -33,10 +33,10 @@ function inner(){
     return wrap(title+'<p>Trình duyệt này không nhận được thông báo. Mở trang bằng Chrome.</p>');
   }
   if(Notification.permission==='denied') return wrap(title+'<p>Thông báo đang bị chặn. '+(IOS?'Vào Cài đặt → Thông báo → '+APP+', bật Cho phép thông báo.':'Bấm biểu tượng bên trái địa chỉ trang (hoặc giữ biểu tượng ứng dụng → Thông tin ứng dụng) → Thông báo → Cho phép.')+' Sau đó mở lại ứng dụng.</p>');
-  return wrap(title+'<p>Báo ngay khi phiếu được gửi, duyệt, ghi sổ hoặc trả về, kể cả khi khóa màn hình.</p><div class="pu-a">'+btn('on',busy?'Đang bật…':'Bật thông báo',1)+(install?btn('install','Cài lên màn hình chính'):'')+'</div>');
+  return wrap(title+'<p>Báo ngay khi nhân viên lập phiếu, giao hàng, gửi duyệt hoặc phiếu của bạn được xử lý, kể cả khi khóa màn hình.</p><div class="pu-a">'+btn('on',busy?'Đang bật…':'Bật thông báo',1)+(install?btn('install','Cài lên màn hình chính'):'')+'</div>');
 }
 const box=cls=>{ css(); return '<div class="'+cls+'" data-pushbox>'+inner()+'</div>'; };
-const redraw=()=>document.querySelectorAll('[data-pushbox]').forEach(x=>{ x.innerHTML=inner(); });
+const redraw=()=>{ document.querySelectorAll('[data-pushbox]').forEach(x=>{ x.innerHTML=inner(); }); const k=on(); if(k!==was){ was=k; document.dispatchEvent(new Event('sf-push-change')); } };
 const on=()=>!!sub&&Notification.permission==='granted';
 
 async function call(a,body){
@@ -65,7 +65,9 @@ window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); install=e
 window.addEventListener('appinstalled',()=>{ install=null; redraw(); });
 
 /* ---- Bấm vào thông báo → mở phiếu ---- */
-function target(url){ const m=/^([a-z]+)\/([\w.-]+)$/.exec(new URL(url,location.origin).searchParams.get('open')||''); return m?'#/doc/'+m[1]+'/'+m[2]:''; }
+// Tin không phải phiếu kho mở trang riêng.
+function route(k,id){ return '#/'+(k==='productions'?'prod/'+id:k==='counts'?'count/'+id:k==='payments'?'debt/payments':k==='digest'?'nhac/today':k==='nhac'?'nhac':'doc/'+k+'/'+id); }
+function target(url){ const m=/^([a-z]+)\/([\w.-]+)$/.exec(new URL(url,location.origin).searchParams.get('open')||''); return m?route(m[1],m[2]):''; }
 const first=target(location.href); if(first) history.replaceState(null,'','/'+first); // mở từ trạng thái đóng: đổi địa chỉ trước khi ứng dụng khởi động
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',async e=>{
   if(!e.data||e.data.type!=='sf-open') return; const h=target(e.data.url); if(!h) return;
@@ -79,5 +81,5 @@ if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('messa
   if(Notification.permission==='granted'&&!localStorage.getItem(OFF)) run(enroll); else navigator.serviceWorker.register('/sw.js').then(r=>{ reg=r; }).catch(()=>{});
 })();
 
-window.SF_PUSH={on,card:()=>box('pu-card'),foot:()=>box('pu-foot')};
+window.SF_PUSH={on,route,box:()=>box('pu-in'),state:()=>({supported,ios:IOS,standalone:standalone(),perm:supported?Notification.permission:'',on:on(),endpoint:sub?sub.endpoint:''}),card:()=>box('pu-card'),foot:()=>box('pu-foot')};
 })();

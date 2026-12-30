@@ -741,7 +741,7 @@ function subsHtml(){
 function titleOf(){ const [a,b]=ROUTE; for(const g of NAV) for(const [r,l] of g.i) if(r===ROUTE.slice(0,2).join('/')||r===a) return l; return a==='doc'?KIND_ROUTE[b]:'MANAGEMENT INVENTORY'; }
 function accountMenuHtml(u){
   const ini=String(u.name||'?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
-  const links=[['/account','Tài khoản của tôi'],can('settings')?['/admin/accounts','Nhân sự & tài khoản']:null,can('settings')?['/admin/api','API & MCP']:null,['/versions','Lịch sử dữ liệu']].filter(Boolean);
+  const links=[['/account','Tài khoản của tôi'],VIA_SUPER?null:['/#/nhac','Thông báo'],can('settings')?['/admin/accounts','Nhân sự & tài khoản']:null,can('settings')?['/admin/api','API & MCP']:null,['/versions','Lịch sử dữ liệu']].filter(Boolean);
   return '<details class="acct"><summary aria-label="Tài khoản, ngôn ngữ, giao diện" title="'+esc(u.name)+' · '+esc(u.role)+'"><span class="acct-av">'+esc(ini)+'</span></summary>'
     +'<div class="acct-menu" role="menu"><div class="acct-tx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></div>'+(ACCOUNT&&ACCOUNT.email?'<div class="acct-mail">'+esc(ACCOUNT.email)+(TENANT?'<br><small>'+esc(TENANT.name)+' · '+esc(TENANT.code)+'</small>':'')+'</div>':'')
     +links.map(([h,l])=>'<a role="menuitem" href="'+h+'">'+esc(trText(l))+'</a>').join('')

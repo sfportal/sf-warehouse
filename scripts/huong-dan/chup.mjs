@@ -109,7 +109,10 @@ const SHOTS = {
   'hoan-thue': { g: TC, h: 1000, do: open('tax/hoanthue'), m: { menu: 'menu', o: ['.kpis', '.main .g3', '.db-kpis'], bang: ['khung:Các container'] } },
   'doanh-thu': { g: HO, h: 1000, do: open('tax/doanhthu'), m: { menu: 'menu', moc: ['#page .panel'], ngoai: ['khung:Doanh thu ngoài'] } },
   // Xem số
-  'tong-quan': { g: MOI, h: 1700, do: open('dashboard', 700), m: { menu: 'menu', ky: ['nút:7 ngày', 'nút:Toàn bộ'], o: ['.db-kpis'], canhbao: ['.db-alerts'] } },
+  'tong-quan': { g: MOI, h: 1700, do: async (p) => { await open('dashboard', 700)(p); await p.evaluate(() => { UI.modal = null; render(); }); }, m: { menu: 'menu', ky: ['nút:7 ngày', 'nút:Toàn bộ'], o: ['.db-kpis'], canhbao: ['.db-alerts'], thongbao: ['.nh-bar'] } },
+  // Trình duyệt chụp ảnh chặn thông báo sẵn, nên đặt lại như điện thoại chưa bật.
+  'thong-bao': { g: TC, w: 412, h: 1900, do: async (p) => { await p.evaluate(() => { localStorage.setItem('sf.push.off', '1'); Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); }); await open('nhac', 700)(p); await p.evaluate(() => render()); }, m: { may: ['khung:Trên máy này'], thu: ['nút:Kiểm tra thông báo'], loai: ['khung:Loại tin'], tonghop: ['khung:Tổng hợp cuối ngày'], yen: ['khung:Giờ yên lặng'] } },
+  'tong-hop': { g: TC, w: 412, h: 900, do: open('nhac/today', 900), m: { can: ['khung:Cần xử lý'], ngay: ['khung:Trong ngày'] } },
   'so-kho': { g: HO, do: async (p) => { await open('r/nxt')(p); await p.locator('.tabs button', { hasText: 'Tổng hợp theo sản phẩm' }).click(); await p.waitForTimeout(300); }, m: { menu: 'menu', tab: ['.tabs'], loc: ['.filters'], bang: ['.main table'] } },
   'thanh-vien': { g: ['htx'], do: open('htx'), m: { menu: 'menu', o: ['.db-kpis'], bang: ['.main table'] } },
 };
