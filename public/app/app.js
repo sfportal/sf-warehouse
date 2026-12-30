@@ -1936,8 +1936,9 @@ function onE(t,rerender){
     if(p[1]==='outboundId'){ const g=outboundAllocGroups(v), o=S.docs.outbounds.find(x=>x.id===v); d.lines=[...g.values()].map(x=>({productId:x.productId,lot:x.lot,qty:''})); if(o) d.warehouseId=o.warehouseId; }
     if(p[1]==='receiptId'){ d.receiptIds=v?[v]:[]; d.lines.forEach(cl=>{ cl.params={}; }); }
     if(p[1]==='recAdd'){ delete d.recAdd; d.receiptIds=costReceiptIds(d).slice(); if(v&&!d.receiptIds.includes(v)) d.receiptIds.push(v); d.receiptId=d.receiptIds[0]||''; d.lines.forEach(cl=>{ cl.params={}; }); } }
-  else if(p[0]==='l'||p[0]==='c'){ const l=d.lines[+p[1]]; if(!l) return; l[p[2]]=v; if(p[2]==='productId'&&['disposals','adjustments'].includes(ED.kind)) l.lot=''; if(p[2]==='productId'&&l.pickLot) l.pickLot=''; if(p[2]==='method') l.params={}; }
+  else if(p[0]==='l'||p[0]==='c'){ const l=d.lines[+p[1]]; if(!l) return; l[p[2]]=v; if(p[2]==='productId'&&['disposals','adjustments'].includes(ED.kind)) l.lot=''; if(p[2]==='method') l.params={}; }
   else if(p[0]==='cp'){ const l=d.lines[+p[1]]; l.params=l.params||{}; l.params[p[2]]=v; }
+  if(ED.kind==='outbounds'){ if(p[0]==='h'&&p[1]==='warehouseId') d.lines.forEach(l=>{ if(l.pickLot) l.pickLot=''; }); else if(p[0]==='l'&&p[2]==='productId') (d.lines[+p[1]]||{}).pickLot=''; } // đổi hàng, đổi kho thì lô đã chọn không còn đúng
   if(rerender) render(); else refreshCalc();
 }
 function mfSave(){
