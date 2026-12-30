@@ -139,12 +139,16 @@ test('phiếu sản xuất: đúng quyền, giá thành máy chủ tính lại, 
   const c = base(); c.settings.production = { at: 'x', by: 'Chủ' }; c.productions = []; c.dossiers = [];
   const SXU = ['produce'], KTO = ['post'], sx = (m = {}) => ({ id: 'SX1', no: 'SX001', date: '2026-12-06', warehouseId: 'W1', status: 'OPEN', outs: [{ productId: 'P1', qty: 10, price: 9 }], costs: [], logs: [], ...m });
   const add = (r, perms, cur = c) => run(cur, { up: [{ c: 'productions', id: r.id, r, was: [] }] }, perms, TK).denied;
-  assert.equal(add(sx(), SXU), null); assert.match(add(sx(), KD), /lập phiếu sản xuất/); assert.match(add(sx({ status: 'DONE' }), [...SXU, ...KTO]), /bước đang làm/); assert.match(add(sx({ outs: [] }), SXU), /thành phẩm/);
+  assert.equal(add(sx(), SXU), null); assert.match(add(sx(), KD), /lập phiếu sản xuất/); assert.match(add(sx({ status: 'DONE' }), SXU), /hoàn tất/); assert.match(add(sx({ status: 'DONE' }), [...SXU, ...KTO]), /chưa đủ nguyên liệu/); assert.match(add(sx({ outs: [] }), SXU), /thành phẩm/);
   const off = base(); off.productions = []; assert.match(add(sx(), SXU, off), /chưa bật module/);
   c.productions = [sx()];
   const ed = (perms, f) => send(c, perms, TK, 'productions', 'SX1', f).denied;
   assert.equal(ed(SXU, (x) => { x.logs.push({ at: '2026-12-06T08:00', stage: 'Sấy' }); }), null); assert.match(ed(SXU, (x) => { x.costs.push({ type: 'Điện', amount: 5 }); }), /nhập chi phí/); assert.equal(ed(['debt'], (x) => { x.costs.push({ type: 'Điện', amount: 5 }); }), null);
   assert.match(ed(SXU, (x) => { x.status = 'DONE'; x.costed = { total: 0, units: {} }; }), /hoàn tất/); assert.match(ed(KTO, (x) => { x.status = 'DONE'; x.costed = { total: 0, units: {} }; }), /chưa đủ nguyên liệu/);
+  // Mở lại rồi hủy dồn vào một lần lưu: đủ quyền và đủ hai bước lịch sử thì nhận
+  c.productions = [sx({ status: 'DONE', costed: { total: 1, units: {} }, history: [{ to: 'DONE' }] })]; const huy = (x) => { x.status = 'CANCELLED'; delete x.costed; x.history.push({ to: 'OPEN' }, { to: 'CANCELLED' }); };
+  assert.equal(ed([...SXU, ...KTO], huy), null); assert.match(ed(SXU, huy), /mở lại trước khi hủy/); assert.match(ed([...SXU, ...KTO], (x) => { x.status = 'CANCELLED'; delete x.costed; }), /mở lại trước khi hủy/);
+  assert.match(ed([...SXU, ...KTO], (x) => { x.note = 'lén sửa'; }), /đã đóng/);
   c.productions = [sx({ status: 'CANCELLED' })]; assert.match(ed([...SXU, ...KTO], (x) => { x.note = 'a'; }), /đã đóng/);
   const v = viewFor(c, HT, BA).productions[0]; assert.equal(v.costs, undefined); assert.equal(v.outs[0].price, undefined); // hiện trường không nhận chi phí, giá
 });

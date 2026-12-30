@@ -223,6 +223,8 @@ function countProblem(cur, next, can) {
  * thành phẩm về bằng phiếu điều chỉnh tăng, cùng mang prodId. Giá thành do máy chủ tính lại, trình duyệt gửi số khác thì không nhận. */
 const PROD_AUTO = ['status', 'costed', 'history', 'doneBy', 'doneAt', 'cancelReason'], PROD_COST = ['costs', 'byproducts', 'abnormal', 'abnormalNote', 'method'];
 export const moduleOn = (S) => !!((S && S.settings) || {}).production;
+/** Phiếu đã hoàn tất được mở lại rồi làm tiếp trong cùng một lần lưu: lịch sử thêm từ hai bước, bước đầu là mở lại. */
+const reopened = (o, d) => { const a = (o && o.history) || [], b = (d && d.history) || []; return !!o && o.status === 'DONE' && Array.isArray(b) && b.length > a.length + 1 && !!b[a.length] && b[a.length].to === 'OPEN'; };
 const linked = (S, id) => ['outbounds', 'adjustments'].flatMap((k) => S.docs[k].filter((d) => d.prodId === id && d.status !== 'CANCELLED'));
 function prodProblem(cur, next, can) {
   const A = byId(cur.productions), B = byId(next.productions), make = can('produce', 'create_adjust'), money = can('post', 'debt', 'create_cost'), fin = can('post');
@@ -235,17 +237,22 @@ function prodProblem(cur, next, can) {
     if (![d.outs, d.plan, d.costs, d.byproducts, d.logs].every(arr) || !(d.outs || []).length) return 'Phiếu sản xuất ' + n + ' chưa có thành phẩm dự kiến.';
     if (!(d.outs || []).every((x) => x.productId && num(x.qty) && num(x.price)) || !(d.plan || []).every((x) => x.productId && num(x.qty)) || ![...(d.costs || []), ...(d.byproducts || [])].every((x) => num(x.amount)) || !num(d.abnormal)) return 'Phiếu sản xuất ' + n + ' có số không hợp lệ.';
     if (new Set(d.outs.map((x) => x.productId)).size !== d.outs.length) return 'Phiếu sản xuất ' + n + ' có thành phẩm bị lặp.';
-    if (!o) { if (!make) return no('lập phiếu sản xuất'); if (d.status !== 'OPEN' || d.costed) return 'Phiếu sản xuất mới phải ở bước đang làm.'; continue; }
+    if (!o) { if (!make) return no('lập phiếu sản xuất'); if ([...(d.costs || []), ...(d.byproducts || [])].length && !money) return no('nhập chi phí của ' + n);
+      if (d.status === 'OPEN') { if (d.costed) return 'Phiếu sản xuất ' + n + ' đang làm thì chưa có giá thành.'; continue; }
+      if (d.status === 'CANCELLED') { if (d.costed || linked(next, id).length) return 'Phiếu sản xuất ' + n + ' còn chứng từ kho. Hãy đảo các chứng từ đó trước khi hủy.'; continue; } }
+    // Mạng chậm thì nhiều bước dồn vào một lần lưu (lập rồi hoàn tất, mở lại rồi hủy, mở lại rồi hoàn tất): lịch sử phải có thêm bước, người lưu phải đủ quyền của mọi bước.
+    const redo = fin && reopened(o, d);
+    if (o) {
     const keys = changedKeys(o, d, sameSoft).filter((k) => !PROD_AUTO.includes(k));
-    if (keys.length && o.status !== 'OPEN' && d.status !== 'OPEN') return 'Phiếu sản xuất ' + n + ' đã đóng, không sửa được. Hãy mở lại phiếu.';
+    if (keys.length && o.status !== 'OPEN' && d.status !== 'OPEN' && !redo) return 'Phiếu sản xuất ' + n + ' đã đóng, không sửa được. Hãy mở lại phiếu.';
     if (keys.some((k) => PROD_COST.includes(k)) && !money) return no('nhập chi phí của ' + n);
     if (keys.some((k) => !PROD_COST.includes(k)) && !make && !money) return no('sửa phiếu sản xuất ' + n);
-    if (o.status === d.status && same(o.costed, d.costed)) { if (changedKeys(o, d).some((k) => PROD_AUTO.includes(k))) return 'Không sửa được lịch sử của phiếu sản xuất ' + n + '.'; continue; }
+    if (o.status === d.status && same(o.costed, d.costed) && !(redo && d.status === 'DONE')) { if (changedKeys(o, d).some((k) => PROD_AUTO.includes(k))) return 'Không sửa được lịch sử của phiếu sản xuất ' + n + '.'; continue; }
     if (o.status === 'CANCELLED') return 'Phiếu sản xuất ' + n + ' đã hủy.';
     if (d.status === 'CANCELLED') {
-      if (!make) return no('hủy phiếu sản xuất'); if (o.status === 'DONE') return 'Phiếu sản xuất ' + n + ' đã hoàn tất. Hãy mở lại trước khi hủy.';
+      if (!make) return no('hủy phiếu sản xuất'); if (o.status === 'DONE' && !redo) return 'Phiếu sản xuất ' + n + ' đã hoàn tất. Hãy mở lại trước khi hủy.';
       if (d.costed || linked(next, id).length) return 'Phiếu sản xuất ' + n + ' còn chứng từ kho. Hãy đảo các chứng từ đó trước khi hủy.'; continue;
-    }
+    } }
     if (!fin) return no(d.status === 'DONE' ? 'hoàn tất phiếu sản xuất ' + n : 'mở lại phiếu sản xuất ' + n);
     if (d.status === 'OPEN') { if (d.costed) return 'Phiếu sản xuất ' + n + ' đang làm thì chưa có giá thành.'; continue; }
     if (linked(next, id).some((x) => x.status !== 'POSTED')) return 'Phiếu sản xuất ' + n + ' còn chứng từ kho chưa ghi sổ.';
@@ -359,7 +366,7 @@ export function stampDocs(cur, next, user) {
 /** Ghi sổ, đảo: kiểm lại trên dữ liệu mới nhất, vì tồn có thể vừa bị người khác thay đổi. */
 export function stockProblem(cur, next) {
   const pairs = new Map(), add = (S, k, d) => docPairs(S, k, d).forEach(([p, w]) => pairs.set(pk(p, w), [p, w]));
-  const out = [], openIds = new Set((next.productions || []).filter((p) => p && ((byId(cur.productions).get(p.id) || { status: 'OPEN' }).status === 'OPEN')).map((p) => p.id));
+  const out = [], P0 = byId(cur.productions), openIds = new Set((next.productions || []).filter((p) => { const o = p && P0.get(p.id); return p && (!o || o.status === 'OPEN' || reopened(o, p)); }).map((p) => p.id));
   for (const k of DOC_KINDS) {
     const A = byId(cur.docs[k]);
     for (const d of next.docs[k]) {
