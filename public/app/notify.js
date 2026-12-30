@@ -89,8 +89,10 @@ function canReload(){
   return true;
 }
 async function reloadState(){
+  const n=SAVE_N, j=await fetchState();
+  if(SAVE_N!==n||!canReload()) return; // trong lúc tải, người dùng đã sửa hoặc lưu: bỏ bản cũ này, lần hỏi sau tải lại
   const keepEd=ED&&ED.doc&&!ED.isNew?[ED.kind,ED.key]:null;
-  await loadStateFromApi();
+  useState(j);
   if(keepEd){ ED=null; } // mở lại phiếu theo dữ liệu mới
   render();
 }

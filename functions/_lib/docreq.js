@@ -58,10 +58,17 @@ export function reqCats(S, kind, d) {
   return [];
 }
 
-/** Nhà cung cấp của các LOT nguồn (theo phân bổ FIFO) của phiếu xuất; cần S đã rebuild (allocs). */
+/** Nhà cung cấp của các LOT nguồn (theo phân bổ FIFO) của phiếu xuất, dò qua cả lô chuyển mã và mẻ sản xuất; cần S đã rebuild (allocs). */
 export function sourceSuppliers(S, o, allocs) {
-  const ids = new Set();
-  (allocs || []).filter((a) => a.outboundId === o.id).forEach((a) => { const r = S.docs.receipts.find((x) => x.id === a.srcId); if (r && r.supplierId) ids.add(r.supplierId); });
+  const ids = new Set(), seen = new Set(), all = allocs || [];
+  const walk = (src, key, layerId) => {
+    const r = S.docs.receipts.find((x) => x.id === src); if (r) { if (r.supplierId) ids.add(r.supplierId); return; }
+    const L = (((S.derived || {})[key] || {}).layers || []).find((x) => x.id === layerId); if (!L || seen.has(key + '|' + layerId)) return;
+    seen.add(key + '|' + layerId);
+    if (L.fromLayer) { const F = S.derived[key].layers.find((x) => x.id === L.fromLayer); if (F) walk(F.docId, key, F.id); }
+    else if (L.prodId && !seen.has(L.prodId)) { seen.add(L.prodId); all.filter((a) => a.prodId === L.prodId && a.qty - (+a.returnedQty || 0) > 1e-9).forEach(from); }
+  }, from = (a) => walk(a.srcId, a.productId + '|' + a.warehouseId, a.layerId);
+  all.filter((a) => a.outboundId === o.id).forEach(from);
   return [...ids].map((id) => sup(S, id)).filter(Boolean);
 }
 /** Thông tin xuất khẩu đã ghi, bổ sung gợi ý MSVT / CSĐG như ứng dụng web. */

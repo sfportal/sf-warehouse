@@ -42,6 +42,8 @@ if(!ms.f.some(f=>f.k==='msvt')){ const at=ms.f.findIndex(f=>f.k==='address'); ms
 
 /* ===================== GIAO HÀNG ===================== */
 const DLV_KINDS=['receipts','outbounds','returns'];
+// Phiếu của mẻ sản xuất đi trong nhà, không phải chuyến giao nhận.
+const dlvDocs=k=>(S.docs[k]||[]).filter(d=>!d.prodId);
 const DST=k=>k==='receipts'?{plan:'Chưa nhận',transit:'Đang vận chuyển',done:'Đã nhận',issue:'Có vấn đề'}:{plan:'Chưa giao',transit:'Đang vận chuyển',done:'Đã giao',issue:'Có vấn đề'};
 const DCLS={plan:'mute',transit:'warn',done:'ok',issue:'bad'};
 const MODES=['Tự vận chuyển','Bên bán giao tận nơi','Thuê đơn vị vận chuyển','Khách tự đến lấy','Xe lạnh / container'];
@@ -75,7 +77,7 @@ function dlvSave(k,id,patch){
 }
 function vDelivery(){
   const f=UI.dlv=UI.dlv||{}; if(!f.from){ f.to=todayISO(); f.from=addD(f.to,-30); }
-  const rows=DLV_KINDS.flatMap(k=>(S.docs[k]||[]).filter(d=>d.status!=='CANCELLED'&&d.date>=f.from&&d.date<=f.to&&(!f.kind||f.kind===k)).map(d=>({k,d,st:(d.delivery&&d.delivery.status)||'plan'})))
+  const rows=DLV_KINDS.flatMap(k=>dlvDocs(k).filter(d=>d.status!=='CANCELLED'&&d.date>=f.from&&d.date<=f.to&&(!f.kind||f.kind===k)).map(d=>({k,d,st:(d.delivery&&d.delivery.status)||'plan'})))
     .filter(x=>!f.st||x.st===f.st).sort((a,b)=>a.d.date<b.d.date?1:-1);
   const cnt=s=>rows.filter(x=>x.st===s).length;
   return head('Theo dõi giao nhận hàng','Phiếu nhập (nhận hàng từ nhà vườn, lái) và phiếu xuất (giao container, giao khách). Đổi trạng thái ngay trên bảng; chi tiết mở trong chứng từ.','')
@@ -230,7 +232,7 @@ vDoc=function(kind,key){
   let h=_vDoc(kind,key);
   if(!ED||ED.isNew||!ED.doc||!ED.doc.id) return h;
   let extra='';
-  if(DLV_KINDS.includes(kind)) extra+=dlvPanel(kind,ED.doc);
+  if(DLV_KINDS.includes(kind)&&!ED.doc.prodId) extra+=dlvPanel(kind,ED.doc);
   if(kind==='outbounds'&&isExport(ED.doc)) extra+=exPanel(ED.doc);
   if(kind==='outbounds'&&hasDurian()&&isExport(ED.doc)) extra+=clPanel(ED.doc);
   if(!extra) return h;
@@ -265,9 +267,9 @@ Object.assign(ACT,{
 /* Cảnh báo bổ sung cho Bảng tổng quan */
 window.EXTRA_ALERTS=(window.EXTRA_ALERTS||[]).concat([function(from,to,add){
   const today=nowLocal();
-  const issue=DLV_KINDS.flatMap(k=>(S.docs[k]||[]).filter(d=>d.delivery&&d.delivery.status==='issue'&&d.status!=='CANCELLED'));
+  const issue=DLV_KINDS.flatMap(k=>dlvDocs(k).filter(d=>d.delivery&&d.delivery.status==='issue'&&d.status!=='CANCELLED'));
   if(issue.length) add('bad','biz',issue.length+' chuyến giao nhận có vấn đề',issue.slice(0,4).map(d=>d.no+(d.delivery.note?' ('+d.delivery.note+')':'')).join(', '),'ops/delivery');
-  const late=DLV_KINDS.flatMap(k=>(S.docs[k]||[]).filter(d=>d.delivery&&d.delivery.planAt&&d.delivery.status!=='done'&&d.delivery.status!=='issue'&&d.delivery.planAt<today&&d.status!=='CANCELLED'));
+  const late=DLV_KINDS.flatMap(k=>dlvDocs(k).filter(d=>d.delivery&&d.delivery.planAt&&d.delivery.status!=='done'&&d.delivery.status!=='issue'&&d.delivery.planAt<today&&d.status!=='CANCELLED'));
   if(late.length) add('warn','biz',late.length+' chuyến quá giờ giao / nhận dự kiến',late.slice(0,4).map(d=>d.no).join(', ')+'. Cập nhật trạng thái hoặc liên hệ tài xế.','ops/delivery');
   { const xs=S.docs.outbounds.filter(o=>o.status==='POSTED'&&isExport(o)&&o.date>=from&&o.date<=to).map(o=>({o,m:exMissing(o)})).filter(x=>x.m.length);
     if(xs.length) add('warn','acc',xs.length+' phiếu xuất khẩu thiếu thông tin xuất khẩu','Thiếu nhiều nhất: '+Object.entries(xs.flatMap(x=>x.m.map(f=>f[1])).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>k+' ('+n+')').join('; ')+'. Ví dụ: '+xs.slice(0,3).map(x=>x.o.containerNo||x.o.no).join(', ')+'.','ops/export'); }

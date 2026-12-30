@@ -69,7 +69,7 @@ export const TOOLS = [
   },
   {
     name: 'get_document', scope: 'read', title: 'Chi tiết chứng từ',
-    description: 'Một chứng từ theo id hoặc số phiếu (vd NK001, XK012): dòng chi tiết, đối tác, lịch sử trạng thái. Phiếu xuất đã ghi sổ kèm phân bổ FIFO theo LOT, giá vốn và lãi gộp. Phiếu nhập / xuất kèm danh sách tệp đính kèm (metadata và đường dẫn), nhóm tệp bắt buộc và nhóm còn thiếu; phiếu xuất khẩu kèm thông tin xuất khẩu (MSVT, mã đóng gói, số tờ khai, vận đơn, KDTV…) và mục còn thiếu.',
+    description: 'Một chứng từ theo id hoặc số phiếu (vd NK001, XK012): dòng chi tiết, đối tác, lịch sử trạng thái. Phiếu xuất đã ghi sổ kèm phân bổ FIFO theo LOT, giá vốn; phiếu bán hàng thêm lãi gộp. Phiếu của mẻ sản xuất có productionNo và outType Production, không phải bán hàng. Phiếu nhập / xuất kèm danh sách tệp đính kèm (metadata và đường dẫn), nhóm tệp bắt buộc và nhóm còn thiếu; phiếu xuất khẩu kèm thông tin xuất khẩu (MSVT, mã đóng gói, số tờ khai, vận đơn, KDTV…) và mục còn thiếu.',
     inputSchema: S({ ref: str('Id hoặc số chứng từ'), kind: str('Loại chứng từ (không bắt buộc, giúp tìm nhanh hơn)', { enum: KINDS }) }, ['ref']),
     run: (c, a) => A.getDocument(c, a),
   },

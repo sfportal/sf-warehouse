@@ -25,7 +25,7 @@ function vSearch(){
     +'<div class="panel"><div class="ph"><h2>'+(q?'Đơn hàng khớp':'Đơn hàng gần đây')+'</h2><span class="hint">'+os.length+' phiếu xuất bán đã ghi sổ</span></div><div class="tw pd-list"><table class="t"><thead><tr><th>Phiếu xuất</th><th>Ngày giao</th><th>Khách hàng</th><th>Hàng</th><th>Container, hóa đơn</th><th>Lô đã giao</th></tr></thead><tbody>'+(os.slice(0,40).map(oRow).join('')||'<tr><td colspan="6">'+empty(q?'Không có đơn hàng nào khớp':'Chưa có phiếu xuất bán đã ghi sổ','')+'</td></tr>')+'</tbody></table></div>'+(os.length>40?'<div class="tx-f"><span class="hint">Đang hiện 40 đơn đầu, gõ để tìm đơn khác.</span></div>':'')+'</div>';
 }
 /* ---- Sơ đồ đường đi của hàng ---- */
-const col=(t,n,cards)=>'<section class="tr-c"><h3>'+t+(n?'<em>'+n+'</em>':'')+'</h3>'+cards.join('')+'</section>', card=(b,s,x,go,c)=>'<'+(go?'a href="#/'+go+'"':'div')+' class="tr-k'+(c?' '+c:'')+'"><b>'+b+'</b>'+(s?'<span>'+s+'</span>':'')+(x||'')+'</'+(go?'a':'div')+'>';
+const col=(t,n,cards)=>'<section class="tr-c"><h3>'+t+(n?'<em>'+n+'</em>':'')+'</h3>'+cards.join('')+'</section>', card=(b,s,x,go,c)=>'<'+(go?'a href="#/'+esc(go)+'"':'div')+' class="tr-k'+(c?' '+c:'')+'"><b>'+b+'</b>'+(s?'<span>'+s+'</span>':'')+(x||'')+'</'+(go?'a':'div')+'>';
 const more=(a,n,f)=>a.slice(0,n).map(f).concat(a.length>n?['<div class="tr-m">và '+(a.length-n)+' mục khác, xem bảng dưới</div>']:[]);
 const supName=(s,i,kh)=>kh?(fresh()?'Vùng trồng ':'Nguồn ')+(i+1):s.name;
 function flow(R,ship,kh,right){

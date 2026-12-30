@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { sourceSuppliers } from '../functions/_lib/docreq.js';
 import { createDoc, rebuildAll, replay, validateDoc, reverseBlockers, prodCalc, prodWip, prodDrift, checkIntegrity, allLayers, allLedger, allAllocs, pk } from '../functions/_lib/engine.js';
 
 const window = {}; new Function('window', readFileSync('public/app/trace.js', 'utf8'))(window); const { TRACE } = window;
@@ -89,4 +90,16 @@ test('nguyên liệu và thành phẩm ở hai kho khác nhau: giá thành, giá
   const x = post('outbounds', { date: '2026-12-23', warehouseId: 'W2', outType: 'Sales', customerId: 'C1', lines: [{ productId: 'MUI', qty: 10, price: 50000 }] }); done(p);
   assert.equal(prodCalc(S, p).units.MUI, 30000); assert.equal(allAllocs(S).filter((a) => a.outboundId === x.id).reduce((s, a) => s + a.totalCost, 0), 300000); assert.equal(val(S, 'MUI'), 900000); assert.ok(checkIntegrity(S).every((c) => c.ok));
   assert.deepEqual(TRACE.back(S, x).suppliers.map((v) => v.supplier.id), ['S1']);
+});
+test('thuế đầu vào của hàng tự sản xuất: gộp từ nguyên liệu qua nhiều mẻ, chia hết cho hàng bán', () => {
+  const w = {}; new Function('window', readFileSync('public/app/taxrule.js', 'utf8'))(w);
+  const { S, post, buy, into, out, order, done } = plant(), r = buy('2026-12-18', 'VA', 1000, 30000, 'S1'); buy('2026-12-18', 'VB', 1000, 30000, 'S2');
+  S.docs.costs.push({ id: 'CP', status: 'POSTED', receiptId: r.id, lines: [{ type: 'vat', amount: 1500000 }] });
+  const p1 = order('SX1', [{ productId: 'MUI', price: 1 }]), i = into(p1, '2026-12-19', [{ productId: 'TRAI', qty: 1000, pickLot: 'VA' }, { productId: 'TRAI', qty: 500, pickLot: 'VB' }]);
+  post('returns', { date: '2026-12-19', outboundId: i.id, prodId: p1.id, reason: 'Trả thừa', lines: [{ productId: 'TRAI', lot: 'VA', qty: 200 }] });
+  out(p1, '2026-12-20', [{ productId: 'MUI', lot: 'M1', qty: 400, unitCost: 1 }]); done(p1);
+  const p2 = order('SX2', [{ productId: 'SAY', price: 1 }]); into(p2, '2026-12-21', [{ productId: 'MUI', qty: 200, pickLot: 'M1' }]); out(p2, '2026-12-22', [{ productId: 'SAY', lot: 'S', qty: 50, unitCost: 1 }]); done(p2);
+  const sale = (productId, qty) => post('outbounds', { date: '2026-12-23', outType: 'Sales', customerId: 'C1', lines: [{ productId, qty, price: 1 }] }), v = (o) => w.TAX.vatInOf(S, allAllocs(S), o, (c) => [c.receiptId]);
+  const say = sale('SAY', 50); assert.deepEqual(sourceSuppliers(S, say, allAllocs(S)).map((x) => x.id), ['S1', 'S2'], 'API dò được người bán qua hai mẻ');
+  assert.equal(v(say), 600000); assert.equal(v(sale('MUI', 100)), 300000); assert.equal(v(sale('TRAI', 200)), 300000);
 });

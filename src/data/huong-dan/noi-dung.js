@@ -34,10 +34,10 @@ export function soan(g) {
     /* ---------- Thiết lập ---------- */
     { id: 'chon-nganh', nhom: 'tl', t: 'Chọn ngành và loại hình', ai: ['chu'], menu: 'Cài đặt › Thiết lập ban đầu', mo: 'Làm đầu tiên. Ngành quyết định menu, ô nhập trên phiếu và các cảnh báo.', b: [
       ['Mở “Thiết lập ban đầu”', 'Trang này liệt kê mọi thứ cần khai. Mục nào xong, phần mềm tự đánh dấu xanh.', 'thiet-lap', 'menu'],
-      ['Chọn ngành kinh doanh', `Bấm ô “${N.chon[0]}”.` + (M ? ' Nhà máy chưa có ngành riêng, dùng ô này là đúng nhất.' : H ? ' Hợp tác xã chọn ngành theo mặt hàng chính. Nếu chủ yếu bán vật tư cho thành viên thì chọn ngành vật tư.' : ''), 'thiet-lap', 'nganh'],
+      ['Chọn ngành kinh doanh', `Bấm ô “${N.chon[0]}”.` + (M ? ' Nhà máy dùng ô này, kèm module Sản xuất bật khi tạo doanh nghiệp hoặc ở Cài đặt › Cấu hình.' : H ? ' Hợp tác xã chọn ngành theo mặt hàng chính. Nếu chủ yếu bán vật tư cho thành viên thì chọn ngành vật tư.' : ''), 'thiet-lap', 'nganh'],
       ['Chọn loại hình đơn vị', H ? '“Hợp tác xã sản xuất” khi thành viên tự trồng rồi giao. “Hợp tác xã thu mua” khi mua của cả thành viên và người ngoài. Làm cả hai thì chọn ô thứ ba.' : 'Chọn “Doanh nghiệp, hộ kinh doanh”. Hợp tác xã xem hướng dẫn riêng ở nhóm Hợp tác xã.', 'thiet-lap', 'loaihinh'],
       ...(T ? [] : [[M ? 'Tích mặt hàng cụ thể' : 'Tích mặt hàng cụ thể', M ? 'Vào Cài đặt › Cấu hình, tích “Khác” hoặc nhóm nguyên liệu gần nhất.' : 'Vào Cài đặt › Cấu hình. Xuất sầu riêng sang Trung Quốc thì tích ô đó để mở phần theo dõi hồ sơ xuất khẩu.', 'cau-hinh', 'mathang']]),
-    ], xong: 'Menu bên trái đổi theo ngành vừa chọn.', loi: [['Chọn nhầm ngành thì sao?', 'Đổi lại lúc nào cũng được ở Cài đặt › Cấu hình. Dữ liệu đã nhập giữ nguyên.']] },
+    ], xong: 'Menu bên trái đổi theo ngành vừa chọn.', loi: [['Chọn nhầm ngành thì sao?', 'Ngành đã lưu thì không đổi được, vì menu, ô nhập và cảnh báo đi theo ngành. Đọc kỹ ba ô trước khi chọn. Lỡ chọn sai lúc chưa nhập dữ liệu thì nhờ quản trị hệ thống tạo lại doanh nghiệp.']] },
     { id: 'thong-tin', nhom: 'tl', t: 'Khai thông tin và cách duyệt phiếu', ai: ['chu'], menu: 'Cài đặt › Thiết lập ban đầu', mo: 'Thông tin này in lên phiếu nhập, phiếu xuất và biên bản giao nhận.', b: [
       ['Điền thông tin doanh nghiệp', 'Tên, mã số thuế, địa chỉ, điện thoại, người đại diện, kế toán trưởng. Bấm “Lưu thông tin”.', 'thiet-lap', 'congty'],
       ['Chọn cách duyệt phiếu', 'Có phê duyệt: người lập, người duyệt và người ghi sổ tách riêng. Không phê duyệt: người có quyền ghi sổ làm thẳng từ bản nháp.', 'thiet-lap', 'duyet'],

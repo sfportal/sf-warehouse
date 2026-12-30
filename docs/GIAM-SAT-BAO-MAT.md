@@ -38,6 +38,19 @@ Không ghi nội dung yêu cầu, cookie, header, tham số URL; API key đượ
 - **Semgrep:** pull request chỉ báo phát hiện mới. Báo nhầm thì ghi lý do ở một dòng, rồi thêm dòng `// nosemgrep` ngay trên đoạn mã. Chạy trên máy: `scripts/semgrep.sh <thư mục semgrep-rules> main`.
 - Quy tắc về `innerHTML` chỉ có trong báo cáo hằng tuần, không chặn pull request. Khi dựng HTML vẫn phải dùng `esc()`.
 
+## Ai xem được giấy tờ nào
+
+Quy tắc nằm ở `functions/_lib/sync.js` (`viewRecord`, `seesFiles`, `editsFiles`), máy chủ áp dụng trước khi gửi dữ liệu, không dựa vào giao diện.
+
+| Dữ liệu | Hiện trường | Kinh doanh, Chỉ xem | Thu mua, Thủ kho | Quản lý, Kế toán, Quản trị |
+|---|---|---|---|---|
+| Căn cước, ngân hàng, giấy đất của người bán; số và tệp giấy tờ người bán | Không | Không, chỉ biết có giấy và hạn | Có | Có |
+| Giấy của doanh nghiệp, sản phẩm, lô, mẻ | Không | Xem | Xem; kho, xưởng nộp được giấy của lô, mẻ | Xem, sửa |
+| Duyệt lô xuất xưởng | Không | Không | Không | Có (người có quyền duyệt, ghi sổ, danh mục) |
+| Chi phí, giá thành trong phiếu sản xuất | Không | Có như các chứng từ khác | Có như các chứng từ khác | Có |
+
+Bản truy xuất cho khách không có giá, tên người bán và khách hàng khác.
+
 ## Giới hạn hiện tại
 
 Cloudflare Pages tự triển khai khi có commit trên `main`, không chờ GitHub Actions. Chỉ gộp pull request khi mọi kiểm tra đã xanh. Repo công khai có thể bật bắt buộc miễn phí: GitHub → Settings → Rules → New branch ruleset, chọn nhánh `main` và Require status checks to pass.

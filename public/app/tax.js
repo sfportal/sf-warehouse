@@ -143,7 +143,7 @@ function vBk(){
 const vatInAuto=o=>R.vatInOf(S,allAllocs(S),o,costReceiptIds);
 function dossier(o,cash){
   const ex=o.exportInfo||{}, x=X(), no=R.vatNoOf(o), late=no?R.lateDays(x,o,todayISO()):0, F=files('outbounds',o.id), has=c=>F===null||F[c]?'':'. Chưa đính kèm tệp', me2='doc/outbounds/'+o.id;
-  const src=[...new Set(allAllocs(S).filter(a=>a.outboundId===o.id).map(a=>a.srcId))].map(id=>S.docs.receipts.find(r=>r.id===id)).filter(Boolean), nd=src.filter(r=>!(H().isBk(r)?r.bkNo:r.invoiceNo)), ids=new Set(src.map(r=>r.id));
+  const al=allAllocs(S).filter(a=>a.outboundId===o.id), viaProd=al.some(a=>a.srcKind!=='IN'&&a.srcKind!=='OPEN'), src=[...new Set(al.map(a=>a.srcId).concat(viaProd?TRACE.back(S,o).buys.map(b=>b.docId):[]))].map(id=>S.docs.receipts.find(r=>r.id===id)).filter(Boolean), nd=src.filter(r=>!(H().isBk(r)?r.bkNo:r.invoiceNo)), ids=new Set(src.map(r=>r.id));
   const rows=cash.filter(r=>r.docs.some(d=>ids.has(d.id))), badPay=rows.filter(r=>r.st==='rui'||r.cash+r.bank<r.buy-0.5), who=[...new Set(badPay.map(r=>r.s.name))], bp=OPS_EXPORT.bankPay(o), rev=D().obAmt(o)-S.docs.returns.filter(r=>r.status==='POSTED'&&r.outboundId===o.id).reduce((t,r)=>t+R.returnAmt(S,r),0);
   const it=[['Hợp đồng xuất khẩu',!!(ex.contractNo||o.refNo),ex.contractNo||o.refNo?'Số '+(ex.contractNo||o.refNo)+has('contract'):'Chưa ghi số hợp đồng',me2],
     ['Tờ khai hải quan',!!(ex.customsNo&&ex.customsDate),ex.customsNo?(ex.customsDate?'Số '+ex.customsNo+', thông quan '+fd(ex.customsDate)+has('customs'):'Số '+ex.customsNo+', chưa ghi ngày thông quan'):'Chưa ghi số tờ khai',me2],

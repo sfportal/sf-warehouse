@@ -3,6 +3,20 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.47.1',
+    date: '2026-12-30',
+    title: 'Rà soát toàn hệ thống: giữ phần vừa nhập khi mạng chậm, siết quyền xem giấy tờ người bán, sửa số thuế và giao nhận',
+    changes: [
+      'Sửa lỗi có thể mất phần vừa nhập: khi máy tự tải dữ liệu của người khác đúng lúc bạn đang lưu trên mạng chậm, mục vừa thêm có thể biến mất. Nay phần vừa nhập luôn được giữ.',
+      'Số và ảnh giấy tờ của người bán trong Hồ sơ pháp lý chỉ thu mua, thủ kho, kế toán, quản lý xem được. Kinh doanh và tài khoản chỉ xem thấy tên giấy và hạn.',
+      'Kho và xưởng đính kèm được tệp cho giấy của lô, của mẻ. Trước đây nhập được số nhưng tải tệp bị từ chối.',
+      'Hoàn thuế: container bán hàng tự sản xuất tính đủ thuế đầu vào của nguyên liệu và nhận ra chứng từ mua vào.',
+      'Giao nhận hàng không còn liệt kê phiếu xuất nguyên liệu, trả nguyên liệu của xưởng.',
+      'API và MCP: lãi gộp chỉ có ở phiếu bán hàng; phiếu của mẻ sản xuất có thêm số mẻ; mã số vùng trồng của hàng chế biến lấy đúng từ người bán nguyên liệu.',
+      'Cập nhật hướng dẫn sử dụng, tài liệu tích hợp, tài liệu bảo mật. Sửa câu hướng dẫn sai về đổi ngành: ngành đã lưu thì không đổi được.',
+    ],
+  },
+  {
     version: '2.47.0',
     date: '2026-12-30',
     title: 'Module Sản xuất, Truy xuất nguồn gốc, Hồ sơ pháp lý, Đối soát tháng',

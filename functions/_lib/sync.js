@@ -47,6 +47,9 @@ const OUT_READY = ['SUBMITTED', 'APPROVED', 'POSTED'];
 const cutDoc = (d) => Object.assign(pick(d, ['id', 'no', 'seq', 'date', 'status', 'warehouseId', 'outboundId', 'outType', 'reversed', 'prodId']),
   { lines: (d.lines || []).map((l) => pick(l, LINE_STOCK)), _cut: 1 });
 
+/** Vai trò xem được số giấy tờ của người bán: cùng điều kiện với danh mục Nhà cung cấp. */
+const seesSeller = (s) => s.wide || (!s.viewer && !s.field && (s.master || s.buys));
+
 /** Bản ghi như vai trò này được thấy; null nếu không được nhận. */
 export function viewRecord(c, r, scope, user) {
   if (!r || typeof r !== 'object') return r;
@@ -60,7 +63,8 @@ export function viewRecord(c, r, scope, user) {
   if (c === 'payments' || c === 'bankMarks' || c === 'taxBook') return scope.pay ? r : null;
   if (c === 'counts') return scope.stock || scope.viewer ? r : null;
   if (c === 'productions') return scope.field ? Object.assign(pick(r, ['id', 'no', 'date', 'warehouseId', 'status', 'createdBy']), { outs: (r.outs || []).map((o) => pick(o, ['productId', 'qty'])), _cut: 1 }) : r;
-  if (c === 'dossiers') return scope.field ? null : r;
+  // Giấy tờ người bán (CCCD, sổ đất): vai trò không xem được giấy tờ ở danh mục Nhà cung cấp thì chỉ biết có giấy, còn hạn hay không.
+  if (c === 'dossiers') return scope.field ? null : r.scope === 'supplier' && !seesSeller(scope) ? Object.assign(pick(r, ['id', 'scope', 'refId', 'type', 'issued', 'expires', 'na', 'replaced', 'createdAt']), { _cut: 1 }) : r;
   if (c === 'users') { const u = Object.assign({}, r); delete u.passHash; return scope.wide ? u : pick(u, ['id', 'name', 'title', 'role', 'status', 'virtual']); }
   if (c === 'suppliers' || c === 'customers') {
     if (scope.wide) return r;
@@ -88,18 +92,21 @@ export function viewFor(state, perms, user) {
 }
 
 export const DOSSIER_PERM = ['*', 'settings', 'master', 'approve', 'post', 'debt'];
+/** Giấy của lô, của mẻ do kho, xưởng tự nộp (trừ quyết định xuất xưởng). */
+const batchPaper = (d, perms) => ['lot', 'batch'].includes(d.scope) && d.type !== 'xuatxuong' && ['*', 'produce', 'create_adjust'].some((p) => perms.includes(p));
 /** Vai trò này có được xem tệp đính kèm của chứng từ không. */
 export function seesFiles(kind, doc, perms, user) {
   const s = scopeOf(perms);
-  if (s.wide || s.viewer) return true;
-  if (s.field) return kind !== 'dossiers' && !!doc && mine(doc, user);
-  if (kind === 'dossiers') return true;
+  if (s.wide) return true;
+  if (kind === 'dossiers') return !s.field && !!doc && (doc.scope !== 'supplier' || seesSeller(s));
+  if (s.viewer) return true;
+  if (s.field) return !!doc && mine(doc, user);
   if (kind === 'receipts' || kind === 'costs') return s.buys;
   if (kind === 'outbounds' || kind === 'returns') return s.sells;
   return s.master || perms.includes(CREATE_PERM[kind]);
 }
 export function editsFiles(kind, doc, perms, user) {
-  if (kind === 'dossiers') return !!doc && DOSSIER_PERM.some((p) => perms.includes(p));
+  if (kind === 'dossiers') return !!doc && (DOSSIER_PERM.some((p) => perms.includes(p)) || batchPaper(doc, perms));
   const gave = !!(doc && doc.delivery && user && doc.delivery.byId === user.id); // người giao đính ảnh phiếu giao, không xem được tệp khác của phiếu
   return perms.includes('*') || ((gave || seesFiles(kind, doc, perms, user)) && ['approve', 'post', CREATE_PERM[kind]].some((p) => perms.includes(p)));
 }
@@ -140,6 +147,7 @@ export function applyPatch(cur, patch, { perms, user }) {
     if (!x.r || typeof x.r !== 'object' || x.r.id !== id || Object.keys(x.r).some((k) => BAD_KEY.test(k))) return { bad: 'Dữ liệu gửi lên không hợp lệ.' };
     if ((isDoc(c) || c === 'counts') && !(Array.isArray(x.r.lines) && x.r.lines.every((l) => l && typeof l === 'object'))) return { bad: 'Chứng từ thiếu dòng chi tiết.' };
     const o = at(c).get(id), r = clone(x.r); delete r._cut;
+    if (!o && /[<>"'&\s]/.test(id)) return { bad: 'Dữ liệu gửi lên không hợp lệ.' }; // mã bản ghi được viết thẳng vào liên kết, nút bấm
     if (!o) {
       if (was.length) { now(c, id); continue; } // bản ghi đã bị người khác xóa
       const nk = isDoc(c) || NUMBERED.includes(c) ? 'no' : c === 'users' || c === 'dossiers' ? null : 'code', key = (y) => (c === 'locations' ? y.warehouseId + '|' : '') + String(y[nk] || '').trim().toLowerCase();

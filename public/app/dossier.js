@@ -86,7 +86,7 @@ function row(r,o){
   o=o||{}; const v=r.d||r.dc||{}, n=nFiles(r.d), key=[r.scope,r.ref||'',r.lot||'',r.t.k].map(encodeURIComponent).join('~'), dl=left(v);
   const sub=[v.no?'Số '+v.no:'',v.issued?'cấp '+fd(v.issued):'',v.expires?(dl<0?'hết hạn '+fd(v.expires):'hạn '+fd(v.expires)+(dl<=90?', còn '+dl+' ngày':'')):'',r.dc?'lấy từ '+r.dc.from:'',v.na?'Lý do: '+(v.reason||''):'',r.d&&n?n+' tệp':r.d&&n===0&&!v.na?'chưa có tệp':''].filter(Boolean).join(' · ')||r.t.h||'';
   return '<div class="tx-row dos-r"><div class="tx-b"><b>'+esc(r.t.l)+'</b><p>'+(o.name?esc(nameOf(r.scope,r.ref,r.lot))+(sub?'. ':''):'')+esc(sub)+'</p></div>'+P(ST[r.st][0],ST[r.st][1])+'<div class="tx-a">'
-    +(r.d&&n?'<button class="btn sm" data-act="dosView" data-a="'+esc(r.d.id)+'">Xem</button>':'')+(may(r.scope)?'<button class="btn sm" data-act="dosEdit" data-a="'+esc(key)+'">'+(r.d?'Cập nhật':'Bổ sung')+'</button>':'')+'</div></div>';
+    +(r.d&&n&&!r.d._cut?'<button class="btn sm" data-act="dosView" data-a="'+esc(r.d.id)+'">Xem</button>':'')+(may(r.scope)?'<button class="btn sm" data-act="dosEdit" data-a="'+esc(key)+'">'+(r.d?'Cập nhật':'Bổ sung')+'</button>':'')+'</div></div>';
 }
 function panel(title,scope,ref,lot,o){
   o=o||{}; const R=rows(scope,ref,lot,o.at); if(!R.length&&!may(scope)) return '';
