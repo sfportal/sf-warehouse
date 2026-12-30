@@ -180,7 +180,13 @@ function vatInOf(S,allocs,o,idsOf){
   const qty={}, vat={};
   ((S.docs&&S.docs.receipts)||[]).forEach(r=>{ qty[r.id]=r.lines.reduce((t,l)=>t+(+l.qty||0),0); });
   ((S.docs&&S.docs.costs)||[]).filter(c=>c.status==='POSTED').forEach(c=>{ const v=c.lines.filter(l=>l.type==='vat').reduce((t,l)=>t+(+l.amount||0),0); if(!v) return; const ids=idsOf(c), all=ids.reduce((t,i)=>t+(qty[i]||0),0); if(all) ids.forEach(i=>{ vat[i]=(vat[i]||0)+v*(qty[i]||0)/all; }); });
-  return Math.round(allocs.filter(a=>a.outboundId===o.id&&vat[a.srcId]).reduce((t,a)=>t+vat[a.srcId]*a.qty/qty[a.srcId],0));
+  // Thuế trên một đơn vị của lớp hàng. Hàng tự sản xuất: gộp thuế của nguyên liệu đã đưa vào mẻ rồi chia cho thành phẩm theo giá trị.
+  const lay=new Map(), made={}, D=S.derived||{}; Object.keys(D).forEach(k=>(D[k].layers||[]).forEach(L=>{ lay.set(k+'|'+L.id,L); if(L.prodId) (made[L.prodId]=made[L.prodId]||[]).push(L); }));
+  const memo={}, layOf=a=>lay.get(a.productId+'|'+a.warehouseId+'|'+a.layerId);
+  const ofProd=p=>{ if(memo[p]!==undefined) return memo[p]; memo[p]=0; return memo[p]=allocs.filter(a=>a.prodId===p).reduce((t,a)=>t+unit(a.srcId,layOf(a))*(a.qty-(+a.returnedQty||0)),0); };
+  const unit=(src,L)=>{ if(vat[src]) return vat[src]/qty[src]; if(!L) return 0; if(L.fromLayer){ const F=lay.get(L.productId+'|'+L.warehouseId+'|'+L.fromLayer); return F&&F!==L?unit(F.docId,F):0; } if(!L.prodId) return 0;
+    const M=made[L.prodId], val=M.reduce((t,x)=>t+x.origQty*x.unitCost,0), n=M.reduce((t,x)=>t+x.origQty,0); return val>0?ofProd(L.prodId)*L.unitCost/val:n?ofProd(L.prodId)/n:0; };
+  return Math.round(allocs.filter(a=>a.outboundId===o.id).reduce((t,a)=>t+unit(a.srcId,layOf(a))*a.qty,0));
 }
 const quarterOf=d=>d.slice(0,4)+'-Q'+Math.ceil(+d.slice(5,7)/3);
 const quarterRange=q=>{ const y=+q.slice(0,4), n=+q.slice(6); return [y+'-'+p2(n*3-2)+'-01',lastDay(y,n*3)]; };

@@ -104,7 +104,7 @@ function docSummary(S, kind, d, N) {
   const out = { kind, kindLabel: KIND_LABEL[kind], id: d.id, no: d.no, date: d.date, status: d.status, statusLabel: STATUS_LABEL[d.status] || d.status,
     warehouse: kind === 'costs' ? undefined : N.wc(d.warehouseId), partner: docPartner(S, kind, d, N) || undefined,
     lines: L.length, totalQty: kind === 'costs' ? undefined : r6(L.reduce((s, l) => s + (+l.qty || 0), 0)), value: docValue(kind, d) ?? undefined,
-    outType: d.outType, invoiceNo: d.invoiceNo || undefined, refNo: d.refNo || undefined, containerNo: d.containerNo || undefined, bkNo: d.bkNo || undefined,
+    outType: d.outType, productionNo: d.prodId ? ((S.productions || []).find((x) => x.id === d.prodId) || {}).no : undefined, invoiceNo: d.invoiceNo || undefined, refNo: d.refNo || undefined, containerNo: d.containerNo || undefined, bkNo: d.bkNo || undefined,
     dueDate: d.dueDate || undefined, createdBy: d.createdBy, postedBy: d.postedBy || undefined, apiRef: d.apiRef || undefined };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined && v !== ''));
 }
@@ -289,7 +289,7 @@ export async function getDocument(ctx, a = {}) {
     const al = E.allAllocs(S).filter((x) => x.outboundId === d.id);
     out.fifoAllocations = al.map((x) => ({ line: x.lineNo, product: N.pc(x.productId), lot: x.lot, layerId: x.layerId, sourceDoc: x.srcNo, receiptDate: x.receiptDate, qty: r6(x.qty), returnedQty: r6(x.returnedQty), unitCost: r2(x.unitCost), totalCost: r0(x.totalCost) }));
     out.cogs = r0(al.reduce((s, x) => s + (x.qty - x.returnedQty) * x.unitCost, 0));
-    if (out.value != null) out.grossProfit = r0(out.value - out.cogs);
+    if (out.value != null && d.outType === 'Sales') out.grossProfit = r0(out.value - out.cogs);
   }
   const req = R.reqCats(S, k, d);
   if (req.length || k === 'receipts' || k === 'outbounds') {

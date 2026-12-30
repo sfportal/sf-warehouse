@@ -546,12 +546,13 @@ async function sbRpc(fn,body){
   if(!r.ok){ const e=new Error((r.status<500&&(j.message||j.error||j.details))||('HTTP '+r.status)); e.gone=j.code==='OTHER_TENANT'; e.refused=!e.gone&&r.status>=400&&r.status<500&&r.status!==408&&r.status!==429; throw e; }
   return j;
 }
-function save(){ if(!API_READY) return; if(OFF_AT){ toast('Thay đổi này cần có mạng nên chưa được lưu. Phiếu hiện trường vẫn lập và gửi được.',true); return; } clearTimeout(SAVE_T); SAVE_T=setTimeout(()=>{ SAVE_T=null; flushSave(); },300); }
+let SAVE_N=0; // tăng mỗi lần có thay đổi cần lưu: bản tải về trước đó là bản cũ, không được đè lên
+function save(){ if(!API_READY) return; SAVE_N++; if(OFF_AT){ toast('Thay đổi này cần có mạng nên chưa được lưu. Phiếu hiện trường vẫn lập và gửi được.',true); return; } clearTimeout(SAVE_T); SAVE_T=setTimeout(()=>{ SAVE_T=null; flushSave(); },300); }
 async function flushSave(){
   clearTimeout(SAVE_T); SAVE_T=null; clearTimeout(RETRY_T);
   if(!API_READY||SAVE_BLOCKED||OFF_AT) return;
   if(SAVE_BUSY){ SAVE_AGAIN=true; return; }
-  SAVE_BUSY=true; SAVE_AGAIN=false; SAVE_ERR=''; syncBadge('busy');
+  SAVE_BUSY=true; SAVE_AGAIN=false; SAVE_ERR=''; SAVE_N++; syncBadge('busy'); const mine=S;
   try{
     const whole=FULL_PUT&&JSON.parse(JSON.stringify({...S,derived:{}})), P=whole?null:SYNC.diff(S);
     const j=whole?await sbRpc('mi_put_state',{p_state:whole,p_rev:API_REV}):P?await sbRpc('mi_patch',{p_patch:P.patch}):{ok:true,rev:API_REV,base:API_REV,recs:[]};
@@ -561,7 +562,8 @@ async function flushSave(){
       const msg=j.message||{FORBIDDEN:'Khóa đồng bộ không đúng.',INVALID:'Dữ liệu không hợp lệ.',NO_STATE:'Chưa có dữ liệu trên máy chủ.',READONLY:'Tài khoản của bạn chỉ có quyền xem, thay đổi không được lưu.',NO_PERM:'Bạn không có quyền thay đổi phần này.'}[j.code]||j.code||'Không lưu được.';
       throw new Error(msg);
     }
-    if(whole){ FULL_PUT=false; API_REV=j.rev; await loadStateFromApi(); render(); } else { if(P) SYNC.done(S,P,j); if(j.base===API_REV) API_REV=j.rev; } // có người khác lưu xen giữa: giữ mốc cũ để thông báo tự tải bản mới
+    if(whole){ FULL_PUT=false; API_REV=j.rev; await loadStateFromApi(); render(); } else if(S!==mine){ if(!FULL_PUT){ await loadStateFromApi(); render(); } } // dữ liệu trên màn hình đã thay bằng bản khác trong lúc chờ: đối chiếu với bản đó sẽ thành xóa nhầm
+    else { if(P) SYNC.done(S,P,j); if(j.base===API_REV) API_REV=j.rev; } // có người khác lưu xen giữa: giữ mốc cũ để thông báo tự tải bản mới
     SAVE_ERR_SHOWN=false; RETRY_N=0; syncBadge('saved');
   }catch(e){
     SAVE_ERR=e.message||String(e); syncBadge('error'); if(e.gone) return; // visit.js đã hiện hộp hỏi

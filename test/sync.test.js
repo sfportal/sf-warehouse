@@ -160,3 +160,19 @@ test('module Sản xuất: bật rồi không tắt được', () => {
   const on = { settings: { bizType: 'fresh', production: { at: 'x', by: 'A' } } }, next = { settings: { bizType: 'fresh' } };
   const e = industryProblem(on, next); assert.ok(e || next.settings.production); assert.match(industryProblem(on, { settings: { bizType: 'fresh', production: false } }) || '', /không tắt/);
 });
+test('giấy tờ của người bán: kinh doanh không thấy số và tệp, thu mua thấy đủ; kho nộp được tệp cho giấy của mẻ', () => {
+  const c = base(), h = (id, scope, more = {}) => ({ id, scope, refId: 'S1', type: 'cccd', no: '066422911267', note: 'bản gốc', expires: '2030-01-01', ...more }); c.dossiers = [h('H1', 'supplier'), h('H2', 'batch', { type: 'haccp' }), h('H3', 'lot', { type: 'xuatxuong' }), h('H4', 'company')];
+  const [sup, batch, release, company] = c.dossiers, see = (perms) => viewFor(c, perms, BA).dossiers;
+  assert.deepEqual(see(KD)[0], { id: 'H1', scope: 'supplier', refId: 'S1', type: 'cccd', expires: '2030-01-01', _cut: 1 }); assert.equal(see([])[0].no, undefined); assert.equal(see(TM)[0].no, '066422911267'); assert.equal(see(KD)[3].no, '066422911267'); assert.deepEqual(see(HT), []);
+  assert.equal(seesFiles('dossiers', sup, KD, BA), false); assert.equal(seesFiles('dossiers', sup, [], BA), false); assert.equal(seesFiles('dossiers', sup, TM, BA), true); assert.equal(seesFiles('dossiers', company, KD, BA), true); assert.equal(seesFiles('dossiers', company, HT, BA), false); assert.equal(seesFiles('dossiers', null, KD, BA), false);
+  assert.equal(editsFiles('dossiers', batch, ['produce'], BA), true); assert.equal(editsFiles('dossiers', release, ['produce'], BA), false); assert.equal(editsFiles('dossiers', company, ['produce'], BA), false); assert.equal(editsFiles('dossiers', batch, KD, BA), false);
+});
+test('mã bản ghi mới chứa ký tự HTML thì từ chối', () => {
+  const c = base(); c.dossiers = []; const id = 'H1"><b>'; assert.match(run(c, { up: [{ c: 'dossiers', id, r: { id, scope: 'lot', refId: 'P1', lot: 'L1', type: 'kiemlo' }, was: [] }] }, ['*'], TK).bad || '', /không hợp lệ/);
+});
+test('tự tải bản mới: người dùng lưu trong lúc đang tải thì bỏ bản cũ, không đè mất phần vừa nhập', async () => {
+  const src = readFileSync('public/app/notify.js', 'utf8'), body = src.slice(src.indexOf('function canReload()'), src.indexOf('async function poll()')), log = [];
+  const c = vm.createContext({ SAVE_T: null, SAVE_BUSY: false, SAVE_BLOCKED: false, SAVE_ERR: '', SAVE_N: 0, UI: {}, ED: null, window: {}, document: { activeElement: null, querySelector: () => null }, useState: (j) => log.push(j), render: () => {}, during: () => {} });
+  vm.runInContext('async function fetchState(){ during(); return "ban"; }\n' + body, c); const go = async (during) => { log.length = 0; c.during = during; await vm.runInContext('reloadState()', c); return log.length; };
+  assert.equal(await go(() => {}), 1); assert.equal(await go(() => { c.SAVE_N++; }), 0, 'vừa lưu xong'); assert.equal(await go(() => { c.UI.modal = {}; }), 0, 'vừa mở hộp');
+});

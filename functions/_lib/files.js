@@ -19,9 +19,12 @@ export const KINDS = ['receipts', 'costs', 'outbounds', 'returns', 'disposals', 
 /** Hàm kiểm nhanh nhiều tệp: (loại chứng từ, mã chứng từ) → người này có được xem không. */
 export async function fileFilter(db, s) {
   const { wide, viewer, field } = scopeOf(s.perms);
-  if (wide || viewer) return () => true;
-  if (!field) return (kind) => seesFiles(kind, null, s.perms, s.user);
+  if (wide) return () => true;
   const cur = await readState(db, s.tid), docs = (cur && cur.state.docs) || {}, own = new Set();
+  if (!field) { // văn phòng: chứng từ xét theo loại, giấy tờ pháp lý xét từng giấy vì giấy của người bán chỉ vài vai trò được xem
+    for (const d of (cur && cur.state.dossiers) || []) if (d && seesFiles('dossiers', d, s.perms, s.user)) own.add(d.id);
+    return (kind, id) => (kind === 'dossiers' ? own.has(id) : viewer || seesFiles(kind, null, s.perms, s.user));
+  }
   for (const k of KINDS) for (const d of docs[k] || []) if (d && seesFiles(k, d, s.perms, s.user)) own.add(k + '|' + d.id);
   return (kind, id) => own.has(kind + '|' + id);
 }

@@ -194,7 +194,8 @@ const toc = [
           <li><b>Ngày</b> dạng <code>YYYY-MM-DD</code>; <b>số lượng</b> theo đơn vị tính chính của sản phẩm; <b>tiền</b> bằng VND.</li>
           <li><b>Chống tạo trùng:</b> gửi <code>externalRef</code> trong thân hoặc header <code>Idempotency-Key</code>. Gọi lại cùng giá trị trả về chứng từ đã tạo (HTTP 200) thay vì tạo mới (201).</li>
           <li><b>Trạng thái chứng từ:</b> <code>DRAFT</code> → <code>SUBMITTED</code> → <code>APPROVED</code> → <code>POSTED</code>; <code>CANCELLED</code> là đã hủy / đảo. Chỉ <code>POSTED</code> làm thay đổi tồn kho, giá vốn và công nợ.</li>
-          <li><b>Giá vốn FIFO:</b> LOT nhập trước xuất trước, tính riêng theo từng kho. Chi tiết phiếu xuất đã ghi sổ có <code>fifoAllocations</code> (LOT, phiếu nhập nguồn, đơn giá vốn).</li>
+          <li><b>Phiếu của mẻ sản xuất:</b> doanh nghiệp bật module Sản xuất có thêm phiếu xuất <code>outType: "Production"</code> (nguyên liệu vào xưởng) và phiếu điều chỉnh tăng (thành phẩm về kho), cùng mang <code>productionNo</code>. Tính doanh thu thì chỉ lấy <code>outType: "Sales"</code>. API đọc được các phiếu này, không tạo được.</li>
+          <li><b>Giá vốn FIFO:</b> LOT nhập trước xuất trước, tính riêng theo từng kho. Chi tiết phiếu xuất đã ghi sổ có <code>fifoAllocations</code> (LOT, phiếu nhập nguồn, đơn giá vốn). <code>grossProfit</code> chỉ có ở phiếu bán hàng. Thành phẩm mới sản xuất mang giá tạm, hoàn tất mẻ thì giá vốn đổi theo giá thật, nên đọc lại sau khi chốt tháng.</li>
         </ul>
         <pre class="d-code"><code>{listEx}</code></pre>
       </section>

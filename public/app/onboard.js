@@ -31,6 +31,7 @@ function items(){
     ['openings',0,'Tồn đầu kỳ','Nhập tồn thực tế theo LOT khi bắt đầu dùng hệ thống giữa chừng.',()=>(S.docs.openings||[]).length>0,['Mở Tồn đầu kỳ','#/list/openings']],
     ['license',0,'Giấy chứng nhận đủ điều kiện buôn bán','Số và hạn giấy chứng nhận buôn bán phân bón, thuốc BVTV để được nhắc trước khi hết hạn.',()=>!!(String(S.settings.licFert||'').trim()||String(S.settings.licPest||'').trim()),['Mở Cấu hình','#/admin/settings'],()=>INP()&&!FM()],
     ['csdg',0,'Mã cơ sở đóng gói (CSĐG) và mã vùng trồng (MSVT)','Khai CSĐG ở Cấu hình, MSVT ở từng nhà cung cấp để phiếu xuất khẩu tự điền.',()=>!!String(S.settings.csdgCode||'').trim()&&S.suppliers.some(x=>String(x.msvt||'').trim()),['Mở Cấu hình','#/admin/settings'],hasDur],
+    ['dossiers',0,'Hồ sơ pháp lý','Khai giấy phép của doanh nghiệp, sản phẩm, nhà cung cấp để được nhắc trước khi hết hạn. Trả lời năm câu hỏi để ẩn giấy không liên quan.',()=>(S.dossiers||[]).length>0,['Mở Hồ sơ pháp lý','#/hoso']],
     ['print',0,'Người ký trên chứng từ','Giám đốc, kế toán trưởng in ở phần chữ ký.',()=>!!(String(pi().director||'').trim()&&String(pi().accountant||'').trim()),['Điền ngay bên dưới','#setup-company']],
     ['bank',0,'Kết nối ngân hàng (SePay)','Đối chiếu giao dịch chuyển khoản với phiếu thu, phiếu chi.',()=>!!skip.bank,['Mở Ngân hàng','#/debt/bank']],
     ['kyso',0,'Chữ ký số','Tạo chữ ký số của doanh nghiệp để ký Bảng kê 02, phiếu, biên bản.',()=>!!skip.kyso,['Mở Ký số','#/kyso']],

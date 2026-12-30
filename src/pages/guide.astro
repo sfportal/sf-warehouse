@@ -108,7 +108,7 @@ const parts: Part[] = [
     intro: 'Ba phần này luôn có, không cần bật. Thiếu giấy tờ thì phần mềm nhắc, không chặn công việc.',
     steps: [
       { t: 'Truy xuất theo đơn hàng', d: ['Mở Truy xuất nguồn gốc, tìm theo số phiếu, khách, hóa đơn hoặc mã lô. Trang hiện người bán, lô mua vào, mẻ sản xuất nếu có và giấy tờ liên quan.', 'Phiếu xuất chưa chỉ rõ lô thì nguồn gốc đang suy theo thứ tự nhập trước xuất trước. Kiểm với kho rồi bấm “Xác nhận lô đã giao”.', '“Bản cho khách” không có giá và không lộ tên người bán. Tìm theo mã lô để có danh sách khách cần báo khi thu hồi.'] },
-      { t: 'Hồ sơ pháp lý', d: ['Danh sách giấy nên có theo ngành: của doanh nghiệp, sản phẩm, nhà cung cấp, từng lô. Trả lời năm câu hỏi để ẩn giấy không liên quan.', 'Mỗi giấy ghi số, ngày hết hạn, tệp chụp. Phần mềm nhắc trước 90 ngày. Danh mục là gợi ý, hãy hỏi người phụ trách pháp lý trước khi nộp hồ sơ.'] },
+      { t: 'Hồ sơ pháp lý', d: ['Danh sách giấy nên có theo ngành: của doanh nghiệp, sản phẩm, nhà cung cấp, từng lô. Trả lời năm câu hỏi để ẩn giấy không liên quan.', 'Mỗi giấy ghi số, ngày hết hạn, tệp chụp. Phần mềm nhắc trước 90 ngày. Danh mục là gợi ý, hãy hỏi người phụ trách pháp lý trước khi nộp hồ sơ.', 'Số và ảnh giấy tờ của người bán (căn cước, giấy đất) chỉ người thu mua, thủ kho, kế toán, quản lý xem được. Kinh doanh và tài khoản chỉ xem thấy tên giấy và hạn.'] },
       { t: 'Đối soát tháng', d: ['Báo cáo → Đối soát tháng so các cặp số: sổ kho với tồn từng lô, phiếu nhập với sổ kho, chi phí sản xuất với thành phẩm, hàng bán với hóa đơn.', 'Bấm “Chốt số” để lưu lại. Sau đó có phiếu làm số đổi thì trang này báo. Chốt số không khóa sổ.'] },
     ],
   },
@@ -152,10 +152,10 @@ const roles = [
   { r: 'Chủ sở hữu', c: 'k-own', d: 'Người được Superadmin cấp tài khoản. Toàn quyền trong doanh nghiệp, tạo được chủ sở hữu khác và mọi tài khoản nhân viên.', can: ['Toàn quyền nghiệp vụ', 'Quản lý tài khoản, vai trò', 'Khôi phục phiên bản'] },
   { r: 'Quản trị viên', c: 'k-own', d: 'Toàn quyền nghiệp vụ và cấu hình, quản lý người dùng trong doanh nghiệp.', can: ['Mọi chức năng', 'Cấu hình hệ thống'] },
   { r: 'Thu mua', c: 'k-op', d: 'Đi mua hàng tại vườn, từ lái. Lập phiếu nhập và chi phí thu mua.', can: ['Lập phiếu nhập', 'Lập chi phí thu mua', 'Tải lên nhập kho'] },
-  { r: 'Thủ kho', c: 'k-op', d: 'Quản lý hàng thực tế trong kho: nhập, xuất, hủy, điều chỉnh, danh mục.', can: ['Danh mục hàng, kho', 'Phiếu nhập / xuất / hủy / điều chỉnh', 'Kiểm kê'] },
+  { r: 'Thủ kho', c: 'k-op', d: 'Quản lý hàng thực tế trong kho: nhập, xuất, hủy, điều chỉnh, danh mục.', can: ['Danh mục hàng, kho', 'Phiếu nhập / xuất / hủy / điều chỉnh', 'Kiểm kê', 'Phiếu sản xuất, giấy của lô và mẻ'] },
   { r: 'Kinh doanh', c: 'k-op', d: 'Bán hàng, đóng container xuất khẩu, xử lý hàng hoàn.', can: ['Lập phiếu xuất', 'Lập phiếu hoàn hàng'] },
-  { r: 'Quản lý', c: 'k-ctl', d: 'Kiểm tra và phê duyệt chứng từ trước khi ghi sổ.', can: ['Duyệt chứng từ, phiếu kiểm kê', 'Xem mục Thuế'] },
-  { r: 'Kế toán', c: 'k-ctl', d: 'Ghi sổ, đảo chứng từ, theo dõi giá vốn, công nợ, lập phiếu thu chi, xuất Bảng kê 02.', can: ['Ghi sổ / đảo chứng từ', 'Công nợ, phiếu thu / chi', 'Thuế & tuân thủ'] },
+  { r: 'Quản lý', c: 'k-ctl', d: 'Kiểm tra và phê duyệt chứng từ trước khi ghi sổ.', can: ['Duyệt chứng từ, phiếu kiểm kê', 'Xem mục Thuế', 'Duyệt lô xuất xưởng, cập nhật hồ sơ pháp lý'] },
+  { r: 'Kế toán', c: 'k-ctl', d: 'Ghi sổ, đảo chứng từ, theo dõi giá vốn, công nợ, lập phiếu thu chi, xuất Bảng kê 02.', can: ['Ghi sổ / đảo chứng từ', 'Công nợ, phiếu thu / chi', 'Thuế & tuân thủ', 'Chi phí, giá thành sản xuất', 'Đối soát tháng'] },
   { r: 'Kiểm toán', c: 'k-view', d: 'Xem toàn bộ dữ liệu và Nhật ký thay đổi, không sửa.', can: ['Xem Nhật ký thay đổi'] },
   { r: 'Chỉ xem', c: 'k-view', d: 'Chỉ đọc số liệu, báo cáo.', can: ['Xem báo cáo'] },
 ];
