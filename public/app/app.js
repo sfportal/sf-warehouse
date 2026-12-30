@@ -723,12 +723,15 @@ let NAV_SEEN=[]; // các nhóm và trang người dùng hiện tại thấy đư
 const navCount=r=>r.startsWith('list/')?pendingCount(r.slice(5)):r==='tax'&&window.TAX_UI?TAX_UI.todo():0;
 const cntHtml=(c,tax)=>c?'<span class="cnt" title="'+(tax?'Việc thuế cần làm':'Chứng từ chưa ghi sổ')+'">'+c+'</span>':'';
 const subLink=([r,l],cur)=>{ const on=isOn(r,cur); return '<a href="#/'+r+'"'+(on?' class="on" aria-current="page"':'')+'><span>'+l+'</span>'+cntHtml(navCount(r),r==='tax')+'</a>'; };
+/* Nhãn "Mới" cạnh dòng menu của tính năng vừa ra mắt, tự ẩn sau ngày này */
+const NEW_NAV=['prod','trace','tax'], NEW_TILL='2027-02-28';
+const newHtml=r=>NEW_NAV.includes(r)&&todayISO()<=NEW_TILL?'<em class="nw">Mới</em>':'';
 function navHtml(){
   const cur=ROUTE.join('/')||'dashboard'; let cap='';
   NAV_SEEN=NAV.map(g=>({h:g.i.length===1&&g.n>1?g.i[0][1]:g.h,ic:g.ic||g.i[0][2],s:g.s||'',i:g.i.slice()}));
   return NAV_SEEN.map(g=>{
     const on=g.i.some(([r])=>isOn(r,cur)), c=g.i.reduce((n,[r])=>n+navCount(r),0), h=g.s!==cap&&g.s?'<h6'+(g.s==='-'?' class="end"></h6>':'><span>'+g.s+'</span></h6>'):''; cap=g.s;
-    return h+'<div class="nv"><a href="#/'+g.i[0][0]+'" class="nm'+(on?' on':'')+'"'+(on?' aria-current="'+(g.i.length>1?'true':'page')+'"':'')+'>'+ico(g.ic)+'<span class="nl">'+g.h+'</span>'+cntHtml(c,g.i[0][0]==='tax')+'</a>'
+    return h+'<div class="nv"><a href="#/'+g.i[0][0]+'" class="nm'+(on?' on':'')+'"'+(on?' aria-current="'+(g.i.length>1?'true':'page')+'"':'')+'>'+ico(g.ic)+'<span class="nl">'+g.h+'</span>'+newHtml(g.i[0][0])+cntHtml(c,g.i[0][0]==='tax')+'</a>'
       +'<div class="fly"><b>'+g.h+'</b>'+(g.i.length>1?g.i.map(x=>subLink(x,cur)).join(''):'')+'</div></div>'; }).join('');
 }
 /* Hàng thẻ các trang con. Nhóm dài: 6 thẻ đầu nằm ngoài, phần còn lại trong nút "Xem thêm"; trên điện thoại vuốt ngang để thấy hết. */

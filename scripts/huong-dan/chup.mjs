@@ -104,6 +104,8 @@ const SHOTS = {
   'tien-mat': { g: HO, do: open('tax/tienmat'), m: { menu: 'menu', loc: ['#page .panel .ph'], bang: ['.main table'] } },
   'thue-suat': { g: HO, do: async (p) => { await p.evaluate(() => { if (!S.products.some((x) => x.vat === '8%')) S.products.slice(-2).forEach((x) => { x.vat = '8%'; }); }); await open('tax/thuesuat')(p); }, m: { menu: 'menu', bang: ['.main table'], duyet: ['nút:Duyệt', 'nút:Đổi sang'] } },
   'so-hoa-don': { g: HO, do: async (p) => { await p.evaluate(() => { const L = S.docs.outbounds.filter((d) => d.status === 'POSTED' && d.outType === 'Sales').sort((a, b) => a.date < b.date ? 1 : -1); L.forEach((d, i) => { if (i < 4) { delete d.vatNo; delete d.taxInfo; if (d.exportInfo) delete d.exportInfo.vatNo; } else d.taxInfo = { vatNo: '1C26TMA' + String(i).padStart(4, '0'), vatDate: d.date }; }); }); await open('tax/hoadon')(p); }, m: { menu: 'menu', o: ['.kpis', '.main .g3', '.db-kpis'], bang: ['.main table'], luu: ['nút:Lưu số hóa đơn'] } },
+  // Cần có sẵn tin trong bảng tenant_integrations (tenant_id = 0) hoặc máy ra được ba trang chinhphu.vn
+  'tin-thue': { g: HO, h: 1000, do: async (p) => { await open('tax/tin')(p); await p.waitForSelector('.tx-news button', { timeout: 60000 }); }, m: { menu: 'menu', loc: ['#page .db-per'], khuyen: ['khung:Khuyến nghị'], nguon: ['khung:Nguồn tin'] } },
   'lich-thue': { g: HO, h: 1000, do: open('tax/lich'), m: { menu: 'menu', ky: ['.page-h .seg', '#page .seg', 'nút:Khai theo quý'], lich: ['.tx-cal'], chuanbi: ['khung:Chuẩn bị'] } },
   'ho-so-bk': { g: TC, do: open('tax/bangke'), m: { menu: 'menu', bang: ['.main table'] } },
   'hoan-thue': { g: TC, h: 1000, do: open('tax/hoanthue'), m: { menu: 'menu', o: ['.kpis', '.main .g3', '.db-kpis'], bang: ['khung:Các container'] } },

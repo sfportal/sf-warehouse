@@ -3,6 +3,18 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.49.0',
+    date: '2026-12-30',
+    title: 'Tin thuế mới từ trang nhà nước, bộ mẫu hợp tác xã bóc múi cấp đông, nhãn Mới trên menu',
+    changes: [
+      'Trang mới Thuế › Tin thuế mới: thứ Ba, thứ Năm, thứ Bảy tự đọc ba trang của Chính phủ (Hệ thống văn bản, Xây dựng chính sách pháp luật, Công báo), lọc theo ngành và loại hình của đơn vị, kèm việc nên làm và lưu ý.',
+      'Tin ghép với số liệu của đơn vị, ví dụ còn bao nhiêu sản phẩm ghi 8%, bao nhiêu phiếu xuất quá ngày lập hóa đơn. Dự thảo để riêng, ghi rõ chưa áp dụng.',
+      'Quy định mới: mỗi mục có liên kết tới trang Chính phủ. Bổ sung Luật 33/2026/QH16 (doanh thu đến 10 tỷ được chọn cách nộp thuế TNDN từ 2027), sửa phần dịch vụ kế toán theo Luật 62/2026/QH16, bỏ ý kiến lấy từ đơn vị tư vấn.',
+      'Bộ dữ liệu mẫu mới cho Superadmin: hợp tác xã thu mua sầu riêng, bóc múi cấp đông xuất khẩu, 30 ngày, có đủ mẻ sản xuất, giá thành, hồ sơ lô, container và công nợ.',
+      'Menu trái có nhãn “Mới” ở Sản xuất, Truy xuất nguồn gốc và Thuế, tự ẩn sau ngày 28/02/2027.',
+    ],
+  },
+  {
     version: '2.48.0',
     date: '2026-12-30',
     title: 'Thông báo cho quản lý: sản xuất, kiểm kê, thu chi, tổng hợp cuối ngày, tự chọn loại tin',

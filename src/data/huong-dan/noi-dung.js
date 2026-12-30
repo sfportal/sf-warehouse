@@ -271,6 +271,11 @@ export function soan(g) {
       ['Nhập số và ngày lập', 'Lập hóa đơn trên phần mềm hóa đơn trước, rồi chép số vào đây.', 'so-hoa-don', 'bang'],
       ['Bấm “Lưu số hóa đơn”', 'Số đã dùng cho phiếu khác thì phần mềm chặn.', 'so-hoa-don', 'luu'],
     ], xong: 'Phiếu biến mất khỏi danh sách.', loi: [] },
+    { id: 'tin-thue', nhom: 'thue', t: 'Xem tin thuế mới từ trang nhà nước', ai: ['kt', 'ql'], menu: 'Thuế › Tin thuế mới', mo: 'Phần mềm đọc ba trang của Chính phủ vào thứ Ba, thứ Năm, thứ Bảy, lọc tin theo ngành và loại hình của đơn vị.', b: [
+      ['Chọn nhóm tin', 'Liên quan: áp dụng cho đơn vị. Dự thảo: chưa áp dụng, chỉ theo dõi. Tất cả: gồm cả tin ít liên quan.', 'tin-thue', 'loc'],
+      ['Đọc khuyến nghị', 'Việc nên làm, lưu ý và số liệu của đơn vị đang vướng. Bấm “Mở văn bản gốc” để đọc trên trang Chính phủ trước khi áp dụng.', 'tin-thue', 'khuyen'],
+      ['Xem tình trạng nguồn tin', 'Trang nào chưa đọc được thì phần mềm giữ tin cũ và thử lại sau mỗi giờ.', 'tin-thue', 'nguon'],
+    ], xong: 'Bấm “Đánh dấu đã đọc” để tin không còn nhãn “Mới” trên máy này.', loi: [['Có tin của Cục Thuế không?', 'Trang của Cục Thuế không cho phần mềm đọc tự động. Mở gdt.gov.vn bằng liên kết trong khung Nguồn tin.']] },
     { id: 'lich-thue', nhom: 'thue', t: 'Xem lịch nộp thuế', ai: ['kt', 'ql'], menu: 'Thuế › Lịch nộp thuế', mo: 'Hạn trùng ngày nghỉ đã dời sang ngày làm việc kế tiếp.', b: [
       ['Chọn khai theo quý hoặc theo tháng', 'Doanh thu năm trước không quá 50 tỷ thì được chọn khai theo quý.', 'lich-thue', 'ky'],
       ['Xem hạn cả năm', 'Ô được tô là hạn gần nhất.', 'lich-thue', 'lich'],

@@ -1,12 +1,14 @@
 // Bộ dữ liệu mẫu nạp cho doanh nghiệp (Superadmin, hoặc hàng chờ sample_pending trong tenant_integrations).
 // Ngày trong bộ mẫu được dời để ngày cuối (meta.sampleEnd) trùng ngày nạp, nên bảng tổng quan "30 ngày" luôn có số liệu.
 import DURIAN from './durian-30d.json';
+import PROD from './durian-prod-30d.json';
 import INPUT from './agri-input-30d.json';
 import { ensureState, createSnapshot, gzip, validState } from '../store.js';
 import { INDUSTRIES, industryOf } from '../industry.js';
 
 export const SAMPLES = {
   'durian-30d': { label: 'Sầu riêng xuất khẩu – 30 ngày, 15 container, hiện trường', state: DURIAN },
+  'durian-prod-30d': { label: 'HTX thu mua sầu riêng, bóc múi cấp đông xuất khẩu – 30 ngày, có module Sản xuất', state: PROD },
   'agri-input-30d': { label: 'Đại lý phân bón, thuốc BVTV – 30 ngày, hạn dùng, hiện trường', state: INPUT },
 };
 

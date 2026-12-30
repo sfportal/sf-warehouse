@@ -41,6 +41,9 @@
 :root .nm.on svg{opacity:1}
 :root .cnt{flex:none;min-width:20px;padding:0 6px;border-radius:10px;background:color-mix(in srgb,var(--coral) 13%,transparent);color:var(--coral);font-size:11.5px;line-height:20px;font-weight:700;text-align:center}
 :root .nm.on .cnt{background:rgba(255,255,255,.22);color:#fff}
+:root .nw{flex:none;padding:0 6px;border-radius:9px;background:#0f7a4f;color:#fff;font-size:10.5px;line-height:18px;font-weight:700;font-style:normal;letter-spacing:.2px;white-space:nowrap}
+:root .nm:has(.nw){gap:9px;padding-right:8px}
+:root .nm.on .nw{background:#fff;color:#0f7a4f}
 :root :is(.fly,.side-x,.side-ov){display:none}
 @media (max-height:800px){:root .side{--row:34px} :root .nav h6{margin-top:8px} :root .brand{padding-top:10px;padding-bottom:10px;margin-bottom:2px}}
 /* Thu gọn: cột biểu tượng, di chuột vào hiện các trang con */
@@ -52,6 +55,7 @@
   :root[data-nav=mini] .nm{justify-content:center;padding:0}
   :root[data-nav=mini] .nm .nl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   :root[data-nav=mini] .nm .cnt{position:absolute;top:7px;right:7px;min-width:0;width:9px;height:9px;padding:0;border-radius:50%;background:var(--coral);font-size:0}
+  :root[data-nav=mini] .nm .nw{position:absolute;left:50%;bottom:0;transform:translateX(-50%);padding:0 4px;font-size:9px;line-height:13px}
   :root[data-nav=mini] .nv:is(:hover,:focus-within) .fly{display:block}
   :root .fly{position:fixed;left:62px;z-index:60;min-width:220px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(29,27,44,.16)}
   :root .fly b{display:block;padding:6px 10px;font-size:14px;color:var(--ink)}
@@ -637,6 +641,10 @@ body.fd-on .sync-bar{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
 :root .tx-one{line-height:1.55} :root .tx-one p{margin:0 0 12px} :root .tx-one h3{margin:16px 0 6px;font-size:15px} :root .tx-one ul{margin:0 0 14px;padding-left:18px} :root .tx-one li+li{margin-top:4px} :root .tx-one .tx-a{flex-wrap:wrap}
 :root .tx-st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;list-style:none;margin:0 0 16px;padding:0} :root .tx-st li{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:10px;background:var(--line-2);color:var(--muted);font-weight:600;font-size:14px;line-height:1.35} :root .tx-st b{font-size:18px} :root .tx-st li.y{background:var(--ok-bg);color:var(--ok)} :root .tx-st li.c{background:var(--warn-bg);color:var(--warn)}
 :root .tx-note{margin:16px 0 0}
+:root .tx-news{max-height:640px;overflow-y:auto}
+@media (max-width:1000px){:root .tx-g .tx-news{max-height:360px}}
+:root .tx-news button{flex:none}
+:root .tx-news b{font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:1000px){:root .tx-g,:root .tx-g.tx-n{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){:root .tx-l>.tx-row:not(.tx-d){flex-wrap:wrap} :root .tx-row:not(.tx-d) .tx-b{order:3;flex-basis:100%} :root .tx-a{margin-left:auto} :root .tx-cards{grid-template-columns:minmax(0,1fr)}
   :root .tx-st{grid-template-columns:repeat(2,minmax(0,1fr))} :root .tx-ch{gap:3px} :root .tx-ch span{font-size:9px}
