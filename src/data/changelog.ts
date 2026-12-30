@@ -3,6 +3,22 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.50.0',
+    date: '2026-12-31',
+    title: 'Giao diện điện thoại gọn hơn ở mọi ngành, sắp xếp lại trang Thuế',
+    changes: [
+      'Điện thoại: bảng rộng hơn màn hình tự chuyển thành thẻ, không phải kéo ngang. Áp dụng cho danh sách phiếu, tồn kho, công nợ, báo cáo, danh mục và phần chi tiết hàng khi lập phiếu.',
+      'Điện thoại: ô số và bộ lọc xếp hai cột, ô tìm kiếm lên đầu; nút bấm cao hơn; iPhone không còn tự phóng to khi bấm vào ô nhập.',
+      'Thuế › Việc cần làm: ba ô đầu trang cho biết chi phí có thể bị loại, hạn gần nhất và doanh thu năm. Việc cần xử lý hiện trước, mục đã ổn thu gọn thành một dòng.',
+      'Thuế › Hóa đơn: bấm ô số để lọc phiếu trễ, cần lập hôm nay, chờ thông quan. Nút Lưu luôn nằm cuối màn hình; số đang gõ không mất khi lọc hoặc khi dữ liệu tự cập nhật.',
+      'Thuế › Lịch nộp thuế: danh sách chuẩn bị cho hạn gần nhất đứng đầu, bỏ các tháng không có hạn, hạn đã qua thu gọn.',
+      'Thuế › Tin thuế mới, Quy định mới: trên điện thoại, bấm một tin là tới ngay phần khuyến nghị, có nút về danh sách. Hoàn thuế: chọn container ngay trên khung giấy tờ.',
+      'Thứ tự trang trong mục Thuế theo ngành: vật tư và hàng tiêu dùng thấy Hóa đơn, Thuế suất trước; trái cây tươi thấy Tiền mặt, Hóa đơn, Hoàn thuế trước.',
+      'Ngành phân bón, thuốc BVTV, vật tư có thêm trang Hạn dùng theo LOT trong mục Tồn kho.',
+      'Bảng tổng quan: mỗi nhóm hiện ba cảnh báo nặng nhất, phần còn lại bấm “Xem thêm”. Sửa lỗi trang tổng quan bị tràn ngang trên điện thoại.',
+    ],
+  },
+  {
     version: '2.49.1',
     date: '2026-12-31',
     title: 'Tin thuế mới đọc đủ ba trang của Chính phủ',

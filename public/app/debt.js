@@ -67,8 +67,8 @@ function ledgerOf(party,id){
 window.DEBT={ledgerOf,rcAmt,obAmt,isBk,supIsPerson,openPay:(t,p)=>openPay(t,p),partyName:p=>partyName(p)};
 
 /* ---- Giao diện chung ---- */
-const kpi=(l,v,sub,cls)=>'<div class="panel" style="padding:14px 16px"><div class="hint">'+l+'</div><div style="font-size:22px;font-weight:700;margin-top:4px'+(cls==='bad'?';color:var(--bad)':'')+'">'+v+'</div>'+(sub?'<div class="hint">'+sub+'</div>':'')+'</div>';
-const kpis=a=>'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px">'+a.join('')+'</div>';
+const kpi=(l,v,sub,cls)=>'<div class="db-kpi'+(cls==='bad'?' neg':'')+'"><div class="t"><span>'+l+'</span></div><div class="vr"><b>'+v+'</b></div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div>';
+const kpis=a=>'<div class="db-kpis k2">'+a.join('')+'</div>';
 const money=n=>fm(n)+' đ';
 const payPill=x=>x.rem<=0.5?'<span class="pill ok">Đã thanh toán</span>':x.paid>0?'<span class="pill warn">Trả một phần</span>':x.overdue?'<span class="pill bad">Quá hạn</span>':'<span class="pill mute">Chưa thanh toán</span>';
 UI.debt=UI.debt||{};

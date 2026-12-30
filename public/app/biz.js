@@ -2,7 +2,7 @@
  *  - 'fresh' (mặc định): trái cây tươi, nông sản sau chế biến. Giữ nguyên mọi tính năng cũ: xuất khẩu, container, Bảng kê 02…
  *  - 'input': phân bón, thuốc BVTV, vật tư nông nghiệp. Chứng từ khác, không có xuất khẩu, cảnh báo theo hạn dùng và giấy phép lưu hành.
  *  - 'fmcg': hàng tiêu dùng nhanh. Chứng từ như ngành vật tư (hóa đơn GTGT, không Bảng kê 02, container, xuất khẩu) nhưng không có ô thuốc, phân bón;
- *    mọi sản phẩm cần hạn dùng trừ khi đánh dấu "Không có hạn dùng"; menu có thêm trang Hạn dùng theo LOT.
+ *    mọi sản phẩm cần hạn dùng trừ khi đánh dấu "Không có hạn dùng"; menu có thêm trang Hạn dùng theo LOT (ngành vật tư cũng có).
  * isInput(), isFmcg(): đúng một ngành. isTrade(): ngành mua bán có hóa đơn (input hoặc fmcg), dùng cho phần chung của hai ngành.
  * Đã chọn thì cố định: máy chủ cũng không nhận đổi ngành (functions/_lib/industry.js).
  * Doanh nghiệp cũ chưa chọn được hiểu là 'fresh' nên dữ liệu và giao diện không đổi.
@@ -95,10 +95,10 @@ MASTER.products.def=()=>Object.assign(_pdef(),isFmcg()?{unit:S.units.includes('C
 const _mfModal=mfModal;
 mfModal=function(ent,id){ syncFields(); return _mfModal(ent,id); };
 
-/* Menu theo ngành: vật tư nông nghiệp, FMCG ẩn Bảng kê 02, Lãi lỗ container khi chưa có dữ liệu cũ dùng tới; trang Hạn dùng theo LOT chỉ có ở FMCG */
+/* Menu theo ngành: vật tư nông nghiệp, FMCG ẩn Bảng kê 02, Lãi lỗ container khi chưa có dữ liệu cũ dùng tới; trang Hạn dùng theo LOT chỉ có ở hai ngành này */
 const _navHtml=navHtml;
 function hiddenNav(){
-  const hide=isFmcg()?[]:['expiry']; if(!isHtx()) hide.push('htx'); if(!isTrade()) return hide;
+  const hide=isTrade()?[]:['expiry']; if(!isHtx()) hide.push('htx'); if(!isTrade()) return hide;
   if(!S.docs.receipts.some(d=>d.purchaseDoc==='bk02'&&d.status!=='CANCELLED')) hide.push('debt/bk02'); if(!S.docs.outbounds.some(d=>d.containerNo&&d.status!=='CANCELLED')) hide.push('debt/container');
   return hide;
 }
@@ -112,7 +112,7 @@ document.addEventListener('change',e=>{ const t=e.target; if(!isTrade()||!t||!t.
   setTimeout(()=>{ const l=ED&&ED.doc&&ED.doc.lines[+m[1]]; if(!l||l.expDate||!l.mfgDate) return; const p=prod(l.productId)||{}; const n=+p.shelfMonths; if(!(n>0)) return;
     const d=new Date(l.mfgDate+'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth()+n); l.expDate=d.toISOString().slice(0,10); render(); },0); });
 
-/* Hạn dùng theo LOT (menu Tồn kho, ngành FMCG): LOT còn tồn, hạn gần nhất lên đầu */
+/* Hạn dùng theo LOT (menu Tồn kho, ngành FMCG và vật tư nông nghiệp): LOT còn tồn, hạn gần nhất lên đầu */
 const kho=NAV.find(g=>g.i.some(x=>x[0]==='layers')); if(kho) kho.i.splice(kho.i.findIndex(x=>x[0]==='layers')+1,0,['expiry','Hạn dùng theo LOT','flag']);
 function vExpiry(){
   const f=UI.expiry=UI.expiry||{st:'',wh:'',q:''}, t=todayISO(), wd=Math.max(1,+S.settings.expiryWarnDays||90), q=String(f.q||'').toLowerCase();

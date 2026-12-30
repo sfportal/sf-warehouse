@@ -186,6 +186,8 @@ function analyze(from,to){
   return out.sort((a,b)=>rank[a.lvl]-rank[b.lvl]);
 }
 const CATS=[['biz','Kinh doanh','chart'],['acc','Kế toán & thuế','book'],['cash','Dòng tiền & công nợ','coin'],['stock','Kho hàng','box']];
+/* Mỗi cột hiện 3 cảnh báo nặng nhất, phần còn lại bấm mở */
+const alRow=x=>'<a class="db-al '+x.lvl+'" href="#/'+x.go+'"><span class="lv">'+LV[x.lvl][0]+'</span><b>'+esc(x.t)+'</b><p>'+esc(x.d)+'</p></a>';
 const LV={bad:['Nghiêm trọng','bad'],warn:['Cần chú ý','warn'],info:['Thông tin','info']};
 function alertsPanel(list){
   const n=k=>list.filter(x=>x.lvl===k).length;
@@ -193,7 +195,7 @@ function alertsPanel(list){
     +['bad','warn','info'].map(k=>'<span class="db-cnt '+k+'">'+n(k)+' '+LV[k][0].toLowerCase()+'</span>').join('')+'</div>'
     +'<div class="db-acols">'+CATS.map(([c,t,ic])=>{ const its=list.filter(x=>x.cat===c);
       return '<div class="db-acol"><h3>'+ico(ic)+t+(its.length?'<em>'+its.length+'</em>':'')+'</h3>'
-        +(its.length?its.map(x=>'<a class="db-al '+x.lvl+'" href="#/'+x.go+'"><span class="lv">'+LV[x.lvl][0]+'</span><b>'+esc(x.t)+'</b><p>'+esc(x.d)+'</p></a>').join(''):'<div class="db-al none">'+ico('check')+'Không có cảnh báo</div>')+'</div>'; }).join('')
+        +(its.length?its.slice(0,its.length>4?3:4).map(alRow).join('')+(its.length>4?'<details class="db-more"><summary>Xem thêm '+(its.length-3)+' cảnh báo</summary>'+its.slice(3).map(alRow).join('')+'</details>':''):'<div class="db-al none">'+ico('check')+'Không có cảnh báo</div>')+'</div>'; }).join('')
     +'</div><p class="db-anote">Phân tích tự động từ chứng từ '+(SIM?'đã ghi sổ và chưa ghi sổ (tạm tính)':'đã ghi sổ')+' trong kỳ đang chọn. Cảnh báo thuế mang tính nhắc việc, kế toán cần đối chiếu quy định hiện hành.</p></div>';
 }
 
