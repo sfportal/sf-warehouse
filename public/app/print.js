@@ -129,11 +129,13 @@ const FORMS={
 const FNAME={receipt:'Phieu-nhap-kho',outbound:'Phieu-xuat-kho',waybill:'Van-don',handover:'Bien-ban-giao-nhan',count:'Bien-ban-kiem-ke',value:'Bien-ban-xac-dinh-gia-tri',decision:'Quyet-dinh-huy',record:'Bien-ban-huy'};
 const FLABEL={receipt:'Phiếu nhập kho',outbound:'Phiếu xuất kho',waybill:'Vận đơn',handover:'Biên bản giao nhận',count:'Biên bản kiểm kê',value:'Biên bản xác định giá trị',decision:'Quyết định hủy',record:'Biên bản hủy'};
 
+// Mẫu của các phần khác (phiếu sản xuất, phiếu truy xuất) khai ở window.PDF_EXTRA: {tên mẫu: {name, label, find(id), spec(d,co,H)}}
+const XF=f=>(window.PDF_EXTRA||{})[f], labelOf=f=>FLABEL[f]||(XF(f)||{}).label||'', nameOf=f=>FNAME[f]||(XF(f)||{}).name||'Chung-tu';
 let PJOB=null;
 function dialog(k,id,form,mode){
   PJOB={k,id,form,mode}; const v=coInfo();
   const f=(key,l,w,ph)=>'<div class="f'+(w?' '+w:'')+'"><label>'+l+'</label><input id="pi_'+key+'" value="'+esc(v[key]||'')+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></div>';
-  openModal({title:(mode==='sign'?'Gửi sang Ký số: ':'Tải PDF: ')+FLABEL[form],html:'<p class="hint" style="margin:0 0 10px">Thông tin in ở góc trái trên và phần chữ ký. Hệ thống nhớ cho lần sau trên máy này.</p><div class="fg">'
+  openModal({title:(mode==='sign'?'Gửi sang Ký số: ':'Tải PDF: ')+labelOf(form),html:'<p class="hint" style="margin:0 0 10px">Thông tin in ở góc trái trên và phần chữ ký. Hệ thống nhớ cho lần sau trên máy này.</p><div class="fg">'
     +f('name','Tên doanh nghiệp / HTX','w2')+f('tax','Mã số thuế')+f('phone','Điện thoại')+f('address','Địa chỉ','w3')+f('director','Giám đốc / người đại diện')+f('accountant','Kế toán trưởng')+f('keeper','Thủ kho','','Để trống: lấy người quản lý kho')+'</div>',
     actions:[{label:'Hủy',fn:closeModal},{label:mode==='sign'?'Tạo PDF và mở trình ký':'Tải PDF',cls:'p',fn:go}]});
 }
@@ -141,22 +143,22 @@ async function go(){
   const j=PJOB; if(!j) return; const g=k=>{ const e=document.getElementById('pi_'+k); return e?e.value.trim():''; };
   const co={name:g('name'),tax:g('tax'),address:g('address'),phone:g('phone'),director:g('director'),accountant:g('accountant'),keeper:g('keeper')};
   try{ localStorage.setItem(INFO_KEY(),JSON.stringify(co)); }catch(e){}
-  const d=docById(j.k,j.id)||(ED&&ED.doc&&ED.doc.id===j.id?ED.doc:null); if(!d){ toast('Không tìm thấy chứng từ',true); return; }
+  const d=(XF(j.form)?XF(j.form).find(j.id):docById(j.k,j.id))||(ED&&ED.doc&&ED.doc.id===j.id?ED.doc:null); if(!d){ toast('Không tìm thấy chứng từ',true); return; }
   const btns=[...document.querySelectorAll('.modal button')]; btns.forEach(b=>b.disabled=true); toast('Đang tạo PDF…');
   try{
     LIB=LIB||await import('/app/doc-pdf.js?v='+ver());
-    const spec=j.form==='receipt'?specReceipt(d,co):j.form==='outbound'?specOutbound(d,co):j.form==='waybill'?specWaybill(d,co):j.form==='count'?specCount(d,co):FORMS.disposals.some(x=>x[0]===j.form)?specDispose(j.form,d,co):specHandover(j.k,d,co);
+    const spec=XF(j.form)?XF(j.form).spec(d,co,{nf,right:baseRight}):j.form==='receipt'?specReceipt(d,co):j.form==='outbound'?specOutbound(d,co):j.form==='waybill'?specWaybill(d,co):j.form==='count'?specCount(d,co):FORMS.disposals.some(x=>x[0]===j.form)?specDispose(j.form,d,co):specHandover(j.k,d,co);
     const bytes=await LIB.makeDocPdf(spec);
-    const fname=FNAME[j.form]+'_'+String(d.no||'moi').replace(/[^\w.-]+/g,'-')+'_'+(d.date||'')+'.pdf';
+    const fname=nameOf(j.form)+'_'+String(d.no||'moi').replace(/[^\w.-]+/g,'-')+'_'+(d.date||'')+'.pdf';
     const blob=new Blob([bytes],{type:'application/pdf'});
     if(j.mode==='sign'){
-      const form=new FormData(); form.append('file',new File([blob],fname,{type:'application/pdf'})); form.append('title',FLABEL[j.form]+' '+(d.no||'')+' ngày '+fd(d.date)); form.append('category',FLABEL[j.form]); form.append('note','Kết xuất từ '+(d.no||''));
+      const form=new FormData(); form.append('file',new File([blob],fname,{type:'application/pdf'})); form.append('title',labelOf(j.form)+' '+(d.no||'')+' ngày '+fd(d.date)); form.append('category',labelOf(j.form)); form.append('note','Kết xuất từ '+(d.no||''));
       const r=await fetch('/api/kyso/docs',{method:'POST',body:form,credentials:'same-origin'}); const res=await r.json().catch(()=>({}));
       if(!r.ok) throw new Error(res.message||res.error||('Lỗi '+r.status));
-      aud('Gửi '+FLABEL[j.form]+' sang Ký số',d.no||'','',fname,''); closeModal(); save(); location.hash='#/kyso/edit/'+res.id; toast('Đã lưu vào Hồ sơ ký số.');
+      aud('Gửi '+labelOf(j.form)+' sang Ký số',d.no||'','',fname,''); closeModal(); save(); location.hash='#/kyso/edit/'+res.id; toast('Đã lưu vào Hồ sơ ký số.');
     } else {
       const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fname; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
-      aud('Tải PDF '+FLABEL[j.form],d.no||'','',fname,''); closeModal(); save(); toast('Đã tải '+fname);
+      aud('Tải PDF '+labelOf(j.form),d.no||'','',fname,''); closeModal(); save(); toast('Đã tải '+fname);
     }
   }catch(e){ console.error(e); if(window.SF_LOG) SF_LOG(e,'docpdf'); toast('Không tạo được PDF: '+e.message,true); btns.forEach(b=>b.disabled=false); }
 }

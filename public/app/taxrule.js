@@ -58,7 +58,7 @@ const NEWS=[
     do:['Hỏi nhà cung cấp bảng giá áp dụng từ tháng 01/2027.','Tính lại giá bán cho hàng nhập sau ngày 01/01/2027.'],go:'m/products',gl:'Mở Sản phẩm'},
   {id:'txng',t:'Truy xuất nguồn gốc hàng rủi ro cao',when:'Từ 01/01/2027',for:ALL,law:'Nghị định 372/2026/NĐ-CP',
     say:'Bắt buộc với hàng nằm trong danh mục rủi ro cao do các bộ quản lý ngành ban hành. Phần mềm chưa có danh mục này, cần kiểm tra theo từng mặt hàng.',
-    do:['Ghi đủ LOT, ngày nhập, nhà cung cấp trên phiếu nhập.','Hỏi cơ quan quản lý ngành xem mặt hàng có thuộc danh mục không.'],go:'layers',gl:'Mở LOT / FIFO Layer'},
+    do:['Ghi đủ LOT, ngày nhập, nhà cung cấp trên phiếu nhập.','Hỏi cơ quan quản lý ngành xem mặt hàng có thuộc danh mục không.'],go:'trace',gl:'Mở Truy xuất nguồn gốc'},
   {id:'luong',t:'Lương tối thiểu vùng mới',when:'Năm 2027',for:ALL,law:'Nghị định 399/2026/NĐ-CP',
     say:'Mỗi tháng: vùng I 5,70 triệu; vùng II 5,08 triệu; vùng III 4,45 triệu; vùng IV 4,04 triệu đồng.',
     do:['Rà hợp đồng lao động và mức đóng bảo hiểm.']},

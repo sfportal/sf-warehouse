@@ -27,7 +27,7 @@ const parts: Part[] = [
       { t: 'Đăng nhập', d: ['Nhập Mã doanh nghiệp, Email, Mật khẩu rồi bấm Đăng nhập.', 'Hệ thống nhớ mã doanh nghiệp cho lần sau trên cùng máy.'], img: '04-login', cap: 'Đăng nhập doanh nghiệp: 3 trường.' },
       { t: 'Thiết lập ban đầu và hướng dẫn thao tác', d: ['Lần đầu dùng: mở Cài đặt → Thiết lập ban đầu. Trang liệt kê mục bắt buộc (thông tin doanh nghiệp, ngành hàng, quy trình duyệt, kho và địa chỉ kho, sản phẩm, nhà cung cấp, khách hàng) và mục tùy chọn (tài khoản nhân sự, vị trí kho, tồn đầu kỳ, CSĐG / MSVT, người ký, ngân hàng, ký số, API). Mục đã xong tự được đánh dấu.', 'Trên laptop, bấm nút “?” → “Hướng dẫn thao tác trên giao diện”: hệ thống tô sáng từng phần, chỉ chỗ cần bấm để làm quen giao diện, lập phiếu nhập, lập phiếu xuất. Bấm “Bỏ qua” bất cứ lúc nào.'] },
       { t: 'Chọn ngành kinh doanh', d: ['Thiết lập ban đầu (hoặc Cài đặt → Cấu hình → Ngành kinh doanh) có 3 lựa chọn: Trái cây tươi, nông sản sau chế biến; Phân bón, thuốc BVTV, vật tư nông nghiệp; hoặc Hàng tiêu dùng nhanh (FMCG). Tính năng đi theo ngành nên chọn xong không đổi được. Doanh nghiệp dùng từ trước mà chưa chọn được hiểu là Trái cây tươi, nông sản.', 'Ngành phân bón, thuốc BVTV: không có xuất khẩu, container, Bảng kê 02. Phiếu nhập ghi số hóa đơn GTGT, ngày sản xuất, hạn dùng; tệp bắt buộc là hóa đơn GTGT đầu vào và phiếu giao hàng (thêm nhóm CO/CQ, giấy hợp quy). Phiếu xuất bán bắt buộc phiếu giao hàng và hóa đơn GTGT bán ra.', 'Sản phẩm có thêm loại vật tư, số đăng ký / QĐ lưu hành và hạn, hoạt chất, nhà sản xuất, nhóm độc, hạn dùng theo tháng (tự điền hạn dùng LOT khi nhập). Bảng tổng quan tính theo giá trị, cảnh báo LOT hết hạn hoặc sắp hết hạn, hàng tồn lâu, sản phẩm thiếu số đăng ký hoặc hết hạn lưu hành, giấy chứng nhận đủ điều kiện buôn bán sắp hết hạn.', 'Ngành FMCG: chứng từ như ngành vật tư (hóa đơn GTGT, phiếu giao hàng), không có ô thuốc, phân bón. Menu Tồn kho có trang Hạn dùng theo LOT, hạn gần nhất lên đầu. Sản phẩm có nhãn hàng, số công bố, hạn dùng theo tháng; hàng không có hạn dùng thì đánh dấu để không bị nhắc.', 'Hợp tác xã: chọn ngành theo mặt hàng chính, rồi chọn Loại hình đơn vị ngay bên dưới (sản xuất, thu mua, hoặc cả hai). Thành viên khai ở Nhà cung cấp với loại “Thành viên HTX”; Báo cáo → Giao dịch với thành viên tách phần mua, bán với thành viên và bên ngoài.', 'Đổi ngành lúc nào cũng được, dữ liệu đã nhập không bị sửa hay xóa.'] },
-      { t: 'Bảng tổng quan', d: ['Hàng ô lớn phía trên là lối tắt cho các việc hằng ngày: Mua hàng, Xuất hàng, Công nợ, Chờ duyệt/ghi sổ, Hướng dẫn.', 'Bên dưới là giá trị tồn kho, tổng nhập/xuất, cảnh báo. Menu bên trái có 14 mục: hàng hóa, tiền và thuế, hồ sơ, Cài đặt ở đáy. Mỗi mục có nhiều trang thì các trang nằm trên hàng thẻ ở đầu màn hình.', 'Nút ☰ thu menu còn cột biểu tượng, đưa chuột vào biểu tượng để chọn trang. Số đỏ là chứng từ chưa ghi sổ hoặc việc thuế cần làm.'], img: '05-dashboard', cap: 'Bảng tổng quan với các lối tắt bắt đầu nhanh.' },
+      { t: 'Bảng tổng quan', d: ['Hàng ô lớn phía trên là lối tắt cho các việc hằng ngày: Mua hàng, Xuất hàng, Công nợ, Chờ duyệt/ghi sổ, Hướng dẫn.', 'Bên dưới là giá trị tồn kho, tổng nhập/xuất, cảnh báo. Menu bên trái có 16 mục, thêm Sản xuất nếu đơn vị dùng module này: hàng hóa, tiền và thuế, hồ sơ, Cài đặt ở đáy. Mỗi mục có nhiều trang thì các trang nằm trên hàng thẻ ở đầu màn hình.', 'Nút ☰ thu menu còn cột biểu tượng, đưa chuột vào biểu tượng để chọn trang. Số đỏ là chứng từ chưa ghi sổ hoặc việc thuế cần làm.'], img: '05-dashboard', cap: 'Bảng tổng quan với các lối tắt bắt đầu nhanh.' },
       { t: 'Nút “Tạo mới”', d: ['Ở góc trên, nút “Tạo mới” mở danh sách các chứng từ bạn được phép lập: phiếu nhập, chi phí thu mua, phiếu xuất, phiếu kiểm kê, phiếu chi, phiếu thu…', 'Nút “?” mở danh sách hướng dẫn: thao tác từng bước trên màn hình, thiết lập ban đầu và trang này.'], img: '06-quick', cap: 'Menu Tạo mới: lập chứng từ chỉ với một lần bấm.' },
     ],
   },
@@ -95,7 +95,25 @@ const parts: Part[] = [
     ],
   },
   {
-    id: 'tax', n: '9', h: 'Thuế và tuân thủ', who: 'Kế toán, Quản lý',
+    id: 'prod', n: '9', h: 'Sản xuất', who: 'Thủ kho, Kế toán. Chỉ có khi đơn vị bật module Sản xuất',
+    intro: 'Mỗi mẻ một phiếu, theo dõi đầu vào và đầu ra. Tại xưởng ghi giấy, xong việc mới nhập máy.',
+    steps: [
+      { t: 'Bật module Sản xuất', d: ['Superadmin tích “Có module Sản xuất” khi tạo doanh nghiệp. Đơn vị đang dùng thì bật ở Cài đặt → Cấu hình.', 'Bật rồi không tắt được, vì giá thành và giá vốn của thành phẩm nằm trong các phiếu sản xuất.'] },
+      { t: 'Đưa nguyên liệu vào, nhập thành phẩm', d: ['Mở Sản xuất, bấm “Tạo phiếu sản xuất”. Chọn nguyên liệu, đúng lô đã dùng và số lượng. Mẻ nhiều ngày vẫn dùng một phiếu.', 'Có thành phẩm thì bấm “Nhập thành phẩm”, chọn kho nhận. Hàng bán được ngay theo giá tạm.'] },
+      { t: 'Nhập chi phí, hoàn tất', d: ['Kế toán ghi nhân công, điện, bao bì, phụ phẩm bán được, hỏng do sự cố rồi bấm “Hoàn tất”.', 'Giá tạm đổi thành giá thật và giá vốn các phiếu đã bán tính lại theo. Chi phí về muộn thì phần mềm báo lệch và có nút tính lại.'] },
+    ],
+  },
+  {
+    id: 'trace', n: '10', h: 'Truy xuất, hồ sơ pháp lý, đối soát', who: 'Mọi ngành',
+    intro: 'Ba phần này luôn có, không cần bật. Thiếu giấy tờ thì phần mềm nhắc, không chặn công việc.',
+    steps: [
+      { t: 'Truy xuất theo đơn hàng', d: ['Mở Truy xuất nguồn gốc, tìm theo số phiếu, khách, hóa đơn hoặc mã lô. Trang hiện người bán, lô mua vào, mẻ sản xuất nếu có và giấy tờ liên quan.', 'Phiếu xuất chưa chỉ rõ lô thì nguồn gốc đang suy theo thứ tự nhập trước xuất trước. Kiểm với kho rồi bấm “Xác nhận lô đã giao”.', '“Bản cho khách” không có giá và không lộ tên người bán. Tìm theo mã lô để có danh sách khách cần báo khi thu hồi.'] },
+      { t: 'Hồ sơ pháp lý', d: ['Danh sách giấy nên có theo ngành: của doanh nghiệp, sản phẩm, nhà cung cấp, từng lô. Trả lời năm câu hỏi để ẩn giấy không liên quan.', 'Mỗi giấy ghi số, ngày hết hạn, tệp chụp. Phần mềm nhắc trước 90 ngày. Danh mục là gợi ý, hãy hỏi người phụ trách pháp lý trước khi nộp hồ sơ.'] },
+      { t: 'Đối soát tháng', d: ['Báo cáo → Đối soát tháng so các cặp số: sổ kho với tồn từng lô, phiếu nhập với sổ kho, chi phí sản xuất với thành phẩm, hàng bán với hóa đơn.', 'Bấm “Chốt số” để lưu lại. Sau đó có phiếu làm số đổi thì trang này báo. Chốt số không khóa sổ.'] },
+    ],
+  },
+  {
+    id: 'tax', n: '11', h: 'Thuế và tuân thủ', who: 'Kế toán, Quản lý',
     intro: 'Mục Thuế trên menu soát chứng từ của đơn vị theo quy định đang áp dụng. Nội dung để nhắc việc, kế toán đối chiếu văn bản gốc trước khi kê khai.',
     steps: [
       { t: 'Việc cần làm', d: ['Danh sách phần mềm tự soát: tiền mặt vượt mức, người bán thiếu căn cước, phiếu xuất chưa có số hóa đơn, sản phẩm còn ghi 8%. Bấm “Mở” để tới chỗ cần sửa.', 'Khung bên phải ghi các hạn nộp sắp tới. “Lịch nộp thuế” cho xem cả năm, theo quý hoặc theo tháng.'], img: '25-tax', cap: 'Việc cần làm và hạn nộp sắp tới.' },
@@ -106,7 +124,7 @@ const parts: Part[] = [
     ],
   },
   {
-    id: 'admin', n: '10', h: 'Quản trị: nhân sự, vai trò, phiên bản', who: 'Chủ sở hữu, Quản trị viên',
+    id: 'admin', n: '12', h: 'Quản trị: nhân sự, vai trò, phiên bản', who: 'Chủ sở hữu, Quản trị viên',
     intro: 'Chủ doanh nghiệp tạo tài khoản cho nhân viên, gán vai trò. Có thể tạo bản lưu dữ liệu và khôi phục khi cần.',
     steps: [
       { t: 'Vai trò và quyền', d: ['Cài đặt → Phân quyền: xem, sửa hoặc tạo vai trò mới bằng cách tick quyền.', 'Mỗi người dùng gắn với một vai trò.'], img: '20-roles', cap: 'Bảng vai trò và quyền.' },
@@ -115,7 +133,7 @@ const parts: Part[] = [
     ],
   },
   {
-    id: 'tools', n: '11', h: 'Tìm nhanh, ký số, API và MCP', who: 'Mọi tài khoản; API & MCP: Quản trị viên',
+    id: 'tools', n: '13', h: 'Tìm nhanh, ký số, API và MCP', who: 'Mọi tài khoản; API & MCP: Quản trị viên',
     intro: 'Các công cụ hỗ trợ xử lý nghiệp vụ nhanh và kết nối hệ thống khác.',
     steps: [
       { t: 'Tìm kiếm thông minh', d: ['Bấm ô tìm kiếm trên đầu trang hoặc Ctrl+K: tìm chức năng, phiếu, khách hàng, nhà cung cấp, sản phẩm, LOT, container. Gõ không dấu vẫn khớp.', 'Gõ tiền tố để lọc: pn: phiếu nhập, px: phiếu xuất, kh: khách hàng, ncc: nhà cung cấp, sp: sản phẩm, lot: LOT, ct: chứng từ, kk: phiếu kiểm kê, cn: chức năng.', 'Tìm theo việc cũng ra đúng trang: gõ “8%”, “hạn nộp”, “số hóa đơn”, “biên bản hủy”.'] },

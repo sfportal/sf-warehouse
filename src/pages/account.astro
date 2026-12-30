@@ -36,7 +36,7 @@ import Portal from '../layouts/Portal.astro';
   import { api, ApiError, bindPwToggles, toast } from '../lib/client';
   import type { Me } from '../lib/client';
   bindPwToggles();
-  const PERM_LABEL: Record<string, string> = { '*': 'Toàn quyền', master: 'Danh mục', create_receipt: 'Tạo phiếu nhập', create_cost: 'Tạo chi phí', create_outbound: 'Tạo phiếu xuất', create_return: 'Tạo hoàn hàng', create_disposal: 'Tạo hủy hàng', create_adjust: 'Tạo điều chỉnh', create_opening: 'Tạo tồn đầu kỳ', approve: 'Phê duyệt', post: 'Ghi sổ', reverse: 'Đảo chứng từ', settings: 'Cấu hình', audit: 'Xem nhật ký', import: 'Nhập Excel' };
+  const PERM_LABEL: Record<string, string> = { '*': 'Toàn quyền', master: 'Danh mục', create_receipt: 'Tạo phiếu nhập', create_cost: 'Tạo chi phí', create_outbound: 'Tạo phiếu xuất', create_return: 'Tạo hoàn hàng', create_disposal: 'Tạo hủy hàng', create_adjust: 'Tạo điều chỉnh', produce: 'Phiếu sản xuất', create_opening: 'Tạo tồn đầu kỳ', approve: 'Phê duyệt', post: 'Ghi sổ', reverse: 'Đảo chứng từ', settings: 'Cấu hình', audit: 'Xem nhật ký', import: 'Nhập Excel' };
   if (new URLSearchParams(location.search).get('first')) document.getElementById('first')!.hidden = false;
   document.addEventListener('me', (e) => {
     const me = (e as CustomEvent<Me>).detail;

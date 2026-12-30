@@ -4,7 +4,7 @@ import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, p
 import { clearTries, tenantWho } from '../../../_lib/login-limit.js';
 import { superCan, superSees } from '../../../_lib/super.js';
 import { mutateState, readState, SKIP } from '../../../_lib/store.js';
-import { INDUSTRIES, ORG_TYPES, industryOf, setIndustry, validIndustry } from '../../../_lib/industry.js';
+import { INDUSTRIES, ORG_TYPES, hasProduction, industryOf, setIndustry, setProduction, validIndustry } from '../../../_lib/industry.js';
 import { closeVisits } from '../../../_lib/super-visits.js';
 import { handle, needSuper, HttpErr, logAccount } from '../../../_lib/admin.js';
 
@@ -39,7 +39,7 @@ export const onRequestGet = handle(async ({ env, params, data }) => {
   const cur = await readState(db, tid), s = (cur && cur.state.settings) || {}, k = industryOf(cur && cur.state);
   const pick = (spec, get) => Object.fromEntries(Object.keys(spec).map((x) => [x, get(x) || '']));
   return json({
-    industry: k, industryLabel: INDUSTRIES[k] || '', orgLabel: ORG_TYPES[s.orgType] || '',
+    industry: k, industryLabel: INDUSTRIES[k] || '', orgLabel: ORG_TYPES[s.orgType] || '', production: hasProduction(cur && cur.state),
     ...(superCan(me, 'edit') ? { info: pick(INFO, (x) => infoOf(s, x)), contact: pick(CONTACT, (x) => t['contact_' + x]) } : {}),
     ...(superCan(me, 'password') ? { owners: (await db.prepare('SELECT email FROM accounts WHERE tenant_id = ? AND is_owner = 1 ORDER BY id').bind(tid).all()).results.map((a) => a.email) } : {}),
   });
@@ -52,13 +52,14 @@ export const onRequestPatch = handle(async (context) => {
   if (!t || !superSees(data.superSession.account, t.id)) throw new HttpErr(404, 'Không tìm thấy doanh nghiệp.');
   const b = await readJson(request);
   if (!b) throw new HttpErr(400, 'Dữ liệu không hợp lệ.');
-  if (['name', 'note', 'status', 'info', 'contact', 'industry'].some((k) => b[k] !== undefined)) needSuper(context, 'edit', t.id);
+  if (['name', 'note', 'status', 'info', 'contact', 'industry', 'production'].some((k) => b[k] !== undefined)) needSuper(context, 'edit', t.id);
   if (b.dataExport !== undefined) needSuper(context, 'export', t.id);
   if (b.ownerEmail !== undefined || b.ownerPassword !== undefined) needSuper(context, 'password', t.id);
   const by = 'super:' + data.superSession.account.email;
   const sets = [], binds = [], notes = [];
   const info = readFields(b.info, INFO), contact = readFields(b.contact, CONTACT);
   if (b.industry !== undefined && !validIndustry(b.industry)) throw new HttpErr(400, 'Ngành kinh doanh không hợp lệ.');
+  if (b.production !== undefined && b.production !== true) throw new HttpErr(400, 'Module Sản xuất đã bật thì không tắt được.');
   if (b.name !== undefined) {
     const name = String(b.name).trim();
     if (!name) throw new HttpErr(400, 'Nhập tên doanh nghiệp.');
@@ -103,7 +104,7 @@ export const onRequestPatch = handle(async (context) => {
   }
   // Phần nằm trong dữ liệu kho: thông tin in trên chứng từ, tên công ty (nếu đang trùng tên cũ) và ngành khi chưa chọn.
   const newName = b.name === undefined ? t.name : String(b.name).trim();
-  if (Object.keys(info).length || newName !== t.name || b.industry !== undefined) {
+  if (Object.keys(info).length || newName !== t.name || b.industry !== undefined || b.production) {
     const done = await mutateState(db, t.id, (s) => {
       const was = industryOf(s), old = s.settings || {}, p = Object.assign({}, old.printInfo), log = [];
       if (b.industry !== undefined && was && was !== b.industry) throw new HttpErr(409, 'Ngành kinh doanh đã chọn là "' + INDUSTRIES[was] + '" và không đổi được.');
@@ -113,6 +114,7 @@ export const onRequestPatch = handle(async (context) => {
       if (newName !== t.name && p.name === t.name) p.name = newName;
       if (Object.keys(p).length) s.settings.printInfo = p;
       if (b.industry !== undefined && !was) { setIndustry(s, b.industry); log.push(['Ngành kinh doanh', '', INDUSTRIES[b.industry]]); }
+      if (b.production && !hasProduction(s)) { setProduction(s, 'Superadmin'); log.push(['Module Sản xuất', 'tắt', 'bật']); }
       if (!log.length) return SKIP;
       pushAudit(s, { name: data.superSession.account.email, role: 'Superadmin' }, 'Superadmin sửa thông tin doanh nghiệp', '—', log.map(([l, o]) => l + ': ' + (o || 'trống')).join('; '), log.map(([l, , v]) => l + ': ' + (v || 'trống')).join('; '));
       return log.map(([l]) => l.toLowerCase());

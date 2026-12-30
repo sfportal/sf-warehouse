@@ -164,18 +164,20 @@ function replay(S,pid,wid,opt){
       const L=mk(d.no+'#'+(i+1),lot,d.date,+l.qty,unit,seq,'Nhập kho',e,{basePrice:+l.price,purchaseCost:alloc,receiptLineNo:l.lineNo||i+1,mfgDate:l.mfgDate,expDate:l.expDate,supplierId:d.supplierId,location:l.location||''});
       row(e,L,{in:L.origQty},'Nhập kho',unit,d.invoiceNo||'');
     } else if(e.k==='ADJ_IN'){
-      const unit=costOv[lot]!==undefined?costOv[lot]:+l.unitCost||0;
-      const L=mk(d.no+'#'+(i+1),lot,l.receiptDate||d.date,+l.qty,unit,seq,'Điều chỉnh tăng',e,{basePrice:unit,purchaseCost:0});
-      row(e,L,{in:L.origQty},'Điều chỉnh tăng',unit,d.reason||'');
+      const made=d.prodId?prodUnit(S,d.prodId,pid):undefined; // thành phẩm: giá thành thật nếu phiếu sản xuất đã hoàn tất, chưa thì giá tạm trên dòng
+      const unit=costOv[lot]!==undefined?costOv[lot]:made!==undefined?made:+l.unitCost||0, name=d.prodId?'Nhập từ sản xuất':'Điều chỉnh tăng';
+      const L=mk(d.no+'#'+(i+1),lot,l.receiptDate||d.date,+l.qty,unit,seq,name,e,Object.assign({basePrice:unit,purchaseCost:0},d.prodId?{prodId:d.prodId,mfgDate:l.mfgDate||'',expDate:l.expDate||'',location:l.location||''}:{}));
+      row(e,L,{in:L.origQty},name,unit,d.reason||'');
     } else if(e.k==='OUT'){
-      const need=+l.qty, av=avail(), tot=av.reduce((s,L)=>s+rem(L),0);
-      if(tot+eps<need){ errors.push({type:'SHORT',docId:d.id,docNo:d.no,kind:'outbounds',productId:pid,warehouseId:wid,date:d.date,need,available:tot,short:need-tot}); continue; }
+      const pin=String(l.pickLot||'').trim(), need=+l.qty, av=pin?avail().filter(L=>L.lot===pin):avail(), tot=av.reduce((s,L)=>s+rem(L),0); // pickLot: người lập chỉ định lô, trống thì theo FIFO
+      if(tot+eps<need){ errors.push({type:'SHORT',lot:pin,docId:d.id,docNo:d.no,kind:'outbounds',productId:pid,warehouseId:wid,date:d.date,need,available:tot,short:need-tot}); continue; }
       let left=need;
       for(const L of av){ if(left<=eps)break; const t=Math.min(rem(L),left); L.allocQty+=t; left-=t;
         const a={id:d.no+'-'+(i+1)+'-'+L.id,outboundId:d.id,outboundNo:d.no,lineNo:i+1,productId:pid,warehouseId:wid,layerId:L.id,lot:L.lot,
           receiptDate:L.receiptDate,srcKind:L.docKind,srcNo:L.docNo,srcId:L.docId,srcLine:L.receiptLineNo||'',location:L.location||'',qty:t,returnedQty:0,unitCost:L.unitCost,totalCost:round0(t*L.unitCost),date:d.date,createdAt:d.postedAt||d.createdAt||''};
+        if(d.prodId) a.prodId=d.prodId;
         allocs.push(a); (outMap[d.id]=outMap[d.id]||[]).push(a);
-        row(e,L,{out:t},'Xuất kho',L.unitCost,d.customerId||''); }
+        row(e,L,{out:t},d.prodId?'Xuất sản xuất':'Xuất kho',L.unitCost,d.customerId||''); }
     } else if(e.k==='RET'){
       const al=(outMap[d.outboundId]||[]).filter(a=>a.lot===lot);
       if(!al.length){ errors.push({type:'RET_NOORIG',docId:d.id,docNo:d.no,kind:'returns',productId:pid,lot,warehouseId:wid}); continue; }
@@ -209,7 +211,7 @@ function errMsg(S,e){
   const pn=(P?P.code+' – '+P.name:e.productId)+(W?' @ '+W.code:'');
   const f=n=>new Intl.NumberFormat(typeof LANG!=='undefined'&&LANG==='en'?'en-US':'vi-VN',{maximumFractionDigits:3}).format(n);
   switch(e.type){
-    case 'SHORT': return 'Số lượng xuất vượt tồn khả dụng '+f(e.short)+' đơn vị ('+pn+', phiếu '+e.docNo+', ngày '+fdate(e.date)+'; cần '+f(e.need)+', khả dụng '+f(e.available)+'). Vui lòng kiểm tra tồn kho hoặc bổ sung phiếu nhập.';
+    case 'SHORT': return 'Số lượng xuất vượt tồn khả dụng '+f(e.short)+' đơn vị ('+pn+(e.lot?', LOT '+e.lot:'')+', phiếu '+e.docNo+', ngày '+fdate(e.date)+'; cần '+f(e.need)+', khả dụng '+f(e.available)+'). Vui lòng kiểm tra tồn kho hoặc bổ sung phiếu nhập.';
     case 'RET_NOORIG': return 'Phiếu hoàn '+e.docNo+' không tìm thấy phiếu xuất gốc/LOT gốc '+(e.lot||'')+' ('+pn+'). Hãy đảo phiếu hoàn trước.';
     case 'RET_EXCEED': return 'Phiếu hoàn '+e.docNo+' vượt số lượng đã bán '+f(e.over)+' đơn vị (LOT '+e.lot+', '+pn+').';
     case 'DISP_EXCEED': return 'Phiếu hủy '+e.docNo+' vượt số lượng còn lại của LOT '+e.lot+' '+f(e.over)+' đơn vị (còn '+f(e.have)+', '+pn+').';
@@ -218,6 +220,42 @@ function errMsg(S,e){
   return 'Lỗi không xác định';
 }
 function fdate(s){ if(!s) return ''; const p=String(s).slice(0,10).split('-'); return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:s; }
+
+/* ---------- Sản xuất ----------
+ * Phiếu sản xuất (S.productions) không tự đổi tồn kho. Nguyên liệu đi bằng phiếu xuất, thành phẩm về bằng phiếu điều chỉnh tăng, cùng mang prodId.
+ * Hoàn tất phiếu thì chốt giá thành vào p.costed; sổ kho đọc đơn giá thành phẩm ở đó. */
+const prodOf=(S,id)=>(S.productions||[]).find(p=>p&&p.id===id);
+const prodDone=p=>!!p&&p.status==='DONE'&&!!p.costed;
+function prodUnit(S,id,pid){ const p=prodOf(S,id); if(!prodDone(p)) return undefined; const u=(p.costed.units||{})[pid]; return u===undefined?undefined:+u; }
+/* Nguyên liệu thật sự đã dùng: số lấy từ từng LOT trừ phần trả lại kho */
+function prodInputs(S,p){
+  const docs=S.docs.outbounds.filter(d=>d.prodId===p.id&&d.status==='POSTED'), ids=new Set(docs.map(d=>d.id)), pairs=new Map(), out=[];
+  docs.forEach(d=>docPairs(S,'outbounds',d).forEach(([a,w])=>pairs.set(pk(a,w),[a,w])));
+  pairs.forEach(([a,w],k)=>{ const r=(S.derived&&S.derived[k])||replay(S,a,w); r.allocs.forEach(x=>{ if(!ids.has(x.outboundId)) return; const q=x.qty-x.returnedQty; if(q>eps) out.push(Object.assign({},x,{net:q,cost:q*x.unitCost})); }); });
+  return out;
+}
+/* Các dòng thành phẩm đã nhập kho */
+function prodOutputs(S,p){
+  const out=[]; S.docs.adjustments.forEach(d=>{ if(d.prodId!==p.id||d.status!=='POSTED') return; d.lines.forEach((l,i)=>{ if(l.type==='IN'&&+l.qty>0) out.push({docId:d.id,docNo:d.no,date:d.date,productId:l.productId,lot:lotOf(l),qty:+l.qty,temp:+l.unitCost||0,mfgDate:l.mfgDate||'',expDate:l.expDate||'',line:i+1}); }); });
+  return out;
+}
+/* Giá thành: nguyên liệu + chi phí khác − phụ phẩm bán được − phần hỏng bất thường, chia cho các thành phẩm theo giá trị bán dự kiến (hoặc theo số lượng). */
+function prodCalc(S,p){
+  const inputs=prodInputs(S,p), outs=prodOutputs(S,p), sum=(L,f)=>(L||[]).reduce((s,x)=>s+(+f(x)||0),0);
+  const material=round0(sum(inputs,x=>x.cost)), other=round0(sum(p.costs,x=>x.amount)), by=round0(sum(p.byproducts,x=>x.amount)), abnormal=round0(+p.abnormal||0), total=material+other-by-abnormal;
+  const g=new Map(); outs.forEach(o=>{ const x=g.get(o.productId)||{productId:o.productId,qty:0,tempValue:0,lots:[]}; x.qty+=o.qty; x.tempValue+=o.qty*o.temp; if(!x.lots.includes(o.lot)) x.lots.push(o.lot); g.set(o.productId,x); });
+  const rows=[...g.values()], plan=id=>(p.outs||[]).find(o=>o.productId===id)||{}, price=id=>+plan(id).price||0;
+  const byQty=p.method==='qty'||rows.some(x=>!(price(x.productId)>0)); // thiếu giá bán dự kiến của một thành phẩm thì chia theo số lượng
+  const w=x=>byQty?x.qty:x.qty*price(x.productId), tot=sum(rows,w); let used=0;
+  rows.forEach((x,i)=>{ x.price=price(x.productId); x.share=tot>0?w(x)/tot:0; x.cost=i===rows.length-1?total-used:round0(total*x.share); used+=x.cost; x.unit=x.qty>0?x.cost/x.qty:0; });
+  return {inputs,outs,rows,material,other,by,abnormal,total,byQty,units:Object.fromEntries(rows.map(x=>[x.productId,x.unit]))};
+}
+/* Giá trị đang nằm trong sản xuất: nguyên liệu đã đưa vào trừ phần đã về kho theo giá tạm */
+function prodWip(S,p){ if(p.status!=='OPEN') return 0; const c=prodCalc(S,p); return Math.max(0,c.material-round0(c.rows.reduce((s,x)=>s+x.tempValue,0))); }
+/* Sai khác giữa giá thành đã chốt và số liệu hiện tại (chi phí mua về muộn, phiếu nguồn vừa tính lại) */
+function prodDrift(S,p){ if(!prodDone(p)) return 0; const c=prodCalc(S,p); return round0(c.total-(+p.costed.total||0)); }
+/* Phiếu đã đóng thì không ghi sổ, đảo chứng từ kho của nó. openIds: các phiếu còn mở trước lần lưu này (máy chủ nhận nhiều bước dồn trong một lần lưu). */
+const prodLocked=(S,d,o,openIds)=>{ const p=prodOf(S,(o||d).prodId); return p&&p.status!=='OPEN'&&!(openIds&&openIds.has(p.id))?p:null; };
 
 /* ---------- Cặp Product + Warehouse bị ảnh hưởng ---------- */
 function docPairs(S,kind,d){
@@ -248,10 +286,11 @@ function createDoc(S,kind,data,user){
 function setStatusMeta(d,old,to,ctx){
   d.history=d.history||[]; d.history.push({from:old,to,by:ctx.user,at:new Date().toISOString(),reason:ctx.reason||''});
 }
-function reverseBlockers(S,kind,d){
+function reverseBlockers(S,kind,d,openIds){
   const m=[];
   if(kind==='receipts') S.docs.costs.filter(c=>c.status==='POSTED'&&costReceiptIds(c).includes(d.id)).forEach(c=>m.push('Phiếu nhập '+d.no+' còn chi phí thu mua '+c.no+' đã ghi sổ. Hãy đảo chi phí trước.'));
   if(kind==='outbounds') S.docs.returns.filter(c=>c.status==='POSTED'&&c.outboundId===d.id).forEach(c=>m.push('Phiếu xuất '+d.no+' còn phiếu hoàn '+c.no+' đã ghi sổ. Hãy đảo phiếu hoàn trước.'));
+  const lk=prodLocked(S,d,kind==='returns'?S.docs.outbounds.find(o=>o.id===d.outboundId):null,openIds); if(lk) m.push('Phiếu sản xuất '+lk.no+(lk.status==='DONE'?' đã hoàn tất. Hãy mở lại phiếu sản xuất trước khi đảo '+d.no+'.':' đã hủy.'));
   return m;
 }
 function isBackdated(S,kind,d){
@@ -342,6 +381,14 @@ function validateDoc(S,kind,d,opt){
     if(!o||o.status!=='POSTED') e.push('Phiếu hoàn không có phiếu xuất gốc đã ghi sổ.');
     else if(d.date<o.date) e.push('Ngày hoàn ('+fdate(d.date)+') trước ngày xuất gốc ('+fdate(o.date)+').');
   }
+  if(d.prodId){ const p=prodOf(S,d.prodId);
+    if(!p) e.push('Không tìm thấy phiếu sản xuất của chứng từ này.');
+    else if(kind!=='adjustments'&&p.warehouseId!==d.warehouseId) e.push('Chứng từ khác kho với phiếu sản xuất '+p.no+'.');
+    if(kind==='adjustments'&&lines.some(l=>l.type!=='IN')) e.push('Phiếu nhập thành phẩm chỉ có dòng tăng tồn.');
+    if(kind==='outbounds'&&!['Production','Internal'].includes(d.outType)) e.push('Phiếu đưa nguyên liệu vào sản xuất sai loại xuất.');
+    if(kind==='returns'){ const o=S.docs.outbounds.find(x=>x.id===d.outboundId); if(!o||o.prodId!==d.prodId) e.push('Phiếu trả nguyên liệu không khớp phiếu đưa vào.'); }
+  } else if(kind==='outbounds'&&d.outType==='Production') e.push('Phiếu xuất sản xuất phải thuộc một phiếu sản xuất.');
+  if(opt&&opt.forPost){ const lk=prodLocked(S,d,kind==='returns'?S.docs.outbounds.find(x=>x.id===d.outboundId):null,opt.openIds); if(lk) e.push('Phiếu sản xuất '+lk.no+' '+(lk.status==='DONE'?'đã hoàn tất. Hãy mở lại phiếu sản xuất trước.':'đã hủy.')); }
   if(kind==='costs') return e.concat(validateCost(S,d));
   lines.forEach((l,i)=>{ const n='Dòng '+(i+1)+': ';
     const p=P(l.productId); if(!p){ e.push(n+'Mã SP không tồn tại.'); return; }
@@ -353,6 +400,7 @@ function validateDoc(S,kind,d,opt){
       if(l.type==='COST'){ if(!(+l.newUnitCost>=0)||l.newUnitCost==='') e.push(n+'Thiếu đơn giá mới.'); if(!(l.lot||'').trim()) e.push(n+'Thiếu LOT.'); return; }
       if(!(l.lot||'').trim()) e.push(n+'Thiếu LOT.');
       if(l.type==='IN'&&!(+l.unitCost>=0)) e.push(n+'Thiếu đơn giá.');
+      if(l.type==='IN'&&l.mfgDate&&l.expDate&&l.expDate<l.mfgDate) e.push(n+'Hạn sử dụng trước ngày sản xuất.');
       if(l.type==='RELOT'&&!((l.newLot||'').trim()||l.newDate)) e.push(n+'Cần LOT mới hoặc ngày nhập mới.');
     }
     if(kind==='disposals'&&!(l.lot||'').trim()) e.push(n+'Phải chọn LOT cần hủy.');
@@ -386,8 +434,8 @@ function checkIntegrity(S){
   }
   return out;
 }
-if(typeof module!=='undefined') module.exports={emptyState,createDoc,changeStatus,replay,rebuildAll,computeAlloc,simulatePost,snapshot,allLayers,allAllocs,allLedger,recalcPairs,checkIntegrity,validateDoc,COST_TYPES,pk,allPairs,docPairs};
+if(typeof module!=='undefined') module.exports={emptyState,createDoc,changeStatus,replay,rebuildAll,computeAlloc,simulatePost,snapshot,allLayers,allAllocs,allLedger,recalcPairs,checkIntegrity,validateDoc,COST_TYPES,pk,allPairs,docPairs,prodCalc,prodInputs,prodWip,prodDrift};
 'use strict';
 /* =====================  TIỆN ÍCH  ===================== */
 
-export { COST_TYPES, KIND_INFO, OUT_TYPES_SAFE, NOLOT, pk, lotOf, replay, buildEvents, allPairs, docPairs, rebuildAll, allLayers, allAllocs, allLedger, createDoc, validateDoc, reverseBlockers, errMsg, checkIntegrity, costReceiptIds, nextId, idTaken };
+export { COST_TYPES, KIND_INFO, OUT_TYPES_SAFE, NOLOT, pk, lotOf, replay, buildEvents, allPairs, docPairs, rebuildAll, allLayers, allAllocs, allLedger, createDoc, validateDoc, reverseBlockers, errMsg, checkIntegrity, costReceiptIds, nextId, idTaken, prodOf, prodCalc, prodInputs, prodOutputs, prodWip, prodDrift, prodDone };

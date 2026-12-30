@@ -44,6 +44,7 @@ export async function applySample(db, t, id, by) {
   await createSnapshot(db, t.id, { label: 'Trước khi nạp dữ liệu mẫu: ' + sm.label, kind: 'before-restore', by });
   const next = sampleState(id, t.name);
   if ((old.settings || {}).printInfo) next.settings.printInfo = old.settings.printInfo;
+  if ((old.settings || {}).production) next.settings.production = old.settings.production;
   if (!validState(next)) throw new Error('Bộ dữ liệu mẫu không hợp lệ.');
   await db.prepare("UPDATE mi_state SET state = ?, rev = rev + 1, updated_at = datetime('now') WHERE id = ?").bind(await gzip(JSON.stringify(next)), t.id).run();
   return sm.label;

@@ -2,7 +2,7 @@
 // POST /api/super/tenants → tạo doanh nghiệp mới: mã, tên, ngành, email chủ doanh nghiệp, mật khẩu tạm
 import { json, readJson, hashPassword, passwordProblem, normEmail, validEmail, normCode, validCode, OWNER_ID } from '../../../_lib/auth.js';
 import { ensureState, mutateState } from '../../../_lib/store.js';
-import { INDUSTRIES, setIndustry, validIndustry } from '../../../_lib/industry.js';
+import { INDUSTRIES, setIndustry, setProduction, validIndustry } from '../../../_lib/industry.js';
 import { superSees } from '../../../_lib/super.js';
 import { handle, needSuper, HttpErr, logAccount } from '../../../_lib/admin.js';
 
@@ -36,6 +36,7 @@ export const onRequestPost = handle(async (context) => {
   if (!validCode(code)) throw new HttpErr(400, 'Mã doanh nghiệp gồm 2–30 ký tự chữ, số, gạch ngang hoặc gạch dưới (ví dụ: ABC, CTY-ABC).');
   if (!name) throw new HttpErr(400, 'Nhập tên doanh nghiệp.');
   if (b.industry && !validIndustry(b.industry)) throw new HttpErr(400, 'Ngành kinh doanh không hợp lệ.');
+  if (b.production !== undefined && typeof b.production !== 'boolean') throw new HttpErr(400, 'Lựa chọn module Sản xuất không hợp lệ.');
   if (!validEmail(email)) throw new HttpErr(400, 'Email chủ doanh nghiệp không hợp lệ.');
   const p = passwordProblem(b.password); if (p) throw new HttpErr(400, p);
   if (await db.prepare('SELECT id FROM tenants WHERE code = ?').bind(code).first()) throw new HttpErr(409, 'Mã doanh nghiệp này đã tồn tại.');
@@ -43,11 +44,11 @@ export const onRequestPost = handle(async (context) => {
   const t = await db.prepare('INSERT INTO tenants (code, name, note, created_by) VALUES (?, ?, ?, ?)').bind(code, name, String(b.note || '').trim() || null, by).run();
   const tid = t.meta.last_row_id;
   await ensureState(db, tid, name);
-  if (b.industry) await mutateState(db, tid, (s) => setIndustry(s, b.industry), by);
+  if (b.industry || b.production) await mutateState(db, tid, (s) => { if (b.industry) setIndustry(s, b.industry); if (b.production) setProduction(s, 'Superadmin'); }, by);
   await db.prepare("INSERT INTO accounts (tenant_id, email, pass_hash, user_id, is_owner, must_change, created_by) VALUES (?, ?, ?, ?, 1, ?, ?)")
     .bind(tid, email, await hashPassword(b.password), OWNER_ID, b.mustChange === false ? 0 : 1, by).run();
   const me = data.superSession.account; // nhân sự tạo doanh nghiệp nào thì được giao doanh nghiệp đó
   if (!me.isOwner && !me.allTenants) await db.prepare('INSERT OR IGNORE INTO super_tenants (account_id, tenant_id) VALUES (?, ?)').bind(me.id, tid).run();
-  await logAccount(db, tid, by, email, 'Tạo doanh nghiệp', code + ' · ' + name + (b.industry ? ' · ' + INDUSTRIES[b.industry] : ''));
+  await logAccount(db, tid, by, email, 'Tạo doanh nghiệp', code + ' · ' + name + (b.industry ? ' · ' + INDUSTRIES[b.industry] : '') + (b.production ? ' · có module Sản xuất' : ''));
   return json({ ok: true, id: tid, code }, 201);
 });

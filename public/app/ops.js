@@ -122,8 +122,8 @@ const ITEMS=CL.flatMap(g=>g[2].map(x=>({g:g[0],key:x[0],label:x[1],req:!!x[2],au
 const STS={todo:['Chưa có','mute'],doing:['Đang làm','warn'],ok:['Đã có','ok'],na:['Không áp dụng','mute']};
 const isExport=o=>!INP()&&o&&o.outType==='Sales'&&((cus(o.customerId)||{}).kind==='Xuất khẩu'||!!o.containerNo);
 function sourceSuppliers(o){
-  const ids=new Set(); allAllocs(S).filter(a=>a.outboundId===o.id).forEach(a=>{ const r=docById('receipts',a.srcId); if(r&&r.supplierId) ids.add(r.supplierId); });
-  return [...ids].map(id=>sup(id)).filter(Boolean);
+  // Dò qua cả các mẻ sản xuất: hàng bóc múi, sấy vẫn về được từng vườn (trace.js)
+  return TRACE.back(S,o).suppliers.map(x=>sup(x.supplier.id)).filter(Boolean);
 }
 function autoCheck(o,key){
   if(key==='msvt'){ const ss=sourceSuppliers(o); if(!ss.length) return o.status==='POSTED'?{st:'todo',info:'Chưa xác định được LOT nguồn.'}:{st:'todo',info:'Ghi sổ phiếu xuất để hệ thống lấy LOT nguồn theo FIFO.'};

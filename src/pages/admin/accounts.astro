@@ -60,7 +60,7 @@ import Portal from '../../layouts/Portal.astro';
   type Role = { name: string; desc: string; perms: string[] };
   let DATA: { staff: Staff[]; owners: Acc[]; orphans: Acc[]; roles: Role[]; me: string; meAccount: number; isOwner: boolean } = { staff: [], owners: [], orphans: [], roles: [], me: '', meAccount: 0, isOwner: false };
 
-  const PERM_LABEL: Record<string, string> = { '*': 'Toàn quyền', master: 'Danh mục', create_receipt: 'Phiếu nhập', create_cost: 'Chi phí', create_outbound: 'Phiếu xuất', create_return: 'Hoàn hàng', create_disposal: 'Hủy hàng', create_adjust: 'Điều chỉnh', create_opening: 'Tồn đầu kỳ', approve: 'Phê duyệt', post: 'Ghi sổ', reverse: 'Đảo chứng từ', settings: 'Cấu hình', audit: 'Nhật ký', import: 'Nhập Excel' };
+  const PERM_LABEL: Record<string, string> = { '*': 'Toàn quyền', master: 'Danh mục', create_receipt: 'Phiếu nhập', create_cost: 'Chi phí', create_outbound: 'Phiếu xuất', create_return: 'Hoàn hàng', create_disposal: 'Hủy hàng', create_adjust: 'Điều chỉnh', produce: 'Phiếu sản xuất', create_opening: 'Tồn đầu kỳ', approve: 'Phê duyệt', post: 'Ghi sổ', reverse: 'Đảo chứng từ', settings: 'Cấu hình', audit: 'Nhật ký', import: 'Nhập Excel' };
   const $ = (id: string) => document.getElementById(id)!;
   const dlg = $('dlg') as HTMLDialogElement;
 

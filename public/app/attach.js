@@ -142,7 +142,7 @@ function missing(k,d,isNew){
   else { const L=ATT[key(k,d.id)]; if(L){ have={}; L.forEach(f=>{ have[catOf(f)]=1; }); } else if(SUM) have=SUM[key(k,d.id)]||{}; else return null; }
   return req.filter(c=>!have[c]);
 }
-window.DOC_FILES={has:(k,id)=>{ if(!SUM){ loadSum(); return null; } return SUM[key(k,id)]||{}; },prep:f=>prep(f),post:(k,id,c,f,t)=>post(k,id,c,f,t).then(j=>{ delete ATT[key(k,id)]; return j; }),pending:k=>(PEND[k]||[]).length,reqCats,missing,label:c=>(CC(c)||{}).l||c,loadSum,ready:()=>!!SUM};
+window.DOC_FILES={list:(k,id)=>load(k,id,true),has:(k,id)=>{ if(!SUM){ loadSum(); return null; } return SUM[key(k,id)]||{}; },prep:f=>prep(f),post:(k,id,c,f,t)=>post(k,id,c,f,t).then(j=>{ delete ATT[key(k,id)]; return j; }),pending:k=>(PEND[k]||[]).length,reqCats,missing,label:c=>(CC(c)||{}).l||c,loadSum,ready:()=>!!SUM};
 
 async function upload(k,id,cat,files){
   const K=key(k,id); const room=PER_CAT-(ATT[K]||[]).filter(f=>catIn(k,f,ED&&ED.doc)===cat).length;

@@ -4,7 +4,7 @@
 const SYNC=(function(){
 'use strict';
 const DOCS=['openings','receipts','costs','outbounds','returns','disposals','adjustments'];
-const LISTS=['products','warehouses','suppliers','customers','locations','users','payments','counts'], MAPS=['settings','roles','bankMarks','taxBook'], SETS=['categories','units'];
+const LISTS=['products','warehouses','suppliers','customers','locations','users','payments','counts','productions','dossiers'], MAPS=['settings','roles','bankMarks','taxBook'], SETS=['categories','units'];
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);
 function hash(v){ const s=canon(v); let a=0xdeadbeef,b=0x41c6ce57;
   for(let i=0;i<s.length;i++){ const c=s.charCodeAt(i); a=Math.imul(a^c,2654435761); b=Math.imul(b^c,1597334677); }

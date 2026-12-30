@@ -1,4 +1,4 @@
-/* Menu trái 14 dòng theo trình tự công việc: hàng hóa, tiền và thuế, hồ sơ; Cài đặt ghim ở đáy.
+/* Menu trái 17 dòng (Sản xuất chỉ hiện khi doanh nghiệp bật module) theo trình tự công việc: hàng hóa, tiền và thuế, hồ sơ; Cài đặt ghim ở đáy.
  * Mỗi dòng gom các trang con (hiện thành hàng thẻ trên trang). Các script khác vẫn thêm mục theo tên nhóm; ở đây xếp lại trước khi vẽ. */
 (function(){
 // [tên dòng, biểu tượng, chú thích đầu mục, các trang con]. Trang đầu là trang mở ra khi bấm dòng đó.
@@ -7,13 +7,16 @@ const LAYOUT=[
   ['Nhập liệu hiện trường','phone','',['field']],
   ['Nhập kho','in','Hàng hóa',['list/receipts','list/costs','import/in']],
   ['Xuất kho','out','Hàng hóa',['list/outbounds','ops/delivery','ops/export','import/out']],
+  ['Sản xuất','factory','Hàng hóa',['prod','prod/report']],
   ['Hoàn và hủy hàng','undo','Hàng hóa',['list/returns','list/disposals']],
   ['Kiểm kê','check','Hàng hóa',['count','list/adjustments']],
   ['Tồn kho','stack','Hàng hóa',['stock','layers','expiry','r/loc','list/openings']],
   ['Công nợ','users','Tiền và thuế',['debt/receivable','debt/payable']],
   ['Thu chi','coin','Tiền và thuế',['debt/payments','debt/bank']],
   ['Thuế','shield','Tiền và thuế',['tax','tax/tienmat','tax/hoadon','tax/thuesuat','tax/lich','debt/bk02','tax/bangke','tax/hoanthue','tax/doanhthu','tax/quydinh']],
-  ['Báo cáo','book','Tiền và thuế',['r/nxt','debt/container','r/fifo','htx']],
+  ['Báo cáo','book','Tiền và thuế',['r/nxt','doisoat','debt/container','r/fifo','htx']],
+  ['Truy xuất nguồn gốc','route','Hồ sơ',['trace']],
+  ['Hồ sơ pháp lý','shield','Hồ sơ',['hoso']],
   ['Chứng từ và ký số','sign','Hồ sơ',['archive','kyso/docs','kyso/keys','kyso/appearance']],
   ['Danh mục','box','Hồ sơ',['m/products','m/warehouses','m/locations','m/suppliers','m/customers']],
   ['Cài đặt','gear','-',['admin/users','admin/roles','admin/settings','admin/audit','setup','recalc','tests']],
@@ -40,7 +43,7 @@ function sortNav(){
 // Script cũ tìm nhóm 'Kho hàng' theo tên: giữ tương thích bằng cách sắp ngay bây giờ và trước mỗi lần vẽ menu
 sortNav();
 // Vai trò không được nhận phiếu thu chi: ẩn các trang tính từ phiếu thu chi (số liệu sẽ sai).
-const MONEY=['debt/payable','debt/receivable','debt/payments','debt/bank','debt/container','debt/sup','debt/cus','tax'], money=x=>MONEY.includes(x)||x.startsWith('tax/');
+const MONEY=['debt/payable','debt/receivable','debt/payments','debt/bank','debt/container','debt/sup','debt/cus','tax','doisoat'], money=x=>MONEY.includes(x)||x.startsWith('tax/');
 // Trang cài đặt chỉ hiện với người làm được việc ở đó; gõ đúng địa chỉ thì vẫn mở để xem.
 const NEED=new Map([['admin/users',['settings']],['admin/roles',['settings']],['admin/settings',['settings']],['setup',['settings']],['admin/audit',['audit']],['recalc',['settings','post']],['tests',['settings','post']]]);
 const shown=x=>(SCOPE.pay||!money(x))&&(!NEED.has(x)||NEED.get(x).some(can));

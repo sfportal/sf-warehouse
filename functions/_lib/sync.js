@@ -3,13 +3,13 @@
 //   permProblem so dữ liệu cũ với mới, từng thay đổi phải khớp quyền; phiếu đã ghi sổ chỉ được đảo.
 //   viewFor     phần dữ liệu mỗi vai trò được nhận.
 import { DOC_KINDS } from './store.js';
-import { validateDoc, docPairs, replay, errMsg, pk, KIND_INFO, reverseBlockers } from './engine.js';
+import { validateDoc, docPairs, replay, errMsg, pk, KIND_INFO, reverseBlockers, prodCalc } from './engine.js';
 
-export const LISTS = ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'users', 'payments', 'counts'];
+export const LISTS = ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'users', 'payments', 'counts', 'productions', 'dossiers'];
 export const MAPS = ['settings', 'roles', 'bankMarks', 'taxBook'];
 export const SETS = ['categories', 'units'];
 export const CREATE_PERM = { receipts: 'create_receipt', costs: 'create_cost', outbounds: 'create_outbound', returns: 'create_return', disposals: 'create_disposal', adjustments: 'create_adjust', openings: 'create_opening' };
-const LABEL = { products: 'sản phẩm', warehouses: 'kho', suppliers: 'nhà cung cấp', customers: 'khách hàng', locations: 'vị trí kho', users: 'người dùng', payments: 'phiếu thu chi', settings: 'cấu hình', roles: 'phân quyền', bankMarks: 'đối chiếu ngân hàng', counts: 'phiếu kiểm kê', taxBook: 'số liệu thuế', categories: 'nhóm sản phẩm', units: 'đơn vị tính' };
+const LABEL = { products: 'sản phẩm', warehouses: 'kho', suppliers: 'nhà cung cấp', customers: 'khách hàng', locations: 'vị trí kho', users: 'người dùng', payments: 'phiếu thu chi', settings: 'cấu hình', roles: 'phân quyền', bankMarks: 'đối chiếu ngân hàng', counts: 'phiếu kiểm kê', productions: 'phiếu sản xuất', dossiers: 'giấy tờ', taxBook: 'số liệu thuế', categories: 'nhóm sản phẩm', units: 'đơn vị tính' };
 const BAD_KEY = /^(__proto__|constructor|prototype)$/;
 
 // So sánh JSON không phụ thuộc thứ tự khóa. public/app/sync.js dùng đúng hai hàm này.
@@ -38,13 +38,13 @@ export function scopeOf(perms) {
   const field = !wide && has('field');
   return { wide, viewer, field,
     pay: wide || viewer, audit: has('*', 'audit'), logs: wide,
-    buys: wide || has('create_receipt', 'create_cost'), sells: wide || has('create_outbound', 'create_return'), master: wide || has('master'), stock: wide || has('create_adjust', 'create_disposal'), users: has('*', 'settings') };
+    buys: wide || has('create_receipt', 'create_cost'), sells: wide || has('create_outbound', 'create_return'), master: wide || has('master'), stock: wide || has('create_adjust', 'create_disposal', 'produce'), users: has('*', 'settings') };
 }
 const mine = (d, user) => !!user && ((d.fieldUser && d.fieldUser === user.id) || (d.createdBy && d.createdBy === user.name));
 const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
-const LINE_STOCK = ['lineNo', 'productId', 'unit', 'lot', 'qty', 'location', 'mfgDate', 'expDate', 'originalDate', 'receiptDate', 'type', 'newLot', 'newDate'];
+const LINE_STOCK = ['lineNo', 'productId', 'unit', 'lot', 'qty', 'location', 'mfgDate', 'expDate', 'originalDate', 'receiptDate', 'type', 'newLot', 'newDate', 'pickLot'];
 const OUT_READY = ['SUBMITTED', 'APPROVED', 'POSTED'];
-const cutDoc = (d) => Object.assign(pick(d, ['id', 'no', 'seq', 'date', 'status', 'warehouseId', 'outboundId', 'outType', 'reversed']),
+const cutDoc = (d) => Object.assign(pick(d, ['id', 'no', 'seq', 'date', 'status', 'warehouseId', 'outboundId', 'outType', 'reversed', 'prodId']),
   { lines: (d.lines || []).map((l) => pick(l, LINE_STOCK)), _cut: 1 });
 
 /** Bản ghi như vai trò này được thấy; null nếu không được nhận. */
@@ -59,6 +59,8 @@ export function viewRecord(c, r, scope, user) {
   }
   if (c === 'payments' || c === 'bankMarks' || c === 'taxBook') return scope.pay ? r : null;
   if (c === 'counts') return scope.stock || scope.viewer ? r : null;
+  if (c === 'productions') return scope.field ? Object.assign(pick(r, ['id', 'no', 'date', 'warehouseId', 'status', 'createdBy']), { outs: (r.outs || []).map((o) => pick(o, ['productId', 'qty'])), _cut: 1 }) : r;
+  if (c === 'dossiers') return scope.field ? null : r;
   if (c === 'users') { const u = Object.assign({}, r); delete u.passHash; return scope.wide ? u : pick(u, ['id', 'name', 'title', 'role', 'status', 'virtual']); }
   if (c === 'suppliers' || c === 'customers') {
     if (scope.wide) return r;
@@ -72,11 +74,12 @@ export function viewRecord(c, r, scope, user) {
   return r;
 }
 
+const OPTIONAL = ['payments', 'counts', 'productions', 'dossiers']; // dữ liệu cũ chưa có thì không thêm danh sách rỗng
 export function viewFor(state, perms, user) {
   const scope = scopeOf(perms), s = Object.assign({}, state, { docs: {} });
   const cut = (c, list) => (list || []).map((r) => viewRecord(c, r, scope, user)).filter((r) => r !== null);
   for (const k of DOC_KINDS) s.docs[k] = cut(k, state.docs[k]);
-  for (const k of LISTS) if ((k !== 'payments' && k !== 'counts') || Array.isArray(state[k])) s[k] = cut(k, state[k]);
+  for (const k of LISTS) if (!OPTIONAL.includes(k) || Array.isArray(state[k])) s[k] = cut(k, state[k]);
   if (!scope.pay) { s.bankMarks = {}; s.taxBook = {}; }
   if (!scope.audit) s.audit = [];
   if (!scope.logs) s.recalcLogs = [];
@@ -84,16 +87,19 @@ export function viewFor(state, perms, user) {
   return s;
 }
 
+export const DOSSIER_PERM = ['*', 'settings', 'master', 'approve', 'post', 'debt'];
 /** Vai trò này có được xem tệp đính kèm của chứng từ không. */
 export function seesFiles(kind, doc, perms, user) {
   const s = scopeOf(perms);
   if (s.wide || s.viewer) return true;
-  if (s.field) return !!doc && mine(doc, user);
+  if (s.field) return kind !== 'dossiers' && !!doc && mine(doc, user);
+  if (kind === 'dossiers') return true;
   if (kind === 'receipts' || kind === 'costs') return s.buys;
   if (kind === 'outbounds' || kind === 'returns') return s.sells;
   return s.master || perms.includes(CREATE_PERM[kind]);
 }
 export function editsFiles(kind, doc, perms, user) {
+  if (kind === 'dossiers') return !!doc && DOSSIER_PERM.some((p) => perms.includes(p));
   const gave = !!(doc && doc.delivery && user && doc.delivery.byId === user.id); // người giao đính ảnh phiếu giao, không xem được tệp khác của phiếu
   return perms.includes('*') || ((gave || seesFiles(kind, doc, perms, user)) && ['approve', 'post', CREATE_PERM[kind]].some((p) => perms.includes(p)));
 }
@@ -105,6 +111,7 @@ function nextNo(taken, no) {
   let n = 0; for (const t of taken) { const x = String(t); if (x.startsWith(m[1]) && /^\d+$/.test(x.slice(m[1].length))) n = Math.max(n, +x.slice(m[1].length)); }
   return m[1] + String(n + 1).padStart(m[2].length, '0');
 }
+const NUMBERED = ['payments', 'counts', 'productions'];
 const okId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 120 && !BAD_KEY.test(id);
 
 /**
@@ -135,10 +142,10 @@ export function applyPatch(cur, patch, { perms, user }) {
     const o = at(c).get(id), r = clone(x.r); delete r._cut;
     if (!o) {
       if (was.length) { now(c, id); continue; } // bản ghi đã bị người khác xóa
-      const nk = isDoc(c) || c === 'payments' || c === 'counts' ? 'no' : c === 'users' ? null : 'code', key = (y) => (c === 'locations' ? y.warehouseId + '|' : '') + String(y[nk] || '').trim().toLowerCase();
+      const nk = isDoc(c) || NUMBERED.includes(c) ? 'no' : c === 'users' || c === 'dossiers' ? null : 'code', key = (y) => (c === 'locations' ? y.warehouseId + '|' : '') + String(y[nk] || '').trim().toLowerCase();
       if (nk && r[nk] && listOf(next, c).some((y) => y && key(y) === key(r))) { const old = r[nk]; r[nk] = nextNo(listOf(next, c).map((y) => y[nk] || ''), old); renamed.push({ c, id, from: old, to: r[nk] }); }
       if (isDoc(c)) r.seq = ++next.meta.seq;
-      if ((isDoc(c) || c === 'payments' || c === 'counts') && !perms.includes('*')) r.createdBy = user.name;
+      if ((isDoc(c) || NUMBERED.includes(c) || c === 'dossiers') && !perms.includes('*')) r.createdBy = user.name;
       listOf(next, c).push(r); at(c).set(id, r); touched.push([c, id]); continue;
     }
     const v = viewRecord(c, o, scope, user);
@@ -177,7 +184,7 @@ export function applyPatch(cur, patch, { perms, user }) {
 /* ---------- Đối chiếu quyền ---------- */
 const byId = (a) => new Map((a || []).filter((x) => x && x.id).map((x) => [x.id, x]));
 const STATUS_KEYS = ['status', 'history', 'postedAt', 'postedBy', 'reversed', 'reversedAt', 'reversedBy', 'reverseReason', 'returnReason'];
-const LOGISTICS = ['delivery', 'exportInfo', 'compliance', 'taxInfo']; // cập nhật được cả khi phiếu đã ghi sổ
+const LOGISTICS = ['delivery', 'exportInfo', 'compliance', 'taxInfo', 'lotCheck']; // cập nhật được cả khi phiếu đã ghi sổ
 const AUTO = ['purchaseDoc', 'pdAuto', 'pdFor']; // form tự điền khi mở phiếu
 const PAY_LATER = ['status', 'cancelledBy', 'cancelledAt', 'cancelReason'];
 const changedKeys = (a, b, eq = same) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !eq(a[k], b[k]));
@@ -212,14 +219,73 @@ function countProblem(cur, next, can) {
   return null;
 }
 
+/* Phiếu sản xuất: OPEN (đang làm) → DONE (đã hoàn tất, chốt giá thành) hoặc CANCELLED. Phiếu này không tự đổi tồn: nguyên liệu đi bằng phiếu xuất,
+ * thành phẩm về bằng phiếu điều chỉnh tăng, cùng mang prodId. Giá thành do máy chủ tính lại, trình duyệt gửi số khác thì không nhận. */
+const PROD_AUTO = ['status', 'costed', 'history', 'doneBy', 'doneAt', 'cancelReason'], PROD_COST = ['costs', 'byproducts', 'abnormal', 'abnormalNote', 'method'];
+export const moduleOn = (S) => !!((S && S.settings) || {}).production;
+/** Phiếu đã hoàn tất được mở lại rồi làm tiếp trong cùng một lần lưu: lịch sử thêm từ hai bước, bước đầu là mở lại. */
+const reopened = (o, d) => { const a = (o && o.history) || [], b = (d && d.history) || []; return !!o && o.status === 'DONE' && Array.isArray(b) && b.length > a.length + 1 && !!b[a.length] && b[a.length].to === 'OPEN'; };
+const linked = (S, id) => ['outbounds', 'adjustments'].flatMap((k) => S.docs[k].filter((d) => d.prodId === id && d.status !== 'CANCELLED'));
+function prodProblem(cur, next, can) {
+  const A = byId(cur.productions), B = byId(next.productions), make = can('produce', 'create_adjust'), money = can('post', 'debt', 'create_cost'), fin = can('post');
+  const no = (t) => 'Bạn không có quyền ' + t + '.', num = (v) => v === '' || v == null || (Number.isFinite(+v) && +v >= 0), arr = (v) => v === undefined || (Array.isArray(v) && v.length <= 300 && v.every((x) => x && typeof x === 'object'));
+  for (const [id, d] of B) {
+    const o = A.get(id), n = d.no || id; if (o && same(o, d)) continue;
+    if (!moduleOn(next)) return 'Doanh nghiệp chưa bật module Sản xuất.';
+    if (!['OPEN', 'DONE', 'CANCELLED'].includes(d.status)) return 'Trạng thái phiếu sản xuất không hợp lệ.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date)) || !(next.warehouses || []).some((w) => w && w.id === d.warehouseId)) return 'Phiếu sản xuất ' + n + ' thiếu ngày hoặc kho.';
+    if (![d.outs, d.plan, d.costs, d.byproducts, d.logs].every(arr) || !(d.outs || []).length) return 'Phiếu sản xuất ' + n + ' chưa có thành phẩm dự kiến.';
+    if (!(d.outs || []).every((x) => x.productId && num(x.qty) && num(x.price)) || !(d.plan || []).every((x) => x.productId && num(x.qty)) || ![...(d.costs || []), ...(d.byproducts || [])].every((x) => num(x.amount)) || !num(d.abnormal)) return 'Phiếu sản xuất ' + n + ' có số không hợp lệ.';
+    if (new Set(d.outs.map((x) => x.productId)).size !== d.outs.length) return 'Phiếu sản xuất ' + n + ' có thành phẩm bị lặp.';
+    if (!o) { if (!make) return no('lập phiếu sản xuất'); if ([...(d.costs || []), ...(d.byproducts || [])].length && !money) return no('nhập chi phí của ' + n);
+      if (d.status === 'OPEN') { if (d.costed) return 'Phiếu sản xuất ' + n + ' đang làm thì chưa có giá thành.'; continue; }
+      if (d.status === 'CANCELLED') { if (d.costed || linked(next, id).length) return 'Phiếu sản xuất ' + n + ' còn chứng từ kho. Hãy đảo các chứng từ đó trước khi hủy.'; continue; } }
+    // Mạng chậm thì nhiều bước dồn vào một lần lưu (lập rồi hoàn tất, mở lại rồi hủy, mở lại rồi hoàn tất): lịch sử phải có thêm bước, người lưu phải đủ quyền của mọi bước.
+    const redo = fin && reopened(o, d);
+    if (o) {
+    const keys = changedKeys(o, d, sameSoft).filter((k) => !PROD_AUTO.includes(k));
+    if (keys.length && o.status !== 'OPEN' && d.status !== 'OPEN' && !redo) return 'Phiếu sản xuất ' + n + ' đã đóng, không sửa được. Hãy mở lại phiếu.';
+    if (keys.some((k) => PROD_COST.includes(k)) && !money) return no('nhập chi phí của ' + n);
+    if (keys.some((k) => !PROD_COST.includes(k)) && !make && !money) return no('sửa phiếu sản xuất ' + n);
+    if (o.status === d.status && same(o.costed, d.costed) && !(redo && d.status === 'DONE')) { if (changedKeys(o, d).some((k) => PROD_AUTO.includes(k))) return 'Không sửa được lịch sử của phiếu sản xuất ' + n + '.'; continue; }
+    if (o.status === 'CANCELLED') return 'Phiếu sản xuất ' + n + ' đã hủy.';
+    if (d.status === 'CANCELLED') {
+      if (!make) return no('hủy phiếu sản xuất'); if (o.status === 'DONE' && !redo) return 'Phiếu sản xuất ' + n + ' đã hoàn tất. Hãy mở lại trước khi hủy.';
+      if (d.costed || linked(next, id).length) return 'Phiếu sản xuất ' + n + ' còn chứng từ kho. Hãy đảo các chứng từ đó trước khi hủy.'; continue;
+    } }
+    if (!fin) return no(d.status === 'DONE' ? 'hoàn tất phiếu sản xuất ' + n : 'mở lại phiếu sản xuất ' + n);
+    if (d.status === 'OPEN') { if (d.costed) return 'Phiếu sản xuất ' + n + ' đang làm thì chưa có giá thành.'; continue; }
+    if (linked(next, id).some((x) => x.status !== 'POSTED')) return 'Phiếu sản xuất ' + n + ' còn chứng từ kho chưa ghi sổ.';
+    const c = prodCalc(Object.assign({}, next, { derived: null }), d), v = d.costed || {};
+    if (!c.inputs.length || !c.outs.length) return 'Phiếu sản xuất ' + n + ' chưa đủ nguyên liệu đưa vào và thành phẩm nhập kho.';
+    if (c.total < 0) return 'Phiếu sản xuất ' + n + ' có phần giảm trừ lớn hơn chi phí.';
+    if (Math.abs(c.total - +v.total) > 1 || Object.keys(c.units).length !== Object.keys(v.units || {}).length || Object.entries(c.units).some(([k, u]) => !(Math.abs(u - +v.units[k]) <= Math.max(0.01, u * 1e-6)))) return 'Giá thành của ' + n + ' vừa thay đổi vì sổ kho có chứng từ mới. Hãy tải lại rồi hoàn tất lại.';
+  }
+  for (const [id, o] of A) if (!B.has(id)) { if (!make) return no('xóa phiếu sản xuất'); if (o.status !== 'OPEN' || ['outbounds', 'adjustments'].some((k) => cur.docs[k].some((d) => d.prodId === id))) return 'Phiếu sản xuất ' + (o.no || id) + ' đã có chứng từ kho, chỉ hủy chứ không xóa.'; }
+  return null;
+}
+const SCOPES = ['company', 'product', 'supplier', 'lot', 'batch'];
+function dossierProblem(cur, next, can) {
+  if (canon(cur.dossiers || []) === canon(next.dossiers || [])) return null;
+  const A = byId(cur.dossiers), B = byId(next.dossiers), all = can(...DOSSIER_PERM), batch = can('produce', 'create_adjust');
+  const day = (v) => v === '' || v == null || /^\d{4}-\d{2}-\d{2}$/.test(String(v)), may = (d) => all || (batch && ['lot', 'batch'].includes(d.scope) && d.type !== 'xuatxuong');
+  for (const [id, d] of B) { const o = A.get(id); if (o && same(o, d)) continue;
+    if (!SCOPES.includes(d.scope) || !String(d.type || '').trim() || (d.scope !== 'company' && !d.refId) || !day(d.issued) || !day(d.expires)) return 'Giấy tờ thiếu thông tin hoặc sai ngày.';
+    if (!may(d) || (o && !may(o))) return 'Bạn không có quyền sửa giấy tờ này.';
+    if (o && (o.scope !== d.scope || o.refId !== d.refId || o.type !== d.type)) return 'Không chuyển giấy tờ sang chỗ khác được, hãy lập giấy tờ mới.'; }
+  for (const [id, o] of A) if (!B.has(id) && !may(o)) return 'Bạn không có quyền xóa giấy tờ này.';
+  return null;
+}
+
 export function permProblem(cur, next, perms) {
   const full = perms.includes('*'), can = (...p) => full || p.some((x) => perms.includes(x));
   const need = !!(cur.settings || {}).requireApproval;
   const no = (t) => 'Bạn không có quyền ' + t + '.';
   for (const k of DOC_KINDS) {
-    const A = byId(cur.docs[k]), B = byId(next.docs[k]), edit = can(CREATE_PERM[k]), make = edit || ((k === 'receipts' || k === 'outbounds') && can('import')), name = (KIND_INFO[k] || {}).label || k;
+    const A = byId(cur.docs[k]), B = byId(next.docs[k]), own = can(CREATE_PERM[k]), maker = own || ((k === 'receipts' || k === 'outbounds') && can('import')), name = (KIND_INFO[k] || {}).label || k;
     for (const [id, d] of B) {
       const o = A.get(id), from = o ? o.status : 'NEW', to = d.status, n = d.no || id;
+      const edit = own || (!!d.prodId && (!o || o.prodId === d.prodId) && (k === 'outbounds' || k === 'adjustments' || k === 'returns') && can('produce', 'create_adjust')), make = maker || edit;
       if (o && same(o, d)) continue;
       if (!o) {
         if (!make) return no('tạo ' + String(name).toLowerCase());
@@ -227,6 +293,8 @@ export function permProblem(cur, next, perms) {
       } else {
         const keys = changedKeys(o, d, sameSoft).filter((x) => !STATUS_KEYS.includes(x)), body = keys.filter((x) => !LOGISTICS.includes(x) && (edit || !AUTO.includes(x)));
         // Trả về nháp, sửa rồi gửi lại trong lúc mất mạng: hai bước dồn vào một lần lưu.
+        if (from === 'POSTED' && to === 'POSTED' && k === 'outbounds' && d.outType === 'Internal' && !o.prodId && d.prodId && body.length === 1 && body[0] === 'prodId') { // gắn phiếu xuất xưởng lập trên điện thoại vào phiếu sản xuất
+          if (!edit) return no('gắn ' + n + ' vào phiếu sản xuất'); const p = (next.productions || []).find((x) => x && x.id === d.prodId); if (!p || p.status !== 'OPEN' || p.warehouseId !== d.warehouseId) return 'Không gắn được ' + n + ': phiếu sản xuất đã đóng hoặc khác kho.'; continue; }
         const redone = (d.history || []).length > (o.history || []).length && (to === 'DRAFT' || to === 'SUBMITTED');
         if (from === 'POSTED' || from === 'CANCELLED') { if (body.length) return 'Chứng từ ' + n + ' đã ghi sổ, không sửa được. Hãy đảo chứng từ hoặc lập phiếu điều chỉnh.'; }
         else if (body.length && !edit) return no('sửa ' + n);
@@ -247,7 +315,7 @@ export function permProblem(cur, next, perms) {
     }
     for (const [id, o] of A) if (!B.has(id)) {
       if (o.status !== 'DRAFT') return 'Chỉ xóa được bản nháp. Chứng từ ' + (o.no || id) + ' phải đảo, không xóa.';
-      if (!edit) return no('xóa ' + (o.no || id));
+      if (!own && !(o.prodId && can('produce', 'create_adjust'))) return no('xóa ' + (o.no || id));
     }
   }
   const P = byId(cur.payments), Q = byId(next.payments);
@@ -261,6 +329,7 @@ export function permProblem(cur, next, perms) {
   }
   if (canon(cur.bankMarks || {}) !== canon(next.bankMarks || {}) && !can('debt', 'post')) return no('đối chiếu ngân hàng');
   if (canon(cur.taxBook || {}) !== canon(next.taxBook || {}) && !can('debt', 'post')) return no('sửa số liệu thuế');
+  const wrongProd = prodProblem(cur, next, can) || dossierProblem(cur, next, can); if (wrongProd) return wrongProd;
   const wrongCount = countProblem(cur, next, can); if (wrongCount) return wrongCount;
   for (const k of ['products', 'warehouses', 'suppliers', 'customers', 'locations']) {
     if (can('master')) break;
@@ -297,14 +366,14 @@ export function stampDocs(cur, next, user) {
 /** Ghi sổ, đảo: kiểm lại trên dữ liệu mới nhất, vì tồn có thể vừa bị người khác thay đổi. */
 export function stockProblem(cur, next) {
   const pairs = new Map(), add = (S, k, d) => docPairs(S, k, d).forEach(([p, w]) => pairs.set(pk(p, w), [p, w]));
-  const out = [];
+  const out = [], P0 = byId(cur.productions), openIds = new Set((next.productions || []).filter((p) => { const o = p && P0.get(p.id); return p && (!o || o.status === 'OPEN' || reopened(o, p)); }).map((p) => p.id));
   for (const k of DOC_KINDS) {
     const A = byId(cur.docs[k]);
     for (const d of next.docs[k]) {
       const o = A.get(d.id), was = !!o && o.status === 'POSTED', is = d.status === 'POSTED';
       if (was === is) continue;
       add(next, k, d);
-      if (is) out.push(...validateDoc(next, k, d, { forPost: true }).map((m) => d.no + ': ' + m)); else out.push(...reverseBlockers(next, k, d));
+      if (is) out.push(...validateDoc(next, k, d, { forPost: true, openIds }).map((m) => d.no + ': ' + m)); else out.push(...reverseBlockers(next, k, d, openIds));
     }
   }
   if (out.length) return [...new Set(out)].slice(0, 5).join(' ');

@@ -104,11 +104,12 @@ import SuperTop from '../../components/SuperTop.astro';
       <div class="field"><label for="fName">Tên doanh nghiệp</label><input class="input" id="fName" /></div>
     </div>
     <div class="field"><label for="fInd">Ngành nghề</label><select class="input" id="fInd">${industryOptions}</select><small>Tính năng đi theo ngành, tạo xong không đổi được.</small></div>
+    <label class="dn-ck"><input type="checkbox" id="fProd" /><span><b>Có module Sản xuất</b><small>Cho đơn vị chế biến, đóng gói: đưa nguyên liệu vào, nhập thành phẩm, tính giá thành. Bật rồi không tắt được. Truy xuất nguồn gốc và Hồ sơ pháp lý luôn có, không cần chọn.</small></span></label>
     <div class="field"><label for="fEmail">Email chủ doanh nghiệp</label><input class="input" id="fEmail" type="email" autocomplete="off" /></div>
     ${pwField('Mật khẩu tạm')}
     <div class="field"><label for="fNote">Ghi chú (không bắt buộc)</label><input class="input" id="fNote" /></div>`, 'Tạo doanh nghiệp', async () => {
     if (!val('fInd')) throw new Error('Chọn ngành nghề của doanh nghiệp.');
-    const body = { code: val('fCode'), name: val('fName'), industry: val('fInd'), ownerEmail: val('fEmail'), password: val('fPw'), note: val('fNote') };
+    const body = { code: val('fCode'), name: val('fName'), industry: val('fInd'), ownerEmail: val('fEmail'), password: val('fPw'), note: val('fNote'), production: ($('fProd') as HTMLInputElement).checked };
     await api('/api/super/tenants', { body });
     toast('Đã tạo doanh nghiệp ' + body.code.toUpperCase());
   }));
@@ -144,7 +145,7 @@ import SuperTop from '../../components/SuperTop.astro';
     }
   });
 
-  type Detail = { industry: string; industryLabel: string; orgLabel: string; info?: Record<string, string>; contact?: Record<string, string>; owners?: string[] };
+  type Detail = { production?: boolean; industry: string; industryLabel: string; orgLabel: string; info?: Record<string, string>; contact?: Record<string, string>; owners?: string[] };
   type Sample = { id: string; label: string; industry: string };
   const industryOptions = `<option value="">Chọn ngành…</option>${Object.entries(INDUSTRIES).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}`;
 
@@ -160,6 +161,7 @@ import SuperTop from '../../components/SuperTop.astro';
       <section><h4>Thông tin doanh nghiệp</h4><div class="dn-g">
         ${info ? inp('eName', 'Tên doanh nghiệp', t.name, 'maxlength="200"', 'dn-w') + inp('eTax', 'Mã số thuế', info.tax, 'inputmode="numeric" maxlength="20"') + inp('ePhone', 'Điện thoại', info.phone, 'type="tel" maxlength="40"') + inp('eAddress', 'Địa chỉ', info.address, 'maxlength="300"', 'dn-w') + inp('eDirector', 'Người đại diện', info.director, 'maxlength="120"') + inp('eNote', 'Ghi chú nội bộ', t.note || '', 'maxlength="500"') : ''}
         ${industry}
+        ${info ? (d.production ? '<div class="field dn-w"><span class="dn-lb">Module Sản xuất</span><div class="dn-ro"><b>Đã bật</b></div><small>Module đã bật thì không tắt được.</small></div>' : '<label class="dn-ck dn-w"><input type="checkbox" id="eProd" /><span><b>Bật module Sản xuất</b><small>Lưu xong sẽ không tắt được.</small></span></label>') : ''}
       </div>${info ? `<small class="muted">Mã doanh nghiệp <b>${esc(t.code)}</b> dùng để đăng nhập nên không đổi. Mã số thuế, địa chỉ, điện thoại in trên chứng từ của doanh nghiệp.</small>` : ''}</section>
       ${contact ? `<section><h4>Người liên hệ</h4><div class="dn-g">${inp('cName', 'Họ tên', contact.name, 'maxlength="120"')}${inp('cTitle', 'Chức vụ', contact.title, 'maxlength="120"')}${inp('cPhone', 'Điện thoại', contact.phone, 'type="tel" maxlength="40"')}${inp('cEmail', 'Email', contact.email, 'type="email" maxlength="200"')}</div></section>` : ''}
       ${info || can('export') ? `<section><h4>Trạng thái và quyền</h4>
@@ -181,6 +183,7 @@ import SuperTop from '../../components/SuperTop.astro';
         body.info = diff(info, { tax: 'eTax', phone: 'ePhone', address: 'eAddress', director: 'eDirector' });
         body.contact = diff(contact!, { name: 'cName', title: 'cTitle', phone: 'cPhone', email: 'cEmail' });
         if (!d.industry && val('eInd')) body.industry = val('eInd');
+        if (!d.production && ($('eProd') as HTMLInputElement).checked) { if (!confirm('Bật module Sản xuất cho ' + t.code + '? Bật rồi không tắt được.')) throw new Error('Chưa lưu. Bỏ chọn module Sản xuất nếu không muốn bật.'); body.production = true; }
         const st = document.querySelector<HTMLInputElement>('input[name=eStatus]:checked')!.value;
         if (st !== t.status) body.status = st;
       }

@@ -130,20 +130,26 @@ export function soan(g) {
 
     /* ---------- Xưởng (nhà máy) ---------- */
     ...(M ? [
-      { id: 'xuat-xuong', nhom: 'xuong', t: 'Xuất nguyên liệu cho xưởng', ai: ['kho'], menu: 'Xuất kho › Phiếu xuất', mo: 'Xuất nội bộ, không phát sinh tiền phải thu.', b: [
-        ['Mở phiếu xuất mới', 'Bấm “Tạo mới” rồi chọn phiếu xuất.', 'xuat-xuong', 'menu'],
-        ['Chọn kho nguyên liệu, loại “Xuất nội bộ”', 'Chọn nhầm “Bán hàng” thì phần mềm đòi tên khách và tính doanh thu.', 'xuat-xuong', 'loai'],
-        ['Ghi số mẻ', 'Ví dụ ME-28. Đây là chỗ duy nhất nối nguyên liệu với thành phẩm, nên cả nhà máy phải ghi cùng một kiểu.', 'xuat-xuong', 'me'],
-        ['Chọn nguyên liệu và số kg', 'Lô nhập trước được lấy trước, không cần chọn lô.', 'xuat-xuong', 'hang'],
-        ['Gửi duyệt', 'Ghi sổ xong thì tồn nguyên liệu giảm.', 'xuat-xuong', 'gui'],
-      ], xong: 'Kho nguyên liệu giảm đúng số kg xưởng nhận.', loi: [['Xưởng trả lại nguyên liệu thừa?', 'Lập phiếu hoàn hàng, chọn phiếu xuất gốc của mẻ đó.']] },
-      { id: 'thanh-pham', nhom: 'xuong', t: 'Nhập thành phẩm về kho', ai: ['kho', 'kt'], menu: 'Kiểm kê › Điều chỉnh tồn', mo: 'Phần mềm chưa có lệnh sản xuất. Cách gọn nhất hiện nay là phiếu tăng tồn.', b: [
-        ['Tính giá một thùng trước', 'Lấy tiền nguyên liệu của mẻ cộng công, điện, bao bì, chia cho số thùng. Kế toán tính ngoài phần mềm.', 'thanh-pham', 'menu'],
-        ['Chọn kho thành phẩm', 'Mỗi mẻ một phiếu.', 'thanh-pham', 'kho'],
-        ['Ghi lý do kèm số mẻ', 'Ví dụ “Nhập thành phẩm mẻ 28”.', 'thanh-pham', 'lydo'],
-        ['Chọn “Tăng tồn”, điền dòng hàng', 'LOT nên có số mẻ và hạn dùng, ví dụ XS-ME28-HSD1227, vì phiếu này không có ô hạn dùng.', 'thanh-pham', 'dong'],
-        ['Gửi duyệt', 'Ghi sổ xong thì kinh doanh thấy hàng để bán.', 'thanh-pham', 'gui'],
-      ], xong: 'Kho thành phẩm tăng đúng số thùng.', loi: [['Sao không dùng phiếu nhập?', 'Phiếu nhập cần nhà cung cấp và sẽ tạo ra một khoản phải trả không có thật.']] },
+      { id: 'mo-me', nhom: 'xuong', t: 'Mở phiếu sản xuất', ai: ['kho', 'ql'], menu: 'Sản xuất', mo: 'Mỗi mẻ một phiếu. Mẻ kéo dài nhiều ngày vẫn dùng một phiếu. Không thấy mục này thì chủ doanh nghiệp bật module Sản xuất ở Cài đặt › Cấu hình, bật rồi không tắt được.', b: [
+        ['Bấm “Tạo phiếu sản xuất”', 'Mẻ giống lần trước thì chọn “Làm theo mẻ trước”, phần mềm điền sẵn nguyên liệu và thành phẩm.', 'mo-me', 'menu'],
+        ['Chọn ngày và kho lấy nguyên liệu', 'Thành phẩm có thể về kho khác, chọn ở bước nhập thành phẩm.', 'mo-me', 'tren'],
+        ['Chọn thành phẩm dự kiến', 'Giá bán dự kiến dùng để chia chi phí khi một mẻ ra nhiều loại hàng.', 'mo-me', 'tp'],
+      ], xong: 'Phiếu có số SX và ở bước 1.', loi: [['Chưa biết ra bao nhiêu?', 'Để trống số lượng dự kiến, nhập số thật khi hàng về kho.']] },
+      { id: 'xuat-xuong', nhom: 'xuong', t: 'Đưa nguyên liệu vào mẻ', ai: ['kho'], menu: 'Sản xuất, mở phiếu', mo: 'Ghi sau khi xưởng làm xong cũng được, dựa trên phiếu ghi tay tại xưởng.', b: [
+        ['Bấm “Đưa nguyên liệu vào”', 'Đưa nhiều đợt thì nhập nhiều lần, mỗi lần một ngày.', 'xuat-xuong', 'ngay'],
+        ['Chọn nguyên liệu và số lượng', 'Phần mềm báo khi vượt tồn.', 'xuat-xuong', 'hang'],
+        ['Chọn đúng lô đã dùng', 'Truy xuất nguồn gốc dựa vào ô này.', 'xuat-xuong', 'lo'],
+      ], xong: 'Tồn nguyên liệu giảm. Giá trị chuyển sang phần đang sản xuất, chưa tính là đã bán.', loi: [['Xưởng trả lại nguyên liệu thừa?', 'Mở phiếu, chọn “Trả nguyên liệu thừa”. Hàng về đúng lô cũ, đúng giá cũ.'], ['Đã xuất cho xưởng trên điện thoại?', 'Mở phiếu, chọn “Gắn phiếu xuất xưởng có sẵn”.']] },
+      { id: 'thanh-pham', nhom: 'xuong', t: 'Nhập thành phẩm về kho', ai: ['kho'], menu: 'Sản xuất, mở phiếu', mo: 'Hàng về kho bán được ngay theo giá tạm.', b: [
+        ['Chọn ngày và kho nhận', 'Phần mềm nhớ kho của lần nhập trước.', 'thanh-pham', 'kho'],
+        ['Nhập số lượng ra', 'Phụ phẩm có theo dõi tồn thì thêm một dòng.', 'thanh-pham', 'dong'],
+        ['Xem lại mã lô, hạn dùng', 'Mã lô tự đặt theo số phiếu. Hạn dùng tự tính nếu sản phẩm đã khai số tháng.', 'thanh-pham', 'lo'],
+      ], xong: 'Kho nhận tăng đúng số lượng, có lô riêng của mẻ.', loi: [['Về kho nhiều đợt?', 'Bấm “Thêm đợt” trong khung Thành phẩm về kho.']] },
+      { id: 'gia-thanh', nhom: 'xuong', t: 'Nhập chi phí, chốt giá thành', ai: ['kt'], menu: 'Sản xuất, mở phiếu', mo: 'Kế toán làm khi đã có bảng lương, hóa đơn điện, bao bì.', b: [
+        ['Bấm “Chi phí”', 'Ghi từng khoản kèm số chứng từ. Hỏng do sự cố ghi riêng, không cộng vào giá thành.', 'gia-thanh', 'cp'],
+        ['Xem khung giá thành', 'So giá thành từng thành phẩm với giá bán.', 'gia-thanh', 'gia'],
+        ['Bấm “Hoàn tất”', 'Giá tạm đổi thành giá thật, giá vốn các phiếu đã bán tính lại theo.', 'gia-thanh', 'xong'],
+      ], xong: 'Phiếu ghi “Xong”. Báo cáo sản xuất có mẻ này.', loi: [['Có chi phí về sau khi đã chốt?', 'Phần mềm báo giá thành lệch và có nút tính lại.']] },
     ] : []),
 
     /* ---------- Bán ---------- */
@@ -291,6 +297,21 @@ export function soan(g) {
       ['Xem từng thành viên', 'Đã giao bao nhiêu kg, đạt bao nhiêu so với đăng ký, HTX còn nợ bao nhiêu.', 'thanh-vien', 'bang'],
       ['Dùng khi họp cuối năm', 'Cột tỷ trọng để tham khảo khi chia thu nhập. Tỷ lệ chia thật theo điều lệ của hợp tác xã.', 'thanh-vien', 'bang'],
     ], xong: 'Có số liệu từng thành viên để đối chiếu.', loi: [['Thành viên không hiện trong bảng?', 'Kiểm tra ô “Loại” của người đó đã là “Thành viên HTX” chưa.']] }] : []),
+    { id: 'truy-xuat', nhom: 'xem', t: 'Truy xuất nguồn gốc theo đơn hàng', ai: ['kd', 'kho', 'ql'], menu: 'Truy xuất nguồn gốc', mo: 'Có ở mọi ngành. Từ đơn đã giao dò ngược về người bán và giấy tờ, từ một lô dò xuôi ra khách đã nhận.', b: [
+      ['Tìm đơn hoặc lô', 'Gõ số phiếu, tên khách, số hóa đơn hoặc mã lô.', 'truy-xuat-tim', 'tim'],
+      ['Xem đường đi của hàng', M ? 'Người bán, lô nguyên liệu, mẻ sản xuất, lô đã giao, khách hàng.' : 'Người bán, lô nhập, lô đã giao, khách hàng.', 'truy-xuat', 'duong'],
+      ['Xác nhận lô đã giao', 'Nếu phiếu xuất chưa chỉ rõ lô, nguồn gốc đang suy theo thứ tự nhập trước xuất trước. Hỏi lại kho rồi xác nhận.', 'truy-xuat', 'xacnhan'],
+      ['Gửi cho khách', '“Bản cho khách” không có giá, không lộ tên người bán.', 'truy-xuat', 'khach'],
+    ], xong: 'Có bản truy xuất PDF và bộ giấy tờ đi kèm.', loi: [['Có hàng cần thu hồi?', 'Tìm theo mã lô. Phần mềm liệt kê khách đã nhận, số điện thoại, số lượng.']] },
+    { id: 'ho-so', nhom: 'xem', t: 'Theo dõi hồ sơ pháp lý', ai: ['chu', 'ql', 'kt'], menu: 'Hồ sơ pháp lý', mo: 'Phần mềm nhắc giấy nên có theo ngành. Thiếu giấy vẫn làm việc bình thường.', b: [
+      ['Trả lời năm câu hỏi', 'Để chỉ hiện giấy liên quan tới cách kinh doanh của đơn vị.', 'ho-so', 'hoi'],
+      ['Bổ sung từng giấy', 'Bấm “Bổ sung”, ghi số, ngày hết hạn, chụp hoặc tải tệp.', 'ho-so', 'ds'],
+      ['Xem theo sản phẩm, nhà cung cấp, lô', 'Mỗi thẻ một nhóm giấy. Danh mục giấy thêm hoặc ẩn được.', 'ho-so', 'tab'],
+    ], xong: 'Ô “Hết hạn, sắp hết hạn” đếm đúng giấy cần gia hạn trong 90 ngày.', loi: [['Danh mục này có đủ theo luật không?', 'Đây là gợi ý chung. Hỏi người phụ trách pháp lý trước khi nộp hồ sơ.']] },
+    { id: 'doi-soat', nhom: 'xem', t: 'Đối soát cuối tháng', ai: ['kt', 'chu'], menu: 'Báo cáo › Đối soát tháng', mo: 'Kiểm các cặp số phải khớp trước khi gửi số liệu.', b: [
+      ['Xem các cặp số', 'Dòng “Lệch” phải xử lý. Dòng “Cần xem” là còn thiếu chứng từ.', 'doi-soat', 'cap'],
+      ['Chốt số', 'Phần mềm lưu số tại thời điểm chốt. Sau này số đổi thì báo lại.', 'doi-soat', 'chot'],
+    ], xong: 'Tháng ghi ngày và người chốt.', loi: [['Chốt rồi còn sửa phiếu được không?', 'Được. Chốt số không khóa sổ, chỉ giúp phát hiện số đã đổi.']] },
     { id: 'phieu-cua-toi', nhom: 'xem', t: 'Xem lại phiếu của tôi trên điện thoại', ai: ['ht'], menu: 'Link /hien-truong › Của tôi', dt: 1, mo: 'Kiểm tra phiếu đã gửi và bổ sung ảnh còn thiếu.', b: [
       ['Mở thẻ “Của tôi”', 'Có các phiếu bạn lập trong 30 ngày.', 'dt-cuatoi', 'tab'],
       ['Xem dòng chữ “Thiếu”', 'Bấm vào phiếu, chọn loại ảnh rồi bấm “Bổ sung ảnh”.', 'dt-cuatoi', 'ds'],
@@ -311,8 +332,9 @@ export function soan(g) {
       ['ht', T ? 'Nhận hàng, chụp hóa đơn' : H ? 'Cân hàng thành viên giao' : M ? 'Cân nguyên liệu' : 'Cân hàng tại vườn', 'Phiếu nhập chờ duyệt', 'nhan-hang'],
       ['ql', 'Duyệt, kế toán ghi sổ', 'Tồn kho tăng, có nợ phải trả', 'duyet'],
       ['tm', T ? 'Cộng tiền xe, bốc xếp' : 'Cộng tiền xe, công cắt', 'Giá vốn đúng', 'chi-phi'],
-      M && ['kho', 'Xuất nguyên liệu cho xưởng', 'Tồn nguyên liệu giảm', 'xuat-xuong'],
+      M && ['kho', 'Đưa nguyên liệu vào mẻ', 'Tồn nguyên liệu giảm', 'xuat-xuong'],
       M && ['kho', 'Nhập thành phẩm', 'Tồn thành phẩm tăng', 'thanh-pham'],
+      M && ['kt', 'Nhập chi phí, chốt giá thành', 'Giá vốn thật của từng loại', 'gia-thanh'],
       ['kd', TC || H ? 'Xuất bán, đóng container' : 'Lập phiếu xuất bán', 'Tồn giảm, có nợ phải thu', 'phieu-xuat'],
       ['kho', 'Giao hàng, lấy chữ ký', 'Đủ hồ sơ giao', 'giao-hang'],
       ['kt', H ? 'Trả thành viên, thu tiền khách' : 'Trả người bán, thu tiền khách', 'Công nợ giảm', 'thu-tien'],
@@ -337,7 +359,7 @@ export function soan(g) {
       tm: loc([['Khi mua hàng', T ? 'Lập phiếu nhập' : 'Cân hàng, gửi phiếu', T ? 'phieu-nhap' : 'nhan-hang'], !T && ['Khi mua có hóa đơn, nhập bù', 'Lập phiếu nhập trên máy tính', 'phieu-nhap'], ['Sau khi phiếu ghi sổ', 'Cộng tiền xe, bốc xếp', 'chi-phi']]),
       kho: loc([['Khi hàng về', 'Lập phiếu nhập', 'phieu-nhap'], M && ['Mỗi mẻ', 'Xuất nguyên liệu cho xưởng', 'xuat-xuong'], M && ['Xong mẻ', 'Nhập thành phẩm', 'thanh-pham'], ['Khi soạn hàng', 'Tìm lô, xem vị trí', 'xem-ton'], ['Khi xe đi', 'In phiếu, cập nhật giao hàng', 'giao-hang'], T && ['Mỗi sáng', 'Canh hạn dùng', 'han-dung'], ['Khi có hàng hỏng', 'Lập phiếu hủy', 'huy-hang'], ['Cuối tháng', 'Kiểm kê', 'kiem-ke']]),
       kd: loc([['Trước khi nhận đơn', 'Xem còn hàng không', 'xem-ton'], ['Khi có đơn', 'Lập phiếu xuất', 'phieu-xuat'], ['Khi giao', 'Theo dõi giao hàng', 'giao-hang'], (TC || H) && ['Trước khi xe chạy', 'Soát hồ sơ xuất khẩu', 'xuat-khau'], ['Khi khách trả', 'Lập phiếu hoàn', 'tra-hang']]),
-      kt: loc([['Trong ngày', 'Ghi sổ phiếu đã duyệt', 'duyet'], ['Khi trả tiền', 'Lập phiếu chi', 'tra-tien'], ['Khi tiền về', 'Lập phiếu thu', 'thu-tien'], !T && ['Cuối tháng', 'Lập Bảng kê 02', 'bang-ke'], ['Trong ngày', 'Ghi số hóa đơn cho phiếu xuất', 'so-hoa-don'], ['Mỗi tuần', 'Soát việc thuế cần làm', 'viec-thue'], !T && ['Cuối tháng', 'Soát hồ sơ người bán', 'ho-so-bk'], ['Cuối tháng', 'Chốt Sổ nhập xuất tồn', 'so-kho'], ['Trước hạn khai', 'Xem lịch nộp thuế', 'lich-thue'], M && ['Xong mẻ', 'Tính giá thành phẩm', 'thanh-pham'], H && ['Cuối vụ, cuối năm', 'Đối chiếu từng thành viên', 'thanh-vien']]),
+      kt: loc([['Trong ngày', 'Ghi sổ phiếu đã duyệt', 'duyet'], ['Khi trả tiền', 'Lập phiếu chi', 'tra-tien'], ['Khi tiền về', 'Lập phiếu thu', 'thu-tien'], !T && ['Cuối tháng', 'Lập Bảng kê 02', 'bang-ke'], ['Trong ngày', 'Ghi số hóa đơn cho phiếu xuất', 'so-hoa-don'], ['Mỗi tuần', 'Soát việc thuế cần làm', 'viec-thue'], !T && ['Cuối tháng', 'Soát hồ sơ người bán', 'ho-so-bk'], ['Cuối tháng', 'Chốt Sổ nhập xuất tồn', 'so-kho'], ['Trước hạn khai', 'Xem lịch nộp thuế', 'lich-thue'], M && ['Xong mẻ', 'Nhập chi phí, chốt giá thành', 'gia-thanh'], H && ['Cuối vụ, cuối năm', 'Đối chiếu từng thành viên', 'thanh-vien']]),
       ht: loc([['Khi nhận hàng', T ? 'Nhận hàng, chụp hóa đơn' : 'Cân hàng, chụp phiếu cân', 'nhan-hang'], ['Khi giao hàng', 'Lập phiếu, lấy chữ ký', 'ban-dt'], ['Cuối ngày', 'Bổ sung ảnh còn thiếu', 'phieu-cua-toi']]),
     },
   };
