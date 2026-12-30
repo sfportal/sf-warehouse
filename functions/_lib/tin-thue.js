@@ -4,12 +4,13 @@
 // Nội dung tải về là dữ liệu bên ngoài: chỉ lấy chữ, chỉ nhận liên kết https trên đúng tên miền của nguồn. Gợi ý là câu cố định viết sẵn ở đây, không suy ra từ trang.
 import { claim, vnNow, addDays } from './prefs.js';
 
+/* gh: trang không trả lời máy chủ Cloudflare (mã 530), chỉ lịch GitHub Actions đọc được rồi gửi vào qua deliver() */
 export const SOURCES = [
-  { id: 'vb', name: 'Hệ thống văn bản, Cổng Thông tin điện tử Chính phủ', host: 'vanban.chinhphu.vn', home: 'https://vanban.chinhphu.vn/he-thong-van-ban?classid=1&mode=1',
+  { id: 'vb', name: 'Hệ thống văn bản, Cổng Thông tin điện tử Chính phủ', host: 'vanban.chinhphu.vn', gh: true, home: 'https://vanban.chinhphu.vn/he-thong-van-ban?classid=1&mode=1',
     urls: ['3', '4', '6'].map((t) => 'https://vanban.chinhphu.vn/he-thong-van-ban?classid=1&mode=1&typegroupid=' + t), parse: parseTable },
   { id: 'cs', name: 'Xây dựng chính sách, pháp luật, Cổng Thông tin điện tử Chính phủ', host: 'xaydungchinhsach.chinhphu.vn', home: 'https://xaydungchinhsach.chinhphu.vn/thue.html',
     urls: ['thue', 'giam-thue', 'thue-gia-tri-gia-tang', 'thue-thu-nhap-doanh-nghiep', 'hoa-don-dien-tu', 'doanh-nghiep'].map((x) => 'https://xaydungchinhsach.chinhphu.vn/' + x + '.html'), parse: parseArticles },
-  { id: 'cb', name: 'Công báo điện tử, văn bản của Bộ Tài chính', host: 'congbao.chinhphu.vn', home: 'https://congbao.chinhphu.vn/van-ban-dang-cong-bao/bo-tai-chinh-c10.htm',
+  { id: 'cb', name: 'Công báo điện tử, văn bản của Bộ Tài chính', host: 'congbao.chinhphu.vn', gh: true, home: 'https://congbao.chinhphu.vn/van-ban-dang-cong-bao/bo-tai-chinh-c10.htm',
     urls: ['https://congbao.chinhphu.vn/van-ban-dang-cong-bao/bo-tai-chinh-c10.htm'], parse: parseGazette },
 ];
 
@@ -126,7 +127,7 @@ async function readAll(db) {
   return out;
 }
 const LIMIT = 3e6;
-async function getPage(url, host, get) {
+export async function getPage(url, host, get) {
   const r = await get(url, { headers: { Accept: 'text/html', 'Accept-Language': 'vi', 'User-Agent': 'Mozilla/5.0 (compatible; TinThue/1.0)' }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
   if (r.url && new URL(r.url).hostname !== host) throw new Error('Trang chuyển sang địa chỉ khác');
   if (!r.ok) throw new Error('Trang trả mã ' + r.status);
@@ -141,23 +142,33 @@ async function fetchSource(s, get) {
 const reason = (e) => (e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'Trang không trả lời kịp' : /^(Trang|Không đọc)/.test(String(e && e.message)) ? e.message : 'Không kết nối được');
 /** Nguồn chưa lấy được trong kỳ hiện tại. */
 const pending = (v, slot) => SOURCES.filter((s) => (v[s.id] || {}).slot !== slot);
+async function save(db, s, p, g, slot, day, now) {
+  const next = { items: mergeOne(p.items, g.items, day), slot: g.err ? p.slot || '' : slot, at: g.items.length ? new Date(now).toISOString() : p.at || '', err: g.err };
+  await db.prepare(`INSERT INTO tenant_integrations (tenant_id, kind, config, updated_at) VALUES (0, ?, ?, datetime('now'))
+    ON CONFLICT(tenant_id, kind) DO UPDATE SET config = excluded.config, updated_at = excluded.updated_at`).bind(KIND + s.id, JSON.stringify(next)).run();
+}
+/** Nhận trang do lịch GitHub Actions đọc hộ: pages = {địa chỉ: nội dung, hoặc null khi không đọc được}. Chỉ dùng địa chỉ có trong SOURCES. Trả null khi sai dạng. */
+export async function deliver(db, id, pages, now = Date.now()) {
+  const s = SOURCES.find((x) => x.id === id); if (!s || !pages || typeof pages !== 'object') return null;
+  const got = new Map(Object.entries(pages));
+  const g = await fetchSource(s, async (u) => { const t = got.get(u); if (typeof t !== 'string') throw new Error('Trang không trả lời'); return new Response(t); });
+  await save(db, s, (await readAll(db))[s.id] || { items: [] }, g, slotOf(now), vnNow(now).day, now);
+  return { id: s.id, read: g.items.length, err: g.err };
+}
 /** Đến kỳ thì lấy một nguồn. Mỗi nguồn mỗi giờ tối đa một lượt, xong kỳ thì thôi, nên gọi thừa không tải thêm. Trả true khi còn nguồn nên gọi tiếp ngay. */
 export async function refresh(db, { now = Date.now(), get = fetch } = {}) {
-  const slot = slotOf(now), v = await readAll(db), { day, hour } = vnNow(now), todo = pending(v, slot);
+  const slot = slotOf(now), v = await readAll(db), { day, hour } = vnNow(now), todo = pending(v, slot).filter((s) => !s.gh);
   for (const [i, s] of todo.entries()) {
     if (!(await claim(db, 0, 'tin-thue-luot:' + s.id, day + 'T' + hour))) continue;
-    const g = await fetchSource(s, get), p = v[s.id] || { items: [] }, at = new Date(now).toISOString();
-    const next = { items: mergeOne(p.items, g.items, day), slot: g.err ? p.slot || '' : slot, at: g.items.length ? at : p.at || '', err: g.err };
-    await db.prepare(`INSERT INTO tenant_integrations (tenant_id, kind, config, updated_at) VALUES (0, ?, ?, datetime('now'))
-      ON CONFLICT(tenant_id, kind) DO UPDATE SET config = excluded.config, updated_at = excluded.updated_at`).bind(KIND + s.id, JSON.stringify(next)).run();
+    await save(db, s, v[s.id] || { items: [] }, await fetchSource(s, get), slot, day, now);
     return i < todo.length - 1;
   }
   return false;
 }
 /** Dữ liệu cho trang Tin thuế. */
 export async function newsFor(db, now = Date.now()) {
-  const v = await readAll(db), slot = slotOf(now), wait = pending(v, slot).map((s) => s.id);
-  return { items: mergeAll(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.items]))), slot, next: nextSlot(slot), due: wait.length > 0,
+  const v = await readAll(db), slot = slotOf(now), todo = pending(v, slot), wait = todo.map((s) => s.id);
+  return { items: mergeAll(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.items]))), slot, next: nextSlot(slot), due: todo.some((s) => !s.gh),
     sources: SOURCES.map((s) => { const x = v[s.id] || {}; return { id: s.id, name: s.name, home: s.home, at: x.at || '', err: wait.includes(s.id) ? x.err || '' : '' }; }),
     topics: TOPICS.map(({ re, ...x }) => x) };
 }

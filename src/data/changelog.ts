@@ -3,6 +3,14 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.49.1',
+    date: '2026-12-31',
+    title: 'Tin thuế mới đọc đủ ba trang của Chính phủ',
+    changes: [
+      'Trang Hệ thống văn bản và Công báo không trả lời máy chủ của ứng dụng nên báo “Chưa đọc được”. Nay lịch tự động đọc hộ hai trang này rồi gửi vào ứng dụng, có chữ ký xác nhận nguồn gửi.',
+    ],
+  },
+  {
     version: '2.49.0',
     date: '2026-12-30',
     title: 'Tin thuế mới từ trang nhà nước, bộ mẫu hợp tác xã bóc múi cấp đông, nhãn Mới trên menu',
