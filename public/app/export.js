@@ -137,5 +137,6 @@ async function zipAll(x){
   await saveFile(x.file+'.zip',new Blob(zipOf(items)));
   if(bad.length) say('Đã tải '+(L.length-bad.length)+' / '+L.length+' tệp. Các tệp không tải được ghi trong tep-khong-tai-duoc.csv.'); else closeModal();
 }
+window.DOC_ZIP=x=>zipAll(Object.assign({list:()=>table(ARC,x.files.map(r=>[r]))},x));
 Object.assign(ACT,{docExport:d=>ask(d.a),docExportGo:d=>run(d.a)});
 })();

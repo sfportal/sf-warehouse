@@ -82,3 +82,11 @@ test('truy xuất nói rõ chỗ đứt nguồn và lô thực giao khác FIFO',
   x.lines[0].realLot = 'B'; t = TRACE.back(S, x); assert.equal(t.conf, 'ok'); assert.equal(t.suppliers[0].supplier.id, 'S2'); assert.equal(TRACE.forward(S, 'TRAI', 'CU').customers.length, 0); assert.equal(TRACE.forward(S, 'TRAI', 'B').customers[0].qty, 40);
   assert.equal(S.derived[pk('TRAI', 'W1')].allocs[0].lot, 'CU', 'sổ kho không đổi');
 });
+test('nguyên liệu và thành phẩm ở hai kho khác nhau: giá thành, giá vốn, truy xuất vẫn đúng', () => {
+  const { S, post, buy, into, out, order, done } = plant(); S.warehouses.push({ id: 'W2', code: 'K2', name: 'Kho thành phẩm', status: 'Active' }); buy('2026-12-20', 'A', 100, 10000, 'S1');
+  const p = order('SX1', [{ productId: 'MUI', qty: 40, price: 50000 }], { costs: [{ amount: 200000 }] }); into(p, '2026-12-21', [{ productId: 'TRAI', qty: 100, pickLot: 'A' }]);
+  post('adjustments', { date: '2026-12-22', warehouseId: 'W2', prodId: p.id, reason: 'Nhập thành phẩm', lines: [{ adj: 'inc', type: 'IN', productId: 'MUI', lot: 'M', qty: 40, unitCost: 1 }] });
+  const x = post('outbounds', { date: '2026-12-23', warehouseId: 'W2', outType: 'Sales', customerId: 'C1', lines: [{ productId: 'MUI', qty: 10, price: 50000 }] }); done(p);
+  assert.equal(prodCalc(S, p).units.MUI, 30000); assert.equal(allAllocs(S).filter((a) => a.outboundId === x.id).reduce((s, a) => s + a.totalCost, 0), 300000); assert.equal(val(S, 'MUI'), 900000); assert.ok(checkIntegrity(S).every((c) => c.ok));
+  assert.deepEqual(TRACE.back(S, x).suppliers.map((v) => v.supplier.id), ['S1']);
+});

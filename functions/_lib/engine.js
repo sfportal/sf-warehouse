@@ -383,7 +383,7 @@ function validateDoc(S,kind,d,opt){
   }
   if(d.prodId){ const p=prodOf(S,d.prodId);
     if(!p) e.push('Không tìm thấy phiếu sản xuất của chứng từ này.');
-    else if(p.warehouseId!==d.warehouseId) e.push('Chứng từ khác kho với phiếu sản xuất '+p.no+'.');
+    else if(kind!=='adjustments'&&p.warehouseId!==d.warehouseId) e.push('Chứng từ khác kho với phiếu sản xuất '+p.no+'.');
     if(kind==='adjustments'&&lines.some(l=>l.type!=='IN')) e.push('Phiếu nhập thành phẩm chỉ có dòng tăng tồn.');
     if(kind==='outbounds'&&!['Production','Internal'].includes(d.outType)) e.push('Phiếu đưa nguyên liệu vào sản xuất sai loại xuất.');
     if(kind==='returns'){ const o=S.docs.outbounds.find(x=>x.id===d.outboundId); if(!o||o.prodId!==d.prodId) e.push('Phiếu trả nguyên liệu không khớp phiếu đưa vào.'); }

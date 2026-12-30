@@ -10,7 +10,7 @@ const recent=()=>{ try{ return JSON.parse(localStorage.getItem(REC_KEY)||'[]'); 
 const pushRecent=it=>{ const r=recent().filter(x=>x.k!==it.k); r.unshift({k:it.k,t:it.t,s:it.s,g:it.g,ic:it.ic,run:it.run}); try{ localStorage.setItem(REC_KEY,JSON.stringify(r.slice(0,8))); }catch(e){} };
 
 /* Từ đồng nghĩa: gõ theo thói quen vẫn ra đúng chức năng. */
-const SYN={'phieu nhap':'nhap kho mua hang pn','phieu xuat':'xuat kho ban hang px container','cong no':'no phai thu phai tra','phai tra':'no ncc tra tien','phai thu':'no khach thu tien',
+const SYN={'phieu san xuat':'san xuat che bien me lenh san xuat nguyen lieu thanh pham gia thanh boc mui say dong goi','bao cao san xuat':'gia thanh thu hoi hao hut me','truy xuat nguon goc':'trace nguon goc lo vuon thu hoi san pham ma vung trong don hang','ho so phap ly':'giay to giay phep cong bo kiem nghiem attp gmp het han chung nhan','doi soat thang':'chot so khop so lieu ke toan cuoi thang','phieu nhap':'nhap kho mua hang pn','phieu xuat':'xuat kho ban hang px container','cong no':'no phai thu phai tra','phai tra':'no ncc tra tien','phai thu':'no khach thu tien',
   'phieu thu / chi':'thu chi thanh toan tien','giao dich ngan hang':'sepay bank chuyen khoan doi soat','theo doi giao nhan':'van chuyen xe tai xe giao hang','ho so xuat khau':'phap ly gacc msvt csdg checklist sau rieng',
   'bang ke 02':'khong hoa don nong dan thue','nhat ky thay doi':'log audit lich su','cau hinh':'thiet lap settings nganh hang','ton kho':'stock hang con','lai lo theo container':'loi nhuan bien container',
   'so nhap xuat ton':'bao cao nxt','phan quyen':'quyen vai tro role','nguoi dung':'user nhan vien',
@@ -30,6 +30,7 @@ function features(){
   if(can('create_disposal')) A.push(['doc/disposals/new','Tạo phiếu hủy hàng','trash','huy hao hut can moi']);
   if(can('debt')||can('post')){ A.push(['act:PAY','Tạo phiếu chi trả nhà cung cấp','coin','tra tien ncc thanh toan']); A.push(['act:RECEIPT','Tạo phiếu thu tiền khách hàng','coin','thu tien khach']); }
   if(window.COUNTS&&COUNTS.make()) A.push(['do:ctNew','Lập phiếu kiểm kê','check','tao phieu kiem ke dem kho dem hang chenh lech']);
+  if(window.PROD&&PROD.on()&&PROD.make()) A.push(['do:pdNew','Tạo phiếu sản xuất','factory','lap lenh san xuat me moi']);
   for(const [r,l,i,h] of A) out.push({k:'a:'+r,g:'Thao tác nhanh',t:l,s:'',ic:i,run:r.startsWith('act:')?{pay:r.slice(4)}:r.startsWith('do:')?{act:r.slice(3)}:{go:r},hay:fold(l+' '+h+' tao them moi')});
   if(tax&&can('post')) for(const [r,l,i,h] of [['tax/hoadon','Ghi số hóa đơn cho phiếu xuất','log','nhap so hoa don gtgt'],['tax/thuesuat','Duyệt đổi thuế suất 8% sang 10%','refresh','gtgt vat 2027']]) out.push({k:'a:'+r,g:'Thao tác nhanh',t:l,s:'',ic:i,run:{go:r},hay:fold(l+' '+h)});
   if(tax) out.push({k:'f:tax/camnang',g:'Chức năng',t:'Cẩm nang',s:'Thuế',ic:'book',run:{go:'tax/camnang'},hay:'cam nang thue tinh huong hay gap thue & tuan thu huong dan'});
@@ -56,6 +57,7 @@ function docs(){
     out.push({k:'c:'+c.id,g:'Chứng từ',t:c.no,s:['Kiểm kê',c.date,w,bad?bad+' LOT lệch':''].filter(Boolean).join(' · '),st:COUNTS.state(c),ic:'check',run:{go:'count/'+c.id},
       code:fold(c.no),hay:fold([c.no,'kiem ke',w,c.lines.map(l=>l.lot).join(' '),c.date,c.createdBy].join(' ')),date:c.date||''});
   }
+  if(window.PROD&&PROD.sees()) for(const p of PROD.list()) out.push({k:'x:'+p.id,g:'Chứng từ',t:p.no,s:['Phiếu sản xuất',p.date,(p.outs||[]).map(o=>(S.products.find(x=>x.id===o.productId)||{}).name).filter(Boolean).join(', ')].join(' · '),ic:'factory',run:{go:'prod/'+p.id},code:fold(p.no),hay:fold([p.no,'san xuat',p.note,p.date].join(' ')),date:p.date||''});
   for(const p of (Array.isArray(S.payments)?S.payments:[])){
     const nm=partyName(p.party,p.partyId);
     out.push({k:'p:'+p.id,g:'Chứng từ',t:p.no,s:(p.type==='PAY'?'Phiếu chi':'Phiếu thu')+' · '+p.date+' · '+nm+' · '+fmtN(p.amount)+' đ',ic:'coin',run:{go:'debt/'+(p.party==='supplier'?'sup':'cus')+'/'+p.partyId},

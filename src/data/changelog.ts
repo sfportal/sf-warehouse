@@ -3,6 +3,19 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.47.0',
+    date: '2026-12-30',
+    title: 'Module Sản xuất, Truy xuất nguồn gốc, Hồ sơ pháp lý, Đối soát tháng',
+    changes: [
+      'Module Sản xuất, chọn khi tạo doanh nghiệp hoặc bật sau ở Cài đặt → Cấu hình. Bật rồi không tắt được. Mỗi mẻ một phiếu: nguyên liệu vào theo đúng lô, thành phẩm về kho, chi phí, giá thành từng loại hàng.',
+      'Thành phẩm bán được ngay theo giá tạm. Khi hoàn tất, giá vốn các phiếu đã bán tính lại theo giá thật.',
+      'Truy xuất nguồn gốc có ở mọi ngành: từ đơn hàng về người bán, lô, mẻ, giấy tờ; từ một lô ra danh sách khách đã nhận. Có bản PDF cho khách, không lộ giá và tên người bán.',
+      'Hồ sơ pháp lý theo ngành: giấy của doanh nghiệp, sản phẩm, nhà cung cấp, lô hàng, kèm hạn và tệp chụp. Thiếu giấy thì nhắc, không chặn.',
+      'Đối soát tháng so các cặp số kho, mua, bán, sản xuất. Chốt số xong mà có phiếu làm số đổi thì báo lại.',
+      'Phiếu xuất chọn được đúng lô để giao; để trống vẫn theo nhập trước xuất trước.',
+    ],
+  },
+  {
     version: '2.46.0',
     date: '2026-12-29',
     title: 'Xuất phiếu nhập, phiếu xuất, chứng từ và Kho lưu trữ; chọn hiện cột Giá vốn FIFO',

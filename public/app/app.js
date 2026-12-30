@@ -419,7 +419,7 @@ function validateDoc(S,kind,d,opt){
   }
   if(d.prodId){ const p=prodOf(S,d.prodId);
     if(!p) e.push('Không tìm thấy phiếu sản xuất của chứng từ này.');
-    else if(p.warehouseId!==d.warehouseId) e.push('Chứng từ khác kho với phiếu sản xuất '+p.no+'.');
+    else if(kind!=='adjustments'&&p.warehouseId!==d.warehouseId) e.push('Chứng từ khác kho với phiếu sản xuất '+p.no+'.');
     if(kind==='adjustments'&&lines.some(l=>l.type!=='IN')) e.push('Phiếu nhập thành phẩm chỉ có dòng tăng tồn.');
     if(kind==='outbounds'&&!['Production','Internal'].includes(d.outType)) e.push('Phiếu đưa nguyên liệu vào sản xuất sai loại xuất.');
     if(kind==='returns'){ const o=S.docs.outbounds.find(x=>x.id===d.outboundId); if(!o||o.prodId!==d.prodId) e.push('Phiếu trả nguyên liệu không khớp phiếu đưa vào.'); }
@@ -716,7 +716,7 @@ function parseRoute(){ const h=(location.hash||'#/dashboard').replace(/^#\/?/,''
 function pendingCount(k){ return S.docs[k].filter(d=>['DRAFT','SUBMITTED','APPROVED'].includes(d.status)).length; }
 /* Menu trái: mỗi nhóm trong NAV là một dòng (biểu tượng g.ic, chú thích đầu mục g.s, xếp ở navorder.js); các trang con nằm trên hàng thẻ dưới thanh trên. */
 const ALIAS={'debt/sup':'debt/payable','debt/cus':'debt/receivable','tax/camnang':'tax/quydinh','tax/moi':'tax/quydinh','import/product':'import/in'};
-const isOn=(r,cur)=>{ const c=cur.split('/').slice(0,2).join('/'); return cur===r||ALIAS[c]===r||(r==='count'&&cur.startsWith('count/'))||(r.startsWith('list/')&&cur.startsWith('doc/'+r.slice(5)+'/')); };
+const isOn=(r,cur)=>{ const c=cur.split('/').slice(0,2).join('/'); return cur===r||ALIAS[c]===r||((r==='count'||r==='trace'||(r==='prod'&&cur!=='prod/report'))&&cur.startsWith(r+'/'))||(r.startsWith('list/')&&cur.startsWith('doc/'+r.slice(5)+'/')); };
 let NAV_SEEN=[]; // các nhóm và trang người dùng hiện tại thấy được, chốt lại mỗi lần vẽ menu
 const navCount=r=>r.startsWith('list/')?pendingCount(r.slice(5)):r==='tax'&&window.TAX_UI?TAX_UI.todo():0;
 const cntHtml=(c,tax)=>c?'<span class="cnt" title="'+(tax?'Việc thuế cần làm':'Chứng từ chưa ghi sổ')+'">'+c+'</span>':'';

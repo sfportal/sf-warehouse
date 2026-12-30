@@ -63,7 +63,7 @@ function digest(X,nodes){
   walk(nodes,true,true);
   const B=[...buys.values()].sort((a,b)=>a.date<b.date?-1:1), sup=new Map();
   B.forEach(b=>{ const s=(X.S.suppliers||[]).find(x=>x.id===b.supplierId)||{id:b.supplierId,name:'Chưa rõ người bán'}, o=sup.get(s.id)||{supplier:s,buys:[],qty:0,direct:true,conf:'ok'}; o.buys.push(b); o.qty+=b.qty; o.direct=o.direct&&b.direct; o.conf=worst(o.conf,b.conf); sup.set(s.id,o); });
-  return {buys:B,prods:[...prods.values()],suppliers:[...sup.values()],gaps};
+  return {buys:B,prods:[...prods.values()].sort((a,b)=>a.prod.date<b.prod.date?-1:a.prod.date>b.prod.date?1:0),suppliers:[...sup.values()],gaps};
 }
 function back(S,o){
   const X=index(S), lines=(o.lines||[]).map((l,i)=>{ const n=l.lineNo||i+1, nodes=o.status!=='POSTED'?[]:picks(X,o,n).map(x=>x.L?Object.assign(source(X,x.L,x.qty,x.conf,[]),x.differs?{differs:true}:{}):{productId:l.productId,lot:x.lot,qty:x.qty,conf:'gap',kind:'gap',children:[]});
@@ -85,7 +85,7 @@ function forward(S,pid,lot){
     (S.docs.outbounds||[]).forEach(d=>{ if(d.status!=='POSTED') return; (d.lines||[]).forEach((ln,i)=>{ if(ln.productId!==p) return; const no=ln.lineNo||i+1, hit=picks(X,d,no).filter(x=>(x.L?x.L.lot:x.lot)===l); if(!hit.length) return;
       const q=hit.reduce((s,x)=>s+x.qty,0), conf=hit.reduce((c,x)=>worst(c,x.conf),'ok'), al=(X.byOut.get(d.id)||[]).filter(a=>a.lineNo===no&&a.lot===l); z.out+=q;
       const back=al.reduce((s,a)=>s+a.returnedQty,0);
-      if(d.prodId){ const P=X.prod(d.prodId); if(!P) return; if(!prods.has(P.id)) prods.set(P.id,{prod:P,used:0}); prods.get(P.id).used+=q; make(X,P).outs.forEach(o=>child.push([o.productId,o.lot,lv+1])); }
+      if(d.prodId){ const P=X.prod(d.prodId); if(!P) return; if(!prods.has(P.id)) prods.set(P.id,{prod:P,used:0,productId:p}); prods.get(P.id).used+=q; make(X,P).outs.forEach(o=>child.push([o.productId,o.lot,lv+1])); }
       else (d.outType==='Sales'?sales:other).push({order:d,customerId:d.customerId||'',productId:p,lot:l,qty:q,returned:back,conf,level:lv}); }); });
     child.forEach(c=>queue.push(c)); }
   const cus=new Map(); sales.forEach(s=>{ const o=cus.get(s.customerId)||{customerId:s.customerId,qty:0,returned:0,orders:new Set(),conf:'ok',rows:[]}; o.qty+=s.qty; o.returned+=s.returned; o.orders.add(s.order.id); o.conf=worst(o.conf,s.conf); o.rows.push(s); cus.set(s.customerId,o); });

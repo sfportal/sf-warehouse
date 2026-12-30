@@ -641,3 +641,27 @@ body.fd-on .sync-bar{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
 @media (max-width:640px){:root .tx-l>.tx-row:not(.tx-d){flex-wrap:wrap} :root .tx-row:not(.tx-d) .tx-b{order:3;flex-basis:100%} :root .tx-a{margin-left:auto} :root .tx-cards{grid-template-columns:minmax(0,1fr)}
   :root .tx-st{grid-template-columns:repeat(2,minmax(0,1fr))} :root .tx-ch{gap:3px} :root .tx-ch span{font-size:9px}
   :root .tx-t thead{display:none} :root .tx-t tr{display:block;padding:10px 0;border-bottom:1px solid var(--line-2)} :root .tx-t td{display:block;border:0;padding:2px 16px}}
+/* Sản xuất, truy xuất nguồn gốc, hồ sơ pháp lý (prod.js, traceview.js, dossier.js, monthcheck.js) */
+:root .pd-more{position:relative} :root .pd-more>summary{list-style:none;cursor:pointer} :root .pd-more>summary::-webkit-details-marker{display:none}
+:root .pd-h{font-size:14.5px;margin:18px 0 8px}
+:root .pd-l{display:grid;grid-template-columns:repeat(8,minmax(0,1fr)) 36px;gap:10px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line-2)}
+:root .pd-l>.f{grid-column:span 2;margin:0;min-width:0} :root .pd-l>.f.g{grid-column:span 4} :root .pd-l .pd-x{grid-column:9;grid-row:1;padding:8px;justify-content:center} :root .pd-l .pd-x svg{width:16px;height:16px}
+:root .pd-l+.btn{margin-top:10px} :root .pd-t{line-height:1.5}
+:root .pd-c{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line-2);font-variant-numeric:tabular-nums} :root .pd-c small{display:block;color:var(--muted);font-size:12.5px} :root .pd-c b{font-weight:600;white-space:nowrap} :root .pd-c.b{border-bottom:0;font-size:16px} :root .pd-c.b :is(span,b){font-weight:700}
+:root .pd-u{margin-top:8px} :root .pd-u td{white-space:normal} :root .pd-w{border-color:var(--warn);margin-bottom:16px}
+:root .dos-ck{display:flex;gap:8px;align-items:flex-start;margin:14px 0 6px;line-height:1.45;cursor:pointer} :root .dos-ck input{width:18px;height:18px;flex:none;margin:1px 0 0}
+:root .dos-r+.dos-r{border-top:0}
+:root .tr-f{display:flex;align-items:stretch;gap:0;padding:16px 18px 18px;overflow-x:auto}
+:root .tr-c{flex:1 1 0;min-width:168px;display:flex;flex-direction:column;gap:8px} :root .tr-c h3{margin:0 0 2px;font-size:13px;color:var(--muted);font-weight:600} :root .tr-c h3 em{font-style:normal;margin-left:6px;color:var(--blue)}
+:root .tr-k{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);color:var(--ink);text-decoration:none;overflow-wrap:anywhere} :root .tr-k span{font-size:12.5px;color:var(--muted);line-height:1.4} :root a.tr-k:hover{border-color:var(--blue)} :root .tr-k.w{border-color:var(--warn)} :root .tr-k.b{border-color:var(--bad);background:var(--bad-bg)}
+:root .tr-m{font-size:12.5px;color:var(--muted)}
+:root .tr-a{flex:none;width:28px;position:relative} :root .tr-a::before{content:"";position:absolute;left:6px;right:8px;top:52px;border-top:2px solid var(--line)} :root .tr-a::after{content:"";position:absolute;right:7px;top:48px;width:7px;height:7px;border-top:2px solid var(--muted);border-right:2px solid var(--muted);transform:rotate(45deg)}
+:root .tr-p{border-top:1px solid var(--line-2)} :root .tr-p>summary{display:flex;justify-content:space-between;gap:12px;padding:12px 18px;cursor:pointer} :root .tr-p>summary span{color:var(--muted);font-size:13px} :root .tr-p[open]>summary{background:var(--bg)}
+@media (max-width:760px){
+  :root .db-kpis.k2{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} :root .k2 .db-kpi{padding:12px;gap:4px} :root .k2 .db-kpi .vr b{font-size:18px}
+  :root .pd-l{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} :root .pd-l>.f{grid-column:span 1} :root .pd-l>.f.g{grid-column:1/-1;padding-right:44px;position:relative} :root .pd-l{position:relative} :root .pd-l .pd-x{position:absolute;right:0;top:32px;grid-column:auto;grid-row:auto}
+  :root .tr-f{flex-direction:column} :root .tr-a{width:auto;height:26px} :root .tr-a::before{left:20px;right:auto;top:2px;height:18px;border-top:0;border-left:2px solid var(--line)} :root .tr-a::after{left:17px;right:auto;top:12px;transform:rotate(135deg)}
+  :root .pd-list thead{display:none} :root .pd-list tr{display:block;padding:10px 4px;border-bottom:1px solid var(--line-2)} :root .pd-list td{display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:end;column-gap:14px;border:0;padding:4px 14px;text-align:right;white-space:normal;min-width:0!important} :root .pd-list td>*{grid-column:2} :root .pd-list td::before{content:attr(data-l);color:var(--muted);font-size:13px;text-align:left;grid-column:1;grid-row:1} :root .pd-list td:first-child:not([colspan]){display:block;justify-items:normal;text-align:left;font-size:15px} :root .pd-list td:first-child::before{content:none} :root .pd-list tfoot tr{border:0} :root .pd-list td:not([data-l]):not(:first-child):empty{display:none} :root .pd-list td[colspan]{display:block;text-align:center} :root .pd-list td[colspan]::before{content:none}
+}
+
+.tr-find .f{flex:1 1 100%;max-width:560px}.tr-find input{width:100%}

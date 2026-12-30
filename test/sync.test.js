@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { industryProblem } from '../functions/_lib/industry.js';
 import { applyPatch, permProblem, stockProblem, stampDocs, viewFor, hash, seesFiles, editsFiles } from '../functions/_lib/sync.js';
 
 const doc = (id, no, status, by, more = {}) => ({ id, no, seq: +id.slice(1), date: '2026-12-0' + id.slice(1), status, warehouseId: 'W1', createdBy: by, history: [], lines: [{ lineNo: 1, productId: 'P1', lot: 'L' + id, qty: 100, price: 5000, unit: 'Kg', location: 'A1' }], ...more });
@@ -133,4 +134,25 @@ test('số liệu thuế, hóa đơn, thuế suất: đúng người giữ sổ 
   assert.equal(send(c, ['post'], TU, 'products', 'P1', (x) => { x.vatNext = '10%'; x.vatFrom = '2027-01-01'; x.weightKg = x.weightKg ?? ''; x.weightUnit = x.weightUnit || 'Kg'; x.altUnit = x.altUnit || ''; x.altFactor = x.altFactor || ''; }).denied, null);
   assert.match(send(c, ['post'], TU, 'products', 'P1', (x) => { x.vatNext = '10%'; x.weightKg = 99; }).denied, /quyền/);
   c.taxBook = { 'rev:2026': { other: 5 } }; assert.deepEqual(viewFor(c, KD, BA).taxBook, {}); c.suppliers[0].landDoc = 'BM 123'; assert.equal(viewFor(c, KD, BA).suppliers.find((x) => x.id === 'S1')?.landDoc, undefined);
+});
+test('phiếu sản xuất: đúng quyền, giá thành máy chủ tính lại, đã đóng thì khóa', () => {
+  const c = base(); c.settings.production = { at: 'x', by: 'Chủ' }; c.productions = []; c.dossiers = [];
+  const SXU = ['produce'], KTO = ['post'], sx = (m = {}) => ({ id: 'SX1', no: 'SX001', date: '2026-12-06', warehouseId: 'W1', status: 'OPEN', outs: [{ productId: 'P1', qty: 10, price: 9 }], costs: [], logs: [], ...m });
+  const add = (r, perms, cur = c) => run(cur, { up: [{ c: 'productions', id: r.id, r, was: [] }] }, perms, TK).denied;
+  assert.equal(add(sx(), SXU), null); assert.match(add(sx(), KD), /lập phiếu sản xuất/); assert.match(add(sx({ status: 'DONE' }), [...SXU, ...KTO]), /bước đang làm/); assert.match(add(sx({ outs: [] }), SXU), /thành phẩm/);
+  const off = base(); off.productions = []; assert.match(add(sx(), SXU, off), /chưa bật module/);
+  c.productions = [sx()];
+  const ed = (perms, f) => send(c, perms, TK, 'productions', 'SX1', f).denied;
+  assert.equal(ed(SXU, (x) => { x.logs.push({ at: '2026-12-06T08:00', stage: 'Sấy' }); }), null); assert.match(ed(SXU, (x) => { x.costs.push({ type: 'Điện', amount: 5 }); }), /nhập chi phí/); assert.equal(ed(['debt'], (x) => { x.costs.push({ type: 'Điện', amount: 5 }); }), null);
+  assert.match(ed(SXU, (x) => { x.status = 'DONE'; x.costed = { total: 0, units: {} }; }), /hoàn tất/); assert.match(ed(KTO, (x) => { x.status = 'DONE'; x.costed = { total: 0, units: {} }; }), /chưa đủ nguyên liệu/);
+  c.productions = [sx({ status: 'CANCELLED' })]; assert.match(ed([...SXU, ...KTO], (x) => { x.note = 'a'; }), /đã đóng/);
+  const v = viewFor(c, HT, BA).productions[0]; assert.equal(v.costs, undefined); assert.equal(v.outs[0].price, undefined); // hiện trường không nhận chi phí, giá
+});
+test('giấy tờ hồ sơ: kho chỉ sửa giấy của lô, mẻ; không tự duyệt xuất xưởng', () => {
+  const c = base(); c.dossiers = []; const add = (d, perms) => run(c, { up: [{ c: 'dossiers', id: 'H1', r: { id: 'H1', scope: 'lot', refId: 'P1', lot: 'L1', type: 'kiemlo', ...d }, was: [] }] }, perms, TK).denied;
+  assert.equal(add({}, ['produce']), null); assert.match(add({ type: 'xuatxuong', result: 'pass' }, ['produce']), /quyền/); assert.equal(add({ type: 'xuatxuong', result: 'pass' }, ['approve']), null); assert.match(add({ scope: 'company', refId: '' }, ['produce']), /quyền/); assert.match(add({ expires: '31/12/2026' }, ['approve']), /sai ngày/);
+});
+test('module Sản xuất: bật rồi không tắt được', () => {
+  const on = { settings: { bizType: 'fresh', production: { at: 'x', by: 'A' } } }, next = { settings: { bizType: 'fresh' } };
+  const e = industryProblem(on, next); assert.ok(e || next.settings.production); assert.match(industryProblem(on, { settings: { bizType: 'fresh', production: false } }) || '', /không tắt/);
 });
