@@ -136,6 +136,7 @@ const TOURS={
 };
 
 // Kiểm kê và thuế: chỉ hiện với người có quyền (khóa can). exact: phải mở đúng trang này, không tính trang con.
+const panelOf=h=>[...document.querySelectorAll('#page .panel')].find(p=>{ const x=p.querySelector('h2'); return x&&x.textContent.trim().startsWith(h); }), fOf=q=>{ const e=document.querySelector(q); return e&&(e.closest('.f')||e); };
 Object.assign(TOURS,{
   count:{t:'Kiểm kê từng bước',can:()=>!!window.COUNTS&&COUNTS.make(),steps:[
     {go:'count',exact:1,el:'#page [data-act="ctNew"]',t:'Bấm "Lập phiếu kiểm kê"',d:'Ghi sổ hết phiếu trong ngày trước khi đếm, để số trên máy đúng với kho.',wait:'click'},
@@ -145,6 +146,23 @@ Object.assign(TOURS,{
     {el:'#page table tbody tr',t:'Giải trình chênh lệch',d:'LOT lệch phải chọn nguyên nhân: hao hụt, hỏng, mất, ghi sổ nhầm. Chưa rõ thì chọn "Chưa rõ, chờ xử lý".'},
     {el:'[data-act="ctGo"][data-b="SUBMITTED"]',t:'Gửi duyệt',d:'Quản lý duyệt xong, bấm "Lập phiếu xử lý" để tạo phiếu hủy, phiếu điều chỉnh. Tồn chỉ đổi khi hai phiếu đó được ghi sổ.'},
     {el:()=>[...document.querySelectorAll('#page .panel')].find(p=>{ const h=p.querySelector('h2'); return h&&h.textContent==='Giấy tờ'; }),t:'In giấy tờ',d:'In biên bản kiểm kê tại đây. Có hàng hỏng thì có thêm biên bản xác định giá trị, quyết định hủy, biên bản hủy.'},
+  ]},
+  recipe:{t:'Lập công thức sản xuất',can:()=>!!window.PROD&&PROD.on()&&!!window.RECIPE&&RECIPE.may(),steps:[
+    {go:'prod/recipe',exact:1,el:'#page [data-act="rcNew"]',t:'Bấm "Tạo công thức"',d:'Công thức ghi một mẻ chuẩn: cần gì, ra bao nhiêu, hao hụt bao nhiêu là bình thường.',wait:'click',until:()=>location.hash==='#/prod/recipe/new'},
+    {el:()=>panelOf('Thông tin công thức'),t:'Tên và mức lệch cho phép',d:'Dùng quá định mức trong khoảng này vẫn coi là bình thường. Chưa biết thì để 5%.'},
+    {el:()=>panelOf('Thành phẩm của một mẻ chuẩn'),t:'Mẻ chuẩn ra bao nhiêu',d:'Ví dụ 30 thùng. Mẻ thật to hay nhỏ hơn thì phần mềm nhân theo tỉ lệ.'},
+    {el:()=>panelOf('Nguyên liệu, phụ gia, bao bì'),t:'Ghi từng nguyên liệu',d:'Cân trước và sau sơ chế rồi ghi hai số, phần mềm tính ra hao hụt. 100 kg trái còn 64 kg ruột là 36%.'},
+    {el:'#rcKpi',t:'Xem cân bằng khối lượng',d:'Báo lệch nhiều là ghi thiếu nước hoặc sai hao hụt.'},
+    {el:'#page [data-act="rcSave"]',t:'Lưu công thức',d:'Lưu xong thì chọn được khi tạo phiếu sản xuất. Sửa số về sau là một bản mới, mẻ cũ không đổi.'},
+  ]},
+  prod:{t:'Làm một mẻ sản xuất',can:()=>!!window.PROD&&PROD.on()&&PROD.make(),steps:[
+    {go:'prod',exact:1,el:'#page [data-act="pdNew"]',t:'Bấm "Tạo phiếu sản xuất"',d:'Mỗi mẻ một phiếu. Mẻ kéo dài nhiều ngày vẫn dùng một phiếu.',wait:'click',until:()=>!!document.querySelector('.modal [data-pd="date"]')},
+    {el:()=>fOf('.modal [data-pd="rc"]')||fOf('.modal [data-pd="date"]'),t:'Chọn công thức, ngày, kho',d:'Có công thức thì phần mềm tính sẵn lượng cần cấp. Chưa có thì chọn ngày, kho rồi tự ghi thành phẩm.'},
+    {el:'.modal .pd-l',t:'Muốn làm bao nhiêu',d:'Chọn thành phẩm và số lượng. Mặt hàng nào kho không đủ thì bảng bên dưới báo thiếu.'},
+    {el:'.modal .btn.p',t:'Bấm "Tạo phiếu"',d:'Điền đủ các ô có dấu sao rồi bấm. Phiếu này là phiếu thật, tạo để thử thì hủy phiếu sau khi xem xong.',wait:'click',until:()=>/^#\/prod\/SX/.test(location.hash)},
+    {el:'#page [data-act="pdIn"]',t:'Đưa nguyên liệu vào',d:'Chọn đúng lô đã dùng, ghi số theo cân thật. Số điền sẵn chỉ là định mức.'},
+    {el:'#page [data-act="pdOut"]',t:'Nhập thành phẩm',d:'Chọn kho nhận và số lượng ra. Hàng bán được ngay theo giá tạm.'},
+    {el:'#page [data-act="pdDone"]',t:'Chi phí, hoàn tất',d:'Kế toán ghi nhân công, điện, bao bì ở nút Chi phí, rồi bấm Hoàn tất để chốt giá thành thật.'},
   ]},
   tax:{t:'Kiểm tra thuế trong tháng',can:()=>!!window.TAX_UI&&SCOPE.pay,steps:[
     {go:'tax',exact:1,el:'#page .panel',t:'Việc cần làm',d:'Phần mềm tự soát chứng từ của đơn vị. Bấm "Mở" ở từng dòng để tới chỗ cần xử lý.'},
@@ -244,7 +262,7 @@ function pickTour(){
   if(!DESK()){ toast('Hướng dẫn thao tác chỉ dùng trên laptop / máy tính (màn hình rộng từ 1024px).',true); return; }
   openModal({title:'Hướng dẫn thao tác trên giao diện',html:'<p class="hint" style="margin:0 0 12px">Hệ thống tô sáng từng phần và chỉ chỗ cần bấm. Bấm "Bỏ qua" bất cứ lúc nào nếu đã tự thao tác được.</p><div class="tour-pick">'
     +Object.entries(TOURS).filter(([,t])=>!t.can||t.can()).map(([k,t])=>'<button class="tp-it" data-act="tourStart" data-a="'+k+'"><b>'+esc(t.t)+'</b><small>'+t.steps.length+' bước</small></button>').join('')+'</div>'
-    +'<p class="hint" style="margin:12px 0 0">Hướng dẫn lập phiếu sẽ tạo phiếu nháp thật khi bạn bấm Lưu nháp ở bước cuối; có thể xóa nháp sau.</p>',actions:[{label:'Đóng',fn:closeModal}]});
+    +'<p class="hint" style="margin:12px 0 0">Hướng dẫn lập phiếu sẽ tạo phiếu nháp thật khi bạn bấm Lưu nháp ở bước cuối; có thể xóa nháp sau. Hướng dẫn sản xuất cũng tạo phiếu thật; mở phiếu, chọn Thêm việc › Hủy phiếu nếu chỉ làm thử.</p>',actions:[{label:'Đóng',fn:closeModal}]});
 }
 ACT.tourStart=d=>{ closeModal(); tourStart(d.a); };
 ACT.tourPick=()=>pickTour();

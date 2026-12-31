@@ -8,7 +8,7 @@ Phần mềm quản lý kho nhiều doanh nghiệp, giá vốn **FIFO** theo LOT
 
 - **Danh mục:** Sản phẩm, Kho, Nhà cung cấp, Khách hàng, Vị trí kho.
 - **Chứng từ và duyệt** (`Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ / Đảo`): tồn đầu kỳ, phiếu nhập, chi phí mua hàng, phiếu xuất (theo FIFO hoặc chọn đúng lô), hoàn hàng, hủy hàng, điều chỉnh, kiểm kê.
-- **Sản xuất** (module, chọn khi tạo doanh nghiệp hoặc bật sau, bật rồi không tắt được): mỗi mẻ một phiếu, nguyên liệu vào, thành phẩm ra, chi phí, giá thành. `public/app/prod.js`, phần tính trong `public/app/app.js` (sinh ra `functions/_lib/engine.js`).
+- **Sản xuất** (module, chọn khi tạo doanh nghiệp hoặc bật sau, bật rồi không tắt được): mỗi mẻ một phiếu, nguyên liệu vào, thành phẩm ra, chi phí, giá thành. Công thức ghi mẻ chuẩn, hao hụt định mức, mức lệch cho phép; phiếu và báo cáo so thực tế với định mức. Màn hình ở `public/app/prod.js` (phiếu, báo cáo) và `public/app/congthuc.js` (công thức), phần tính định mức ở `public/app/dinhmuc.js`, lời giải thích dấu (i) ở `public/app/tudien.js`, phần tính trong `public/app/app.js` (sinh ra `functions/_lib/engine.js`).
 - **Truy xuất nguồn gốc** (mọi ngành): từ đơn hàng về người bán, từ lô ra khách đã nhận. `public/app/trace.js` (tính), `traceview.js` (màn hình).
 - **Hồ sơ pháp lý** (mọi ngành): giấy tờ theo doanh nghiệp, sản phẩm, nhà cung cấp, lô, mẻ; chỉ nhắc, không chặn. `public/app/dossier.js`.
 - **Đối soát tháng:** so các cặp số kho, mua, bán, sản xuất và chốt số. `public/app/monthcheck.js`.

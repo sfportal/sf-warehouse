@@ -3,6 +3,18 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.51.1',
+    date: '2026-12-31',
+    title: 'Cập nhật quy trình, hướng dẫn, roadmap theo tính năng mới',
+    changes: [
+      'Trang quy trình, Nhà máy chế biến: viết lại theo phiếu sản xuất, có công thức, đưa nguyên liệu vào mẻ, so định mức và chốt giá thành.',
+      'Trang quy trình có thêm phần Truy xuất, hồ sơ, thuế: truy xuất nguồn gốc, hồ sơ pháp lý, đối soát tháng, việc thuế, hoàn thuế xuất khẩu.',
+      'Trang hướng dẫn: thêm công thức, so thực tế với định mức, lọc phiếu xuất theo loại. Sửa câu sai về đổi ngành: ngành đã chọn thì không đổi được.',
+      'Nút “?” trên laptop có thêm hai bài chỉ từng bước: Lập công thức sản xuất và Làm một mẻ sản xuất.',
+      'Hướng dẫn theo ngành trong Superadmin: hợp tác xã, trái cây tươi có thêm các bước sản xuất. Roadmap ghi đủ các bản đã phát hành.',
+    ],
+  },
+  {
     version: '2.51.0',
     date: '2026-12-31',
     title: 'Sản xuất có công thức, hao hụt định mức và so sánh thực tế',

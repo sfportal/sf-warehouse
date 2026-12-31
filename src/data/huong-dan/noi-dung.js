@@ -24,7 +24,7 @@ export const NHOM = Object.entries(NG).map(([id, x]) => ({ id, ten: x.ten, ngan:
 
 /** Bộ hướng dẫn của một nhóm ngành. */
 export function soan(g) {
-  const N = NG[g], T = N.ho === 'fmcg', V = g === 'vat-tu', F = g === 'fmcg', H = g === 'htx', M = g === 'nha-may', TC = g === 'trai-cay';
+  const N = NG[g], T = N.ho === 'fmcg', V = g === 'vat-tu', F = g === 'fmcg', H = g === 'htx', M = g === 'nha-may', TC = g === 'trai-cay', X = M || H || TC;
   const c = (...o) => o.find((x) => x && x[0]) ?.[1] ?? ''; // c([điều kiện, chữ], …, [1, mặc định])
   const kh = c([F, 'cửa hàng, siêu thị, đại lý'], [V, 'đại lý, cửa hàng, nông dân'], [M, 'siêu thị, công ty phân phối'], [1, 'vựa, công ty trong nước hoặc khách nước ngoài']);
   const cp = F ? 'Chi phí mua hàng' : 'Chi phí thu mua', ncc = H ? 'Thành viên, nhà cung cấp' : 'Nhà cung cấp', hd = T ? 'Nhận hàng nhập kho' : 'Phiếu cân thu mua', ban = T ? 'Đơn bán, giao hàng' : 'Phiếu xuất, giao hàng';
@@ -136,9 +136,9 @@ export function soan(g) {
       ['Kế toán bấm “Ghi sổ”', 'Người có cả hai quyền dùng “Duyệt & ghi sổ” cho nhanh.', 'duyet', 'gop'],
     ], xong: 'Phiếu có nhãn “Đã ghi sổ”, tồn kho và công nợ đổi theo.', loi: [['Ghi sổ rồi mới thấy sai?', 'Phiếu đã ghi sổ không sửa được. Bấm “Đảo chứng từ”, ghi lý do, rồi lập phiếu mới.'], ['Không thấy nút duyệt?', 'Tài khoản chưa có quyền “Phê duyệt” hoặc “Ghi sổ”. Nhờ chủ doanh nghiệp cấp.']] },
 
-    /* ---------- Xưởng (nhà máy) ---------- */
-    ...(M ? [
-      { id: 'cong-thuc', nhom: 'xuong', t: 'Lập công thức, định mức', ai: ['ql', 'kt'], menu: 'Sản xuất › Công thức, định mức', mo: 'Ghi một mẻ chuẩn cần gì, ra bao nhiêu, hao hụt bao nhiêu là bình thường. Cần quyền Duyệt, Ghi sổ hoặc Cấu hình. Từ khó có dấu (i) bên cạnh, chạm vào để đọc giải thích.', b: [
+    /* ---------- Xưởng (nhà máy; trái cây tươi, hợp tác xã khi bật module Sản xuất) ---------- */
+    ...(X ? [
+      { id: 'cong-thuc', nhom: 'xuong', t: 'Lập công thức, định mức', ai: ['ql', 'kt'], menu: 'Sản xuất › Công thức, định mức', mo: (M ? '' : 'Chỉ dùng khi đơn vị có bóc múi, cấp đông, sấy và đã bật module Sản xuất. ') + 'Ghi một mẻ chuẩn cần gì, ra bao nhiêu, hao hụt bao nhiêu là bình thường. Cần quyền Duyệt, Ghi sổ hoặc Cấu hình. Từ khó có dấu (i) bên cạnh, chạm vào để đọc giải thích.', b: [
         ['Đặt tên, ghi mức lệch cho phép', 'Dùng quá định mức trong khoảng này vẫn coi là bình thường. Chưa biết thì để 5%.', 'cong-thuc', 'tren'],
         ['Chọn thành phẩm và số lượng của mẻ chuẩn', 'Ví dụ 30 thùng. Mẻ thật to hay nhỏ hơn thì phần mềm nhân theo tỉ lệ.', 'cong-thuc', 'tp'],
         ['Ghi từng nguyên liệu, phụ gia, bao bì', 'Cân trước và sau sơ chế rồi ghi hai số, phần mềm tính ra hao hụt: 100 kg trái còn 64 kg ruột là 36%.', 'cong-thuc', 'nl'],
@@ -190,7 +190,7 @@ export function soan(g) {
       ['Nhập giá bán', 'Thiếu giá thì phiếu vẫn ghi sổ được, nhưng doanh thu và nợ sẽ thiếu.', 'xuat', 'gia'],
       ['Bấm “Xem trước phân bổ FIFO”', 'Cho biết sẽ lấy lô nào và giá vốn dự kiến.' + (T ? ' Phần mềm lấy lô nhập trước, không phải lô hết hạn trước, nên hãy xem kỹ hạn dùng.' : ''), 'fifo', 'bang'],
       ['Gửi duyệt', 'Hồ sơ còn thiếu thì đính kèm sau.', 'xuat', 'gui'],
-    ], xong: 'Ghi sổ xong thì tồn giảm và khách có một khoản nợ mới.', loi: [['Báo thiếu hàng dù kho còn?', 'Thường do phiếu nhập chưa ghi sổ, hoặc hàng nằm ở kho khác.']] },
+    ], xong: 'Ghi sổ xong thì tồn giảm và khách có một khoản nợ mới.', loi: [['Báo thiếu hàng dù kho còn?', 'Thường do phiếu nhập chưa ghi sổ, hoặc hàng nằm ở kho khác.'], ['Muốn xem riêng phiếu bán hoặc phiếu xuất nội bộ?', 'Ở danh sách Phiếu xuất, chọn ô “Loại”.']] },
     { id: 'giao-hang', nhom: 'ban', t: 'In phiếu và theo dõi giao hàng', ai: ['kd', 'kho'], menu: 'Xuất kho › Theo dõi giao nhận', mo: 'Biết chuyến nào đang đi, chuyến nào có vấn đề.', b: [
       ['In phiếu xuất, biên bản giao nhận', 'Mở phiếu đã lưu, tới khung “In chứng từ”. Tải PDF hoặc gửi sang Ký số.', T ? 'da-ghi' : 'da-ghi@fmcg', 'in'],
       ['Ghi xe, tài xế, giờ dự kiến', 'Khung “Giao hàng” cập nhật được cả khi phiếu đã ghi sổ.', 'da-ghi', 'giao'],
@@ -244,7 +244,7 @@ export function soan(g) {
       ['Xử lý từ trên xuống', 'Lô hết hạn sớm nhất nằm đầu bảng, kèm kho và vị trí.', 'han-dung', 'bang'],
       V && ['Đọc cảnh báo cột Kho hàng ở Bảng tổng quan', 'Ghi thêm sản phẩm nào hết hạn giấy phép lưu hành.', 'tong-quan', 'canhbao'],
       ['Lô đã hết hạn thì tách ra và hủy', V ? 'Lập phiếu hủy, ghi rõ lý do. Thuốc BVTV hết hạn phải xử lý theo quy định về chất thải nguy hại.' : 'Lập phiếu hủy hàng, ghi rõ lý do.', 'huy', 'dong'],
-    ].filter(Boolean), xong: 'Không còn lô hết hạn nào nằm chung với hàng bán.', loi: [['Muốn bán lô sắp hết hạn trước?', 'Hiện phần mềm chưa tự làm. Hãy ưu tiên giao lô đó bằng tay và ghi chú trên phiếu.']] }] : []),
+    ].filter(Boolean), xong: 'Không còn lô hết hạn nào nằm chung với hàng bán.', loi: [['Muốn bán lô sắp hết hạn trước?', 'Phần mềm chưa tự làm. Trên phiếu xuất, đổi ô LOT từ “Tự động theo FIFO” sang đúng lô đó.']] }] : []),
     { id: 'kiem-ke', nhom: 'giu', t: 'Kiểm kê và sửa số lệch', ai: ['kho', 'ql', 'kt'], menu: 'Kiểm kê', mo: 'Nên làm mỗi tháng, hoặc mỗi tuần với hàng dễ hao. Phiếu kiểm kê chưa làm đổi tồn, duyệt xong mới lập phiếu xử lý.', b: [
       ['Ghi sổ hết phiếu trong ngày trước', 'Còn phiếu treo thì số trên máy chưa đúng để so.', 'danh-sach', 'loc'],
       ['Bấm “Lập phiếu kiểm kê”, chọn kho và ngày chốt', 'Phần mềm liệt kê từng lô còn tồn đến hết ngày chốt.', 'kiem-ke-ds', 'lap'],
@@ -345,11 +345,11 @@ export function soan(g) {
   const loc = (a) => a.filter((x) => x && co.has(x[x.length - 1]));
   const ho = { ...ANH };
   const anh = {}; // tên ảnh dùng trong nhóm này → [tệp, rộng, cao, vùng, ảnh của ngành khác?]
-  for (const v of viec) for (const b of v.b) { if (anh[b[2]]) continue; const k = [b[2].replace('@', '.'), b[2] + '.' + g, b[2] + '.' + N.ho, b[2] + '.trai-cay'].find((x) => ho[x]); if (!k) throw new Error('Thiếu ảnh ' + b[2] + ' cho ' + g); const a = ho[k]; anh[b[2]] = { f: k, w: a.w, h: a.h, m: a.m, khac: k.endsWith('.' + g) ? '' : NG[k.split('.')[1]].ngan }; }
+  for (const v of viec) for (const b of v.b) { if (anh[b[2]]) continue; const k = [b[2].replace('@', '.'), b[2] + '.' + g, b[2] + '.' + N.ho, b[2] + '.trai-cay', b[2] + '.nha-may'].find((x) => ho[x]); if (!k) throw new Error('Thiếu ảnh ' + b[2] + ' cho ' + g); const a = ho[k]; anh[b[2]] = { f: k, w: a.w, h: a.h, m: a.m, khac: k.endsWith('.' + g) ? '' : NG[k.split('.')[1]].ngan }; }
 
   return {
     id: g, ten: N.ten, hop: N.hop, chon: N.chon, viec, anh,
-    nhom: [['tl', 'Thiết lập ban đầu'], ['nhap', T ? 'Nhập hàng' : 'Thu mua, nhập kho'], ['xuong', 'Trong xưởng'], ['ban', 'Bán và giao hàng'], ['tien', 'Tiền và công nợ'], ['giu', 'Giữ kho'], ['thue', 'Thuế và tuân thủ'], ['xem', 'Xem số liệu']].filter(([k]) => viec.some((v) => v.nhom === k)),
+    nhom: [['tl', 'Thiết lập ban đầu'], ['nhap', T ? 'Nhập hàng' : 'Thu mua, nhập kho'], ['xuong', M ? 'Trong xưởng' : 'Sản xuất, nếu có'], ['ban', 'Bán và giao hàng'], ['tien', 'Tiền và công nợ'], ['giu', 'Giữ kho'], ['thue', 'Thuế và tuân thủ'], ['xem', 'Xem số liệu']].filter(([k]) => viec.some((v) => v.nhom === k)),
     // Luồng chính: vai trò, việc, kết quả, id việc
     luong: loc([
       ['ht', T ? 'Nhận hàng, chụp hóa đơn' : H ? 'Cân hàng thành viên giao' : M ? 'Cân nguyên liệu' : 'Cân hàng tại vườn', 'Phiếu nhập chờ duyệt', 'nhan-hang'],
@@ -378,11 +378,11 @@ export function soan(g) {
     // Việc theo vai trò: khi nào, làm gì, id việc
     vai: {
       chu: loc([['Lần đầu', 'Chọn ngành, loại hình', 'chon-nganh'], ['Lần đầu', 'Khai thông tin, cách duyệt phiếu', 'thong-tin'], ['Lần đầu', 'Cấp tài khoản cho nhân viên', 'tai-khoan'], ['Mỗi sáng', 'Đọc Bảng tổng quan', 'tong-quan'], (TC || H) && ['Sau mỗi chuyến', 'Xem lãi lỗ container', 'lai-lo'], H && ['Cuối vụ, cuối năm', 'Xem giao dịch với thành viên', 'thanh-vien']]),
-      ql: loc([['Mỗi sáng', 'Đọc cảnh báo', 'tong-quan'], ['Trong ngày', 'Duyệt phiếu chờ', 'duyet'], T && ['Mỗi sáng', 'Canh hạn dùng', 'han-dung'], ['Mỗi tuần', 'Xem nợ quá hạn', 'thu-tien'], ['Cuối tháng', 'Duyệt phiếu kiểm kê', 'kiem-ke'], ['Mỗi tuần', 'Soát việc thuế cần làm', 'viec-thue']]),
+      ql: loc([['Mỗi sáng', 'Đọc cảnh báo', 'tong-quan'], ['Trong ngày', 'Duyệt phiếu chờ', 'duyet'], T && ['Mỗi sáng', 'Canh hạn dùng', 'han-dung'], X && [M ? 'Khi có hàng mới' : 'Khi có sản xuất', 'Lập công thức, định mức', 'cong-thuc'], X && ['Xong mẻ', 'So thực tế với định mức', 'so-dinh-muc'], ['Mỗi tuần', 'Xem nợ quá hạn', 'thu-tien'], ['Cuối tháng', 'Duyệt phiếu kiểm kê', 'kiem-ke'], ['Mỗi tuần', 'Soát việc thuế cần làm', 'viec-thue']]),
       tm: loc([['Khi mua hàng', T ? 'Lập phiếu nhập' : 'Cân hàng, gửi phiếu', T ? 'phieu-nhap' : 'nhan-hang'], !T && ['Khi mua có hóa đơn, nhập bù', 'Lập phiếu nhập trên máy tính', 'phieu-nhap'], ['Sau khi phiếu ghi sổ', 'Cộng tiền xe, bốc xếp', 'chi-phi']]),
-      kho: loc([['Khi hàng về', 'Lập phiếu nhập', 'phieu-nhap'], M && ['Mỗi mẻ', 'Xuất nguyên liệu cho xưởng', 'xuat-xuong'], M && ['Xong mẻ', 'Nhập thành phẩm', 'thanh-pham'], ['Khi soạn hàng', 'Tìm lô, xem vị trí', 'xem-ton'], ['Khi xe đi', 'In phiếu, cập nhật giao hàng', 'giao-hang'], T && ['Mỗi sáng', 'Canh hạn dùng', 'han-dung'], ['Khi có hàng hỏng', 'Lập phiếu hủy', 'huy-hang'], ['Cuối tháng', 'Kiểm kê', 'kiem-ke']]),
+      kho: loc([['Khi hàng về', 'Lập phiếu nhập', 'phieu-nhap'], X && [M ? 'Mỗi mẻ' : 'Khi có sản xuất', 'Mở phiếu sản xuất', 'mo-me'], X && ['Khi đưa hàng vào xưởng', 'Đưa nguyên liệu vào mẻ', 'xuat-xuong'], X && ['Xong mẻ', 'Nhập thành phẩm', 'thanh-pham'], ['Khi soạn hàng', 'Tìm lô, xem vị trí', 'xem-ton'], ['Khi xe đi', 'In phiếu, cập nhật giao hàng', 'giao-hang'], T && ['Mỗi sáng', 'Canh hạn dùng', 'han-dung'], ['Khi có hàng hỏng', 'Lập phiếu hủy', 'huy-hang'], ['Cuối tháng', 'Kiểm kê', 'kiem-ke']]),
       kd: loc([['Trước khi nhận đơn', 'Xem còn hàng không', 'xem-ton'], ['Khi có đơn', 'Lập phiếu xuất', 'phieu-xuat'], ['Khi giao', 'Theo dõi giao hàng', 'giao-hang'], (TC || H) && ['Trước khi xe chạy', 'Soát hồ sơ xuất khẩu', 'xuat-khau'], ['Khi khách trả', 'Lập phiếu hoàn', 'tra-hang']]),
-      kt: loc([['Trong ngày', 'Ghi sổ phiếu đã duyệt', 'duyet'], ['Khi trả tiền', 'Lập phiếu chi', 'tra-tien'], ['Khi tiền về', 'Lập phiếu thu', 'thu-tien'], !T && ['Cuối tháng', 'Lập Bảng kê 02', 'bang-ke'], ['Trong ngày', 'Ghi số hóa đơn cho phiếu xuất', 'so-hoa-don'], ['Mỗi tuần', 'Soát việc thuế cần làm', 'viec-thue'], !T && ['Cuối tháng', 'Soát hồ sơ người bán', 'ho-so-bk'], ['Cuối tháng', 'Chốt Sổ nhập xuất tồn', 'so-kho'], ['Trước hạn khai', 'Xem lịch nộp thuế', 'lich-thue'], M && ['Xong mẻ', 'Nhập chi phí, chốt giá thành', 'gia-thanh'], H && ['Cuối vụ, cuối năm', 'Đối chiếu từng thành viên', 'thanh-vien']]),
+      kt: loc([['Trong ngày', 'Ghi sổ phiếu đã duyệt', 'duyet'], ['Khi trả tiền', 'Lập phiếu chi', 'tra-tien'], ['Khi tiền về', 'Lập phiếu thu', 'thu-tien'], !T && ['Cuối tháng', 'Lập Bảng kê 02', 'bang-ke'], ['Trong ngày', 'Ghi số hóa đơn cho phiếu xuất', 'so-hoa-don'], ['Mỗi tuần', 'Soát việc thuế cần làm', 'viec-thue'], !T && ['Cuối tháng', 'Soát hồ sơ người bán', 'ho-so-bk'], ['Cuối tháng', 'Chốt Sổ nhập xuất tồn', 'so-kho'], ['Trước hạn khai', 'Xem lịch nộp thuế', 'lich-thue'], X && ['Xong mẻ', 'Nhập chi phí, chốt giá thành', 'gia-thanh'], H && ['Cuối vụ, cuối năm', 'Đối chiếu từng thành viên', 'thanh-vien']]),
       ht: loc([['Khi nhận hàng', T ? 'Nhận hàng, chụp hóa đơn' : 'Cân hàng, chụp phiếu cân', 'nhan-hang'], ['Khi giao hàng', 'Lập phiếu, lấy chữ ký', 'ban-dt'], ['Cuối ngày', 'Bổ sung ảnh còn thiếu', 'phieu-cua-toi']]),
     },
   };
