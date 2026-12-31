@@ -2,11 +2,12 @@
 import { fail, getCookie, hashPassword, json, normEmail, passwordProblem, readJson, sha256, verifyPassword } from '../auth.js';
 import { LOCK_MSG, takeTry } from '../login-limit.js';
 import { sqlTime } from './lich.js';
+import { ganQuyen } from './nhansu.js';
 import { closeVisit, visitFirm, wasVisit } from './vao.js';
 
 export const FIRM = /^\/(ke-toan(\/|$)|api\/ke-toan(\/|$))/;
 export const COOKIE = 'sfw_kt';
-const HOURS = 12;
+const HOURS = 12, SAI = 'Mã đơn vị, email hoặc mật khẩu không đúng.';
 export const firmWho = (email) => `k:${email}`.slice(0, 240);
 export const newToken = () => [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, '0')).join('');
 export const firmCookie = (request, value, age) => `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${new URL(request.url).protocol === 'https:' ? '; Secure' : ''}`;
@@ -14,10 +15,13 @@ export const firmCookie = (request, value, age) => `${COOKIE}=${value}; Path=/; 
 export async function getFirm(db, request) {
   const token = getCookie(request, COOKIE); if (!token) return null;
   const hash = await sha256(token);
-  const r = await db.prepare(`SELECT a.id, a.email, a.name, a.must_change, a.status, f.id AS firm_id, f.name AS firm_name, f.status AS f_status FROM kt_sessions s
+  const r = await db.prepare(`SELECT a.id, a.email, a.name, a.must_change, a.status, a.role, f.id AS firm_id, f.name AS firm_name, f.code, f.status AS f_status FROM kt_sessions s
     JOIN kt_accounts a ON a.id = s.account_id JOIN kt_firms f ON f.id = a.firm_id WHERE s.token_hash = ? AND s.expires_at > datetime('now')`).bind(hash).first();
   if (!r) return visitFirm(db, hash);
-  return r && r.status === 'Active' && r.f_status === 'Active' ? { id: r.id, email: r.email, name: r.name, mustChange: !!r.must_change, firmId: r.firm_id, firm: r.firm_name, hash } : null;
+  if (r.status !== 'Active' || r.f_status !== 'Active') return null;
+  const me = { id: r.id, email: r.email, name: r.name, role: r.role, mustChange: !!r.must_change, firmId: r.firm_id, firm: r.firm_name, code: r.code, hash };
+  await ganQuyen(db, me);
+  return me.role === 'chu' || me.quyen ? me : null; // không đọc được quyền thì không cho vào
 }
 
 /** Kiểm tra phiên cho mọi đường dẫn khớp FIRM rồi mới cho đi tiếp. */
@@ -38,12 +42,13 @@ export async function firmGate(context) {
 
 async function login(db, request) {
   const b = await readJson(request); if (!b) return fail(400, 'Dữ liệu không hợp lệ.');
+  const code = String(b.code || '').trim().toUpperCase(); if (!code) return fail(400, 'Nhập mã đơn vị. Tải lại trang nếu chưa thấy ô này.');
   const email = normEmail(b.email), pw = String(b.password || ''), slot = await takeTry(db, request, firmWho(email));
   if (!slot) return fail(429, LOCK_MSG);
-  const a = await db.prepare('SELECT a.id, a.pass_hash, a.status, f.status AS f_status FROM kt_accounts a JOIN kt_firms f ON f.id = a.firm_id WHERE a.email = ?').bind(email).first();
-  if (!a) { await hashPassword(pw); return fail(401, 'Email hoặc mật khẩu không đúng.'); }
-  if (!(await verifyPassword(pw, a.pass_hash))) return fail(401, 'Email hoặc mật khẩu không đúng.');
-  if (a.status !== 'Active' || a.f_status !== 'Active') return fail(403, 'Tài khoản đang bị khóa. Hãy liên hệ Salefronts.');
+  const a = await db.prepare('SELECT a.id, a.pass_hash, a.status, f.status AS f_status FROM kt_accounts a JOIN kt_firms f ON f.id = a.firm_id WHERE a.email = ? AND f.code = ?').bind(email, code).first();
+  if (!a) { await hashPassword(pw); return fail(401, SAI); }
+  if (!(await verifyPassword(pw, a.pass_hash))) return fail(401, SAI);
+  if (a.status !== 'Active' || a.f_status !== 'Active') return fail(403, 'Tài khoản đang bị khóa. Hãy liên hệ chủ đơn vị hoặc Salefronts.');
   await slot.ok();
   const token = newToken();
   await db.batch([

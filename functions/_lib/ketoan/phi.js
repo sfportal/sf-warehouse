@@ -1,7 +1,7 @@
 // Phần 4: giá soát, trần phí, hoa hồng Salefronts, bảng kê tháng và khoản đã thu. Doanh nghiệp không thấy mức hoa hồng.
 import { needSuper } from '../admin.js';
 import { superCan, superSees } from '../super.js';
-import { bad, int, linksOfFirm, log, logStmt, myLink, text, vnd } from './chung.js';
+import { IN, bad, int, linksOfFirm, log, logStmt, myLink, need, text, vnd } from './chung.js';
 import { on } from './hub.js';
 import { addDays, nextMonth, vnDay, vnMonth } from './lich.js';
 import { commission } from './tinhphi.js';
@@ -12,6 +12,8 @@ const periodOf = (c, v = c.q.get('ky')) => { const p = v || vnMonth(); if (!PERI
 const TERM = ['price_dom', 'price_exp', 'cap', 'com_kind', 'com_rate', 'com_min'];
 /** Giá và hoa hồng đang áp dụng cho một tháng. */
 export const termOf = (db, link, period) => db.prepare('SELECT * FROM kt_terms WHERE link_id = ? AND from_period <= ? ORDER BY from_period DESC LIMIT 1').bind(link, period).first();
+/** Như termOf cho nhiều liên kết, một câu truy vấn. */
+const termsOf = async (db, links, period) => new Map((await db.prepare(`SELECT * FROM kt_terms WHERE from_period <= ? AND link_id IN ${IN} ORDER BY from_period`).bind(period, JSON.stringify(links)).all()).results.map((t) => [t.link_id, t]));
 const show = (t) => `giá trong nước ${vnd(t.price_dom)}, xuất khẩu ${vnd(t.price_exp)}, trần ${t.cap == null ? 'không' : vnd(t.cap)}, hoa hồng ${t.com_kind === 'pt' ? t.com_rate + '%, tối thiểu ' + vnd(t.com_min) + ' mỗi bộ' : t.com_kind === 'bo' ? vnd(t.com_rate) + ' mỗi bộ' : vnd(t.com_rate) + ' mỗi tháng'}`;
 
 /** Đọc và kiểm tra giá, hoa hồng Superadmin nhập; trả về hàm lưu. */
@@ -65,7 +67,7 @@ on('sendCheck', async ({ db, l }) => {
 async function month(db, period, firmId) {
   const fees = (await db.prepare(`SELECT * FROM kt_fees WHERE period = ? ${firmId ? 'AND firm_id = ?' : ''} ORDER BY id`).bind(...(firmId ? [period, firmId] : [period])).all()).results, out = new Map();
   for (const f of fees) { if (!out.has(f.link_id)) out.set(f.link_id, { link_id: f.link_id, tenant_id: f.tenant_id, firm_id: f.firm_id, fees: [] }); out.get(f.link_id).fees.push(f); }
-  for (const x of out.values()) { const t = await termOf(db, x.link_id, period); for (const m of ['thu', 'tinh']) { const L = x.fees.filter((f) => f.mode === m && !f.void); x[m] = { n: L.length, xk: L.filter((f) => f.is_export).length, phi: L.reduce((s, f) => s + f.price, 0), hh: commission(t, L) }; } }
+  const terms = await termsOf(db, [...out.keys()], period); for (const x of out.values()) { const t = terms.get(x.link_id) || null; for (const m of ['thu', 'tinh']) { const L = x.fees.filter((f) => f.mode === m && !f.void); x[m] = { n: L.length, xk: L.filter((f) => f.is_export).length, phi: L.reduce((s, f) => s + f.price, 0), hh: commission(t, L) }; } }
   return [...out.values()];
 }
 const paidSql = '(SELECT COALESCE(SUM(p.amount), 0) FROM kt_payments p WHERE p.statement_id = s.id) AS paid';
@@ -116,14 +118,15 @@ const PRICE = { dom: 'Giá bộ trong nước', exp: 'Giá bộ xuất khẩu', 
 const readPrice = async (db, firm) => { const r = await db.prepare('SELECT config, updated_at FROM kt_prices WHERE firm_id = ?').bind(firm).first(); return r ? { ...JSON.parse(r.config), at: r.updated_at } : null; };
 const firm = {
   'GET phi': async (c) => {
-    if (c.me.sup && !superCan(c.me.sup, 'phi')) bad('Tài khoản Superadmin của bạn chưa được cấp quyền Phí, thu tiền.', 403);
+    need(c, 'phi'); if (c.me.sup && !superCan(c.me.sup, 'phi')) bad('Tài khoản Superadmin của bạn chưa được cấp quyền Phí, thu tiền.', 403);
     const ky = periodOf(c), links = new Map((await linksOfFirm(c.db, c.me)).map((l) => [l.id, l]));
-    const M = (await month(c.db, ky, c.me.firmId)).filter((x) => !c.me.sup || superSees(c.me.sup, x.tenant_id)).map((x) => ({ ...x, tenant: links.has(x.link_id) ? links.get(x.link_id).t_name : 'Doanh nghiệp đã ngừng liên kết', fees: x.fees.map((f) => ({ no: f.doc_no, price: f.price, full: f.full_price, mode: f.mode, void: f.void, note: f.void_note, at: f.at, xk: f.is_export })) }));
-    const khach = []; for (const l of links.values()) { const t = await termOf(c.db, l.id, ky); khach.push({ tenant: l.t_name, mode: l.cfg.phi, ...(t ? { price_dom: t.price_dom, price_exp: t.price_exp, cap: t.cap, com_kind: t.com_kind, com_rate: t.com_rate, com_min: t.com_min } : { price_dom: null }) }); }
-    return { ky, thang: M, khach, bangKe: c.me.sup && !c.me.sup.isOwner && !c.me.sup.allTenants ? [] : await statements(c.db, "s.kind = 'hoahong' AND s.payer_id = ?", c.me.firmId), bieuPhi: await readPrice(c.db, c.me.firmId) };
+    const M = (await month(c.db, ky, c.me.firmId)).filter((x) => !c.me.sup || superSees(c.me.sup, x.tenant_id)).filter((x) => !c.me.mine || links.has(x.link_id)).map((x) => ({ ...x, tenant: links.has(x.link_id) ? links.get(x.link_id).t_name : 'Doanh nghiệp đã ngừng liên kết', fees: x.fees.map((f) => ({ no: f.doc_no, price: f.price, full: f.full_price, mode: f.mode, void: f.void, note: f.void_note, at: f.at, xk: f.is_export })) }));
+    const khach = [], T = await termsOf(c.db, [...links.keys()], ky); for (const l of links.values()) { const t = T.get(l.id); khach.push({ id: l.id, tenant: l.t_name, mode: l.cfg.phi, ...(t ? { price_dom: t.price_dom, price_exp: t.price_exp, cap: t.cap, com_kind: t.com_kind, com_rate: t.com_rate, com_min: t.com_min } : { price_dom: null }) }); }
+    return { ky, thang: M, khach, bangKe: c.me.mine || (c.me.sup && !c.me.sup.isOwner && !c.me.sup.allTenants) ? [] /* bảng kê gồm mọi khách nên người chỉ thấy một phần khách không xem */ : await statements(c.db, "s.kind = 'hoahong' AND s.payer_id = ?", c.me.firmId), bieuPhi: await readPrice(c.db, c.me.firmId) };
   },
   /** Biểu phí chung: giá chào. Giá áp dụng với từng khách do Superadmin nhập theo thỏa thuận. */
   'POST bieu-phi': async (c) => {
+    need(c, 'bieuphi');
     const v = Object.fromEntries(Object.entries(PRICE).map(([k, l]) => [k, c.b[k] === '' || c.b[k] == null ? null : int(c.b[k], l, 0, 1e9)])); v.note = text(c.b.note, 1000, 'ghi chú');
     await c.db.batch([c.db.prepare("INSERT INTO kt_prices (firm_id, config, updated_by) VALUES (?, ?, ?) ON CONFLICT (firm_id) DO UPDATE SET config = excluded.config, updated_by = excluded.updated_by, updated_at = datetime('now')").bind(c.me.firmId, JSON.stringify(v), c.me.email),
       logStmt(c.db, { firm: c.me.firmId, actor: c.me.email, action: 'Đổi biểu phí chung', detail: Object.entries(PRICE).map(([k, l]) => l + ': ' + (v[k] == null ? 'chưa đặt' : vnd(v[k]))).join('; ') })]);

@@ -78,7 +78,7 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data || {}).url || '/', self.location.origin);
   e.waitUntil((async () => {
-    if (url.pathname.startsWith('/super/')) return self.clients.openWindow(url.href); // cảnh báo lỗi của Superadmin
+    if (/^\/(super\/|ke-toan)/.test(url.pathname)) return self.clients.openWindow(url.href); // cảnh báo lỗi của Superadmin, việc của đơn vị kế toán
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const w = wins.find((c) => /^\/(hien-truong\/?)?$/.test(new URL(c.url).pathname));
     if (w) { w.postMessage({ type: 'sf-open', url: url.pathname + url.search }); try { return await w.focus(); } catch (_) { /* mở cửa sổ mới */ } }

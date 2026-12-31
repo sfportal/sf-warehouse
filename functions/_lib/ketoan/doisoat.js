@@ -2,11 +2,11 @@
 // Số chỉ tính trên các bộ đã gửi soát. Phiếu chưa gửi: kế toán chỉ biết còn bao nhiêu phiếu. Giấy tờ công ty: chỉ thấy giấy doanh nghiệp đã chia.
 import { bizType, isTrade } from '../docreq.js';
 import { readState } from '../store.js';
-import { bad, firmLink, linksOfFirm, log, myLink, tell, text, writer } from './chung.js';
+import { IN, bad, firmLink, idsJson, linksOfFirm, locLinks, log, myLink, need, tell, text, writer } from './chung.js';
 import { emit, on } from './hub.js';
 import { CAT_LABEL, LOAI, canSend, checks, dau, findDoc, isExport, lineAmount, partyOf, vatNoOf } from './kiem.js';
-import { nextMonth, vnMonth } from './lich.js';
-import { sync } from './soat.js';
+import { nextMonth, vnDay, vnMonth } from './lich.js';
+import { sync, syncAll } from './soat.js';
 
 export const MUC = { mua: 'Mua vào', chi: 'Chi phí mua vào', ban: 'Bán trong nước', xk: 'Xuất khẩu', thue: 'Thuế', cty: 'Hồ sơ công ty' };
 const HANG = ['mua', 'chi', 'ban', 'xk'], muc = (kind, ex) => (kind === 'receipts' ? 'mua' : kind === 'costs' ? 'chi' : ex ? 'xk' : 'ban');
@@ -27,7 +27,9 @@ export function thueSuat(state, d, l, ex = isExport(state, 'outbounds', d)) {
   return !isTrade(state) && (v === '5%' || v === 'KKKNT' || !v) ? (isOrg(partyOf(state, 'outbounds', d)) ? 'KKKNT' : '5%') : v || '?';
 }
 
-const kyOf = (v) => { const s = String(v || vnMonth()); if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(s)) bad('Chọn tháng cần xem.'); return s; };
+/** Tháng mở sẵn: mười ngày đầu tháng là lúc làm số tháng trước, trừ khi liên kết mới bắt đầu tháng này. */
+const kyMac = (from) => { const nay = vnMonth(), truoc = nextMonth(nay, -1); return +vnDay().slice(8) <= 10 && (!from || from.slice(0, 7) <= truoc) ? truoc : nay; };
+const kyOf = (v, from) => { const s = String(v || kyMac(from)); if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(s)) bad('Chọn tháng cần xem.'); return s; };
 /** Dữ liệu thu gọn cho checks(): chỉ phiếu mua cùng người bán cùng ngày và phiếu chi có liên quan, để tháng nhiều phiếu không phải quét lại từ đầu mỗi bộ. */
 function thuGon(state) {
   const ngay = new Map(), tra = new Map(), them = (m, k, x) => { if (!m.has(k)) m.set(k, []); m.get(k).push(x); };
@@ -35,6 +37,9 @@ function thuGon(state) {
   for (const p of state.payments || []) if (p) { them(tra, p.partyId + '|' + p.date, p); for (const id of p.docIds || []) them(tra, id, p); }
   return (d) => ({ ...state, docs: { receipts: ngay.get(d.supplierId + '|' + d.date) || [] }, payments: [...new Set([...(tra.get(d.supplierId + '|' + d.date) || []), ...(tra.get(d.id) || [])])] });
 }
+
+/** Tình trạng một mục: khop | lech | doi (số liệu đã đổi) | khong (không phát sinh) | chua. */
+const stOf = (m, kq) => (kq && !kq.doi ? kq.status : m.trong ? 'khong' : kq ? 'doi' : 'chua'), daXong = (L) => L.every((x) => x.st === 'khop' || x.st === 'khong');
 
 /** Bảng đối soát của một liên kết trong một tháng. ben: 'dn' thấy mọi giấy công ty để chọn chia, 'kt' chỉ thấy giấy đã chia. */
 export async function bang(db, l, ky, ben) {
@@ -66,25 +71,50 @@ export async function bang(db, l, ky, ben) {
   const thue = { ra: hang, raVat: hang.reduce((s, x) => s + x.vat, 0), vao: Math.round(vao), hd: rv.results.filter((r) => r.doc_kind === 'outbounds' && !r.gone).reduce((s, r) => { const d = findDoc(state, r.doc_kind, r.doc_id); return s + (d && vatNoOf(d) ? 1 : 0); }, 0) };
   const mark = { ...Object.fromEntries(HANG.map((k) => [k, dau([G[k].n, G[k].amount, G[k].chua].join('|'))])), thue: dau(JSON.stringify([hang, thue.vao])), cty: dau(JSON.stringify([info, giay.filter((x) => x.chia).map((x) => [x.id, x.no, x.expires, x.tep.map((f) => f.id)])])) };
   const C = new Map(ck.results.map((x) => [x.part, x])), kq = (k) => { const x = C.get(k); return { mark: mark[k], kq: x ? { status: x.status, note: x.note || '', by: x.done_by, at: x.done_at, doi: x.mark !== mark[k] } : null }; };
-  return { ky, from: l.from_date, muc: [...HANG.map((k) => { const { L, ...g } = G[k]; return { k, l: MUC[k], ...g, lech: lech(L), ...kq(k) }; }), { k: 'thue', l: MUC.thue, ...thue, lech: lech(T), ...kq('thue') }, { k: 'cty', l: MUC.cty, info, giay, lech: [], ...kq('cty') }] };
+  const them = (m) => ({ ...m, trong: HANG.includes(m.k) ? !m.n && !m.chua : m.k === 'thue' && !m.ra.length && !m.vao });
+  return { ky, from: l.from_date, muc: [...HANG.map((k) => { const { L, ...g } = G[k]; return { k, l: MUC[k], ...g, lech: lech(L), ...kq(k) }; }), { k: 'thue', l: MUC.thue, ...thue, lech: lech(T), ...kq('thue') }, { k: 'cty', l: MUC.cty, info, giay, lech: [], ...kq('cty') }].map(them).map((m) => ({ ...m, st: stOf(m, m.kq) })) };
+}
+
+const TINH = 20, BAN = 'v1'; // mỗi lần gọi tính lại tối đa 20 khách có thay đổi; đổi cách tính thì tăng BAN
+/** Tình trạng sáu mục của nhiều khách. Số của khách không đổi lấy từ kt_totals, chỉ tính lại khách có thay đổi. con: số khách chưa tính kịp. */
+async function tongKy(db, links, ky) {
+  const L = links.filter((l) => l.from_date.slice(0, 7) <= ky), M = new Map(); if (!L.length) return { M, con: 0 }; const J = idsJson(L), den = nextMonth(ky) + '-01';
+  const doc = async () => { const [r, k] = await db.batch([
+    db.prepare(`SELECT l.id, t.mark, t.data, (SELECT mark FROM kt_sync WHERE link_id = l.id) || '|' || (SELECT COUNT(*) || ':' || COALESCE(SUM(v), 0) FROM kt_reviews WHERE link_id = l.id AND status <> 'huy' AND doc_date >= ?1 AND doc_date < ?2) || '|' || (SELECT COUNT(*) || ':' || COALESCE(MAX(shared_at), '') FROM kt_papers WHERE link_id = l.id) AS moi
+      FROM kt_links l LEFT JOIN kt_totals t ON t.link_id = l.id AND t.period = ?3 WHERE l.id IN (SELECT value FROM json_each(?4))`).bind(ky + '-01', den, ky, J),
+    db.prepare(`SELECT link_id, part, status, mark FROM kt_checks WHERE period = ? AND link_id IN ${IN}`).bind(ky, J)]); return [r.results, k.results]; };
+  let [R, C] = await doc(); const by = new Map(L.map((l) => [l.id, l])), cu = R.filter((r) => r.mark !== BAN + r.moi), lam = cu.slice(0, TINH); let xong = 0;
+  for (let i = 0; i < lam.length; i += 5) for (const x of await Promise.allSettled(lam.slice(i, i + 5).map(async (r) => {
+    const b = await bang(db, by.get(r.id), ky, 'kt'), data = JSON.stringify({ tax: (b.muc.find((m) => m.k === 'cty').info.find((v) => v[0] === 'Mã số thuế') || [])[1] || '', m: b.muc.map((m) => ({ k: m.k, mark: m.mark, trong: m.trong ? 1 : 0, n: m.n || 0, chua: m.chua || 0, lech: m.lech.length })) });
+    await db.prepare('INSERT INTO kt_totals (link_id, period, mark, data) VALUES (?, ?, ?, ?) ON CONFLICT (link_id, period) DO UPDATE SET mark = excluded.mark, data = excluded.data').bind(r.id, ky, BAN + r.moi, data).run();
+  }))) { if (x.status === 'fulfilled') xong++; else console.error('ketoan tongKy', x.reason); }
+  if (lam.length) [R, C] = await doc();
+  for (const r of R) if (r.data) { const d = JSON.parse(r.data), ds = d.m.map(({ mark, ...m }) => { const k = C.find((x) => x.link_id === r.id && x.part === m.k); return { ...m, st: stOf(m, k && { status: k.status, doi: k.mark !== mark }) }; }); M.set(r.id, { tax: d.tax, ds, xong: daXong(ds) }); }
+  return { M, con: cu.length - xong };
 }
 
 const firm = {
   'GET doi-soat': async (c) => {
     const links = (await linksOfFirm(c.db, c.me)).map((l) => ({ id: l.id, name: l.t_name, from: l.from_date })); if (!links.length) return { links, muc: [] };
-    const l = await firmLink(c.db, c.me, c.q.get('lk') || links[0].id); return { links, lk: l.id, ...(await bang(c.db, l, kyOf(c.q.get('ky')), 'kt')) };
+    const l = await firmLink(c.db, c.me, c.q.get('lk') || links[0].id); return { links, lk: l.id, ...(await bang(c.db, l, kyOf(c.q.get('ky'), l.from_date), 'kt')) };
+  },
+  /** Bảng tổng: mọi khách theo sáu mục của một tháng. */
+  'GET doi-soat-tong': async (c) => {
+    const links = await locLinks(c, await linksOfFirm(c.db, c.me)), ky = kyOf(c.q.get('ky')), cho = await syncAll(c.db, links), { M, con } = await tongKy(c.db, links, ky);
+    return { ky, muc: MUC, con: Math.max(cho, con), items: links.map((l) => ({ id: l.id, name: l.t_name, code: l.t_code, ...(M.get(l.id) || {}) })) };
   },
   /** Ghi kết quả đối chiếu một mục. status rỗng: bỏ kết quả đã ghi. */
   'POST doi-soat': async (c) => {
-    const { b, db } = c, l = await firmLink(db, c.me, b.lk), ky = kyOf(b.ky || ' '), st = b.status; if (!Object.hasOwn(MUC, String(b.muc))) bad('Mục đối soát không hợp lệ.'); if (!['khop', 'lech', ''].includes(st)) bad('Kết quả đối soát không hợp lệ.');
+    need(c, 'doisoat'); const { b, db } = c, l = await firmLink(db, c.me, b.lk), ky = kyOf(b.ky || ' '), st = b.status; if (!Object.hasOwn(MUC, String(b.muc))) bad('Mục đối soát không hợp lệ.'); if (!['khop', 'lech', ''].includes(st)) bad('Kết quả đối soát không hợp lệ.');
     if (!st) { await db.prepare('DELETE FROM kt_checks WHERE link_id = ? AND period = ? AND part = ?').bind(l.id, ky, b.muc).run(); return { ok: true }; }
     const note = text(b.note, 1000, 'chỗ lệch', st === 'lech'), B = await bang(db, l, ky, 'kt'), m = B.muc.find((x) => x.k === b.muc); if (m.mark !== b.mark) bad('Số liệu mục này vừa thay đổi. Xem lại rồi bấm lần nữa.', 409);
+    if (st === 'khop' && m.trong) bad('Tháng này mục này không phát sinh nên không cần xác nhận.', 409);
     const cho = (m.ke_toan || 0) + (m.doanh_nghiep || 0), con = [m.chua && `${m.chua} phiếu chưa gửi soát`, cho && `${cho} bộ chưa soát xong`, m.lech.length && `${m.lech.length} loại lệch máy tìm thấy`].filter(Boolean);
     if (st === 'khop' && con.length && b.confirm !== true) return Response.json({ code: 'CONFIRM', message: `Còn ${con.join(', ')}. Bấm lần nữa nếu vẫn xác nhận khớp.` }, { status: 409 });
     await db.prepare("INSERT INTO kt_checks (link_id, period, part, status, note, mark, done_by) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (link_id, period, part) DO UPDATE SET status = excluded.status, note = excluded.note, mark = excluded.mark, done_by = excluded.done_by, done_at = datetime('now')").bind(l.id, ky, b.muc, st, note, m.mark, c.me.name).run();
     const thang = ky.split('-').reverse().join('/'), trang = b.muc === 'thue' ? 'ketoan/thue' : b.muc === 'cty' ? 'ketoan/cty' : 'ketoan';
     if (st === 'lech') tell(c, l.tenant_id, `Đối soát tháng ${thang}: ${MUC[b.muc]} còn lệch`, note, trang);
-    else if (B.muc.every((x) => x.k === b.muc || (x.kq && x.kq.status === 'khop' && !x.kq.doi)) && !(m.kq && m.kq.status === 'khop' && !m.kq.doi)) tell(c, l.tenant_id, `Kế toán đã đối chiếu xong tháng ${thang}`, 'Cả sáu mục đều khớp.', 'ketoan');
+    else if (daXong(B.muc.filter((x) => x.k !== b.muc)) && m.st !== 'khop') tell(c, l.tenant_id, `Kế toán đã đối chiếu xong tháng ${thang}`, 'Không còn mục nào lệch.', 'ketoan');
     return { ok: true };
   },
   'GET tep-cong-ty': async (c) => {
@@ -96,7 +126,7 @@ const firm = {
   },
 };
 const tenant = {
-  'GET doi-soat': async (c) => bang(c.db, await myLink(c), kyOf(c.q.get('ky')), 'dn'),
+  'GET doi-soat': async (c) => { const l = await myLink(c); return bang(c.db, l, kyOf(c.q.get('ky'), l.from_date), 'dn'); },
   /** Chia hoặc thôi chia một giấy tờ của công ty cho đơn vị kế toán xem. Thôi chia là mất quyền xem ngay. */
   'POST chia-giay': async (c) => {
     writer(c); const l = await myLink(c, true), id = String(c.b.id || ''), g = ((await readState(c.db, c.me.tid)).state.dossiers || []).find((x) => x && x.id === id && x.scope === 'company'); if (!g) bad('Không tìm thấy giấy tờ này.', 404);
@@ -104,5 +134,7 @@ const tenant = {
     await log(c.db, { firm: l.firm_id, tenant: l.tenant_id, actor: c.me.account.email, action: c.b.on === true ? 'Chia giấy tờ cho kế toán' : 'Thôi chia giấy tờ', detail: (GIAY[g.type] || 'Giấy tờ khác') + (g.no ? ', số ' + g.no : '') });
   },
 };
-on('tenantMe', async () => ({ ds: 1 }));
+on('tenantMe', async ({ link }) => ({ ds: 1, ky: kyMac(link.from_date) }));
+/** Cột đối soát của trang Khách hàng. */
+on('khach', async (o) => { o.ky = kyOf(o.ky); const { M, con } = await tongKy(o.db, o.links, o.ky); o.con = Math.max(o.con, con); return new Map([...M].map(([id, x]) => [id, { ...x, ds: x.ds.map((m) => m.st) }])); });
 export default { key: 'doisoat', firm, tenant };

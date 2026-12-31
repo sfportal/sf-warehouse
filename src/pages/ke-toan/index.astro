@@ -5,26 +5,31 @@ import Logo from '../../components/Logo.astro';
 import '../../styles/ketoan.css';
 ---
 <Base title="Cổng kế toán" appTitle="SF Kế toán">
-  <header class="top"><a href="#viec" class="brand"><Logo /><div><b>Cổng kế toán</b><small id="k-firm"></small></div></a><nav id="k-nav" aria-label="Mục"></nav><span class="sp"></span><div class="who"><span class="txt" id="k-me"></span><button class="btn sm" type="button" id="k-out">Đăng xuất</button></div></header>
+  <header class="top"><a href="#khach" class="brand"><Logo /><div><b>Cổng kế toán</b><small id="k-firm"></small></div></a><nav id="k-nav" aria-label="Mục"></nav><span class="sp"></span><div class="who"><span class="txt"><b id="k-me"></b><small id="k-vai"></small></span><button class="btn sm" type="button" id="k-out">Đăng xuất</button></div></header>
   <div id="k-via" class="k-via" hidden></div>
   <main class="k-page" id="k-main" tabindex="-1"><p class="empty">Đang tải…</p></main>
 </Base>
 <script>
-  import { $, call, esc, ME, toast, type Tab } from '../../lib/ketoan/chung';
+  import { $, call, esc, ME, NOI, toast, toi, type Tab } from '../../lib/ketoan/chung';
+  import { khach } from '../../lib/ketoan/khach';
   import { viec } from '../../lib/ketoan/viec';
-  import { doiSoat } from '../../lib/ketoan/doisoat';
   import { yeuCau } from '../../lib/ketoan/yeucau';
-  import { khachPhi, bieuPhi } from '../../lib/ketoan/phi';
-  const TABS: Tab[] = [viec, doiSoat, yeuCau, khachPhi, bieuPhi];
-  const main = $('k-main'), at = () => { const [k, a = ''] = location.hash.slice(1).split('/'); return { t: TABS.find((x) => x.key === k) || TABS[0], a }; };
+  import { doiSoat } from '../../lib/ketoan/doisoat';
+  import { phi } from '../../lib/ketoan/phi';
+  import { nhanSu } from '../../lib/ketoan/nhansu';
+  import '../../lib/ketoan/nhac';
+  const ALL: Tab[] = [khach, viec, yeuCau, doiSoat, phi, nhanSu]; let TABS: Tab[] = [];
+  // Mỗi thẻ giữ khung riêng: trang trước tải xong muộn không vẽ đè lên trang đang xem.
+  const KH = new Map<string, HTMLElement>(), khungCua = (t: Tab) => { if (!KH.has(t.key)) { const d = document.createElement('div'); d.innerHTML = '<p class="empty">Đang tải…</p>'; KH.set(t.key, d); } return KH.get(t.key)!; };
+  const main = $('k-main'), at = () => { const [k, ...a] = location.hash.slice(1).split('/'); return { t: TABS.find((x) => x.key === k) || TABS[0], a: a.join('/') }; };
   function nav() {
     const { t } = at(), cho = TABS.reduce((s, x) => s + (x.count?.() || 0), 0); document.title = (cho ? `(${cho}) ` : '') + 'Cổng kế toán · Salefronts';
     $('k-nav').innerHTML = TABS.map((x) => `<a href="#${x.key}" class="${x === t ? 'on' : ''}"${x === t ? ' aria-current="page"' : ''}>${x.label}${x.count?.() ? ` <span class="k-n">${x.count()}</span>` : ''}</a>`).join('');
   }
   let lan = 0;
-  async function route() { const n = ++lan, { t, a } = at(); try { await t.show(main, a); } catch (e) { if (n !== lan) return; main.innerHTML = `<div class="alert bad" role="alert">${esc((e as Error).message)}</div><button class="btn" type="button">Thử lại</button>`; main.querySelector('button')?.addEventListener('click', route, { once: true }); } nav(); }
+  async function route() { const n = ++lan, { t, a } = at(), box = khungCua(t); if (main.firstChild !== box) { main.replaceChildren(box); scrollTo(0, 0); } nav(); try { await t.show(box, a); } catch (e) { if (n !== lan) return; KH.delete(t.key); main.innerHTML = `<div class="alert bad" role="alert">${esc((e as Error).message)}</div><button class="btn" type="button">Thử lại</button>`; main.querySelector('button')?.addEventListener('click', route, { once: true }); } nav(); }
   const tick = () => { if (!document.hidden) void Promise.all(TABS.map((t) => t.poll?.())).then(nav).catch(() => { /* mạng chập chờn: lần sau thử lại */ }); };
-  $('k-out').addEventListener('click', async () => { await call('logout', {}).catch(() => {}); location.href = ME.via ? '/super/ke-toan' : '/ke-toan/login'; });
+  $('k-out').addEventListener('click', async () => { await NOI.thoi?.().catch(() => {}); await call('logout', {}).catch(() => {}); location.href = ME.via ? '/super/ke-toan' : '/ke-toan/login'; });
   /** Superadmin vào nhanh: dải nhắc đang xem đơn vị nào, còn bao lâu. Máy chủ là nơi chặn mọi thao tác ghi. */
   function vaoNhanh(me: { firm: string; viaSuper: string; left: number }) {
     const het = Date.now() + me.left, box = $('k-via'); $('k-out').textContent = 'Thoát, về Superadmin';
@@ -33,9 +38,9 @@ import '../../styles/ketoan.css';
   }
   void (async () => {
     try {
-      const { me, links } = await call('toi'); if (me.mustChange) { location.href = '/ke-toan/login?doi=1'; return; }
-      Object.assign(ME, { name: me.name, email: me.email, firm: me.firm, links, via: me.viaSuper }); $('k-firm').textContent = me.firm; $('k-me').textContent = me.name; if (me.viaSuper) vaoNhanh(me);
-      window.addEventListener('hashchange', route); await route(); await yeuCau.poll?.(); nav();
+      const me = await toi(); if (me.mustChange) { location.href = '/ke-toan/login?doi=1'; return; }
+      TABS = ALL.filter((t) => !t.an?.()); $('k-firm').textContent = me.firm + (ME.code ? ' · Mã đơn vị ' + ME.code : ''); $('k-me').textContent = me.name; $('k-vai').textContent = ME.vai; if (me.viaSuper) vaoNhanh(me);
+      window.addEventListener('hashchange', route); await route(); await Promise.all(TABS.filter((t) => t !== at().t && t.count).map((t) => t.poll?.())); nav();
       setInterval(tick, 60000); document.addEventListener('visibilitychange', tick);
     } catch (e) { toast((e as Error).message, true); }
   })();

@@ -4,13 +4,14 @@ import { superSees } from '../super.js';
 import { MIMES, sniffMime } from '../files.js';
 import { readState } from '../store.js';
 import { scopeOf } from '../sync.js';
-import { bad, firmLink, linksOfFirm, log, myLink, tell, text, writer } from './chung.js';
+import { IN, TRANG, bad, firmLink, idsJson, linksOfFirm, locLinks, log, myLink, need, tell, text, trangOf, writer } from './chung.js';
 import { on } from './hub.js';
 import { facts, findDoc } from './kiem.js';
 import { addWorkHours, sqlTime } from './lich.js';
+import { cuoiNgay } from './soat.js';
 
 export const CHU_DE = ['Hỏi về thuế', 'Hóa đơn', 'Kê khai và hạn nộp', 'Chứng từ của một bộ', 'Phí soát', 'Khác'];
-const CLOSE_H = 24, REOPEN_D = 7, MAX_FILE = 1024 * 1024, MAX_FILES = 10, MAX_OPEN = 50;
+const CLOSE_H = 24, REOPEN_D = 7, MAX_FILE = 1024 * 1024, MAX_FILES = 10, MAX_OPEN = 50, MAX_MAU = 60;
 const COLS = 't.id, t.link_id, t.tenant_id, t.topic, t.title, t.doc_kind, t.doc_id, t.doc_no, t.urgent, t.status, t.due_at, t.close_at, t.closed_at, t.closed_by, t.shared_at, t.shared_by, t.created_by, t.created_at, t.updated_at';
 const dueIn = (h) => sqlTime(addWorkHours(Date.now(), h));
 /** Kế toán đã trả lời mà 3 ngày làm việc doanh nghiệp không phản hồi: tự xong. Tính khi có người mở, không cần lịch chạy. */
@@ -93,13 +94,22 @@ const firm = {
   'GET yeu-cau': async (c) => {
     await sweep(c.db, 'firm_id', c.me.firmId);
     if (c.arg) return thread(c.db, await firmTicket(c, c.arg));
-    const links = await linksOfFirm(c.db, c.me); if (!links.length) return { items: [] };
-    const name = new Map(links.map((l) => [l.id, l.t_name]));
-    return { items: (await c.db.prepare(`SELECT ${COLS} FROM kt_tickets t WHERE t.link_id IN (${links.map(() => '?')}) ORDER BY CASE t.status WHEN 'ke_toan' THEN 0 WHEN 'doanh_nghiep' THEN 1 ELSE 2 END, CASE WHEN t.status = 'ke_toan' THEN t.due_at END, t.updated_at DESC LIMIT 300`).bind(...links.map((l) => l.id)).all()).results.map((t) => ({ ...(kin(c, t) ? che(t) : t), tenant: name.get(t.link_id) })) };
+    const all = await linksOfFirm(c.db, c.me), links = await locLinks(c, all), tt = ['ke_toan', 'doanh_nghiep', 'xong'].includes(c.q.get('tt')) ? c.q.get('tt') : '', name = new Map(all.map((l) => [l.id, l.t_name]));
+    const [n, cho] = await c.db.batch([c.db.prepare(`SELECT status, COUNT(*) AS n FROM kt_tickets WHERE link_id IN ${IN} GROUP BY status`).bind(idsJson(links)), c.db.prepare(`SELECT COUNT(*) AS n FROM kt_tickets WHERE link_id IN ${IN} AND status = 'ke_toan'`).bind(idsJson(all))]);
+    const counts = Object.fromEntries(n.results.map((x) => [x.status, x.n])), total = tt ? counts[tt] || 0 : n.results.reduce((t, x) => t + x.n, 0), trang = Math.min(trangOf(c), Math.max(1, Math.ceil(total / TRANG)));
+    const items = (await c.db.prepare(`SELECT ${COLS} FROM kt_tickets t WHERE t.link_id IN ${IN} AND (? = '' OR t.status = ?) ORDER BY CASE t.status WHEN 'ke_toan' THEN 0 WHEN 'doanh_nghiep' THEN 1 ELSE 2 END, CASE WHEN t.status = 'ke_toan' THEN t.due_at END, t.updated_at DESC, t.id DESC LIMIT ${TRANG} OFFSET ?`).bind(idsJson(links), tt, tt, (trang - 1) * TRANG).all()).results;
+    return { items: items.map((t) => ({ ...(kin(c, t) ? che(t) : t), tenant: name.get(t.link_id) })), counts, total, cho: cho.results[0].n, trang, moi_trang: TRANG };
   },
-  'POST tra-loi': async (c) => { const t = await firmTicket(c, c.arg); if (await reply(c, t, 'kt', c.me.name)) tell(c, t.tenant_id, 'Kế toán đã trả lời: ' + t.title, '', 'ketoan/yc/' + t.id); },
-  'POST nho-salefronts': async (c) => { const t = await firmTicket(c, c.arg); await share(c, t, c.me.name, t.tenant_id, c.me.firmId); },
+  'POST tra-loi': async (c) => { need(c, 'traloi'); const t = await firmTicket(c, c.arg); if (await reply(c, t, 'kt', c.me.name)) tell(c, t.tenant_id, 'Kế toán đã trả lời: ' + t.title, '', 'ketoan/yc/' + t.id); },
+  'POST nho-salefronts': async (c) => { need(c, 'traloi'); const t = await firmTicket(c, c.arg); await share(c, t, c.me.name, t.tenant_id, c.me.firmId); },
   'GET tep-yeu-cau': async (c) => fileRes(c, (await firmTicket(c, c.q.get('yc'))).id),
+  /** Câu trả lời mẫu, dùng chung trong đơn vị. */
+  'GET mau': async (c) => ({ items: (await c.db.prepare('SELECT id, title, body, created_by FROM kt_replies WHERE firm_id = ? ORDER BY title').bind(c.me.firmId).all()).results }),
+  'POST mau': async (c) => {
+    need(c, 'traloi'); const title = text(c.b.title, 80, 'tên mẫu', true), body = text(c.b.body, 4000, 'nội dung mẫu', true);
+    const r = await c.db.prepare(`INSERT INTO kt_replies (firm_id, title, body, created_by) SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM kt_replies WHERE firm_id = ?1) < ${MAX_MAU}`).bind(c.me.firmId, title, body, c.me.name).run(); if (!r.meta.changes) bad(`Mỗi đơn vị lưu tối đa ${MAX_MAU} câu mẫu. Xóa bớt rồi thêm.`, 409);
+  },
+  'POST mau-xoa': async (c) => { need(c, 'traloi'); await c.db.prepare('DELETE FROM kt_replies WHERE id = ? AND firm_id = ?').bind(+c.b.id || 0, c.me.firmId).run(); },
 };
 
 /* ---- Superadmin: luôn thấy số lượng, loại, hạn; nội dung chỉ khi một bên nhờ ---- */
@@ -115,5 +125,7 @@ const superApi = {
     return { items: r.filter((t) => superSees(c.me, t.tenant_id)).map((t) => (t.shared_at ? t : che(t))) };
   },
 };
+on('khach', async ({ db, links }) => new Map((await db.prepare(`SELECT link_id, SUM(status = 'ke_toan') AS yc, SUM(status = 'ke_toan' AND due_at < datetime('now')) AS yc_tre, SUM(status = 'ke_toan' AND due_at >= datetime('now') AND due_at < ?) AS yc_nay, MIN(CASE WHEN status = 'ke_toan' THEN due_at END) AS yc_den
+  FROM kt_tickets WHERE link_id IN ${IN} GROUP BY link_id`).bind(cuoiNgay(), idsJson(links)).all()).results.map(({ link_id, ...x }) => [link_id, x])));
 on('tenantMe', async ({ db, link, me }) => ({ yc: scopeOf(me.perms).wide ? (await db.prepare("SELECT COUNT(*) AS n FROM kt_tickets WHERE tenant_id = ? AND link_id = ? AND status = 'doanh_nghiep' AND close_at > datetime('now')").bind(link.tenant_id, link.id).first()).n : 0 }));
 export default { key: 'yeucau', super: superApi, firm, tenant };

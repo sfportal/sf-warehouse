@@ -3,5 +3,7 @@
 .kt-acc{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;padding:4px 0}.kt-tot td{background:var(--surface-2)}.kt-sc{max-height:240px;overflow:auto;margin-bottom:14px}
 .kt-f{border:1px solid var(--line);border-radius:10px;padding:6px 14px 10px;margin:0 0 14px}.kt-f legend{font-weight:600;padding:0 6px}
 .kt-ck{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;padding:9px 0;cursor:pointer}.kt-ck input{width:18px;height:18px;margin:2px 0 0}.kt-ck small{display:block;color:var(--muted)}
-#ten td.n .btn,#firms td.n .btn{margin:2px 0}#ten td.n,#firms td.n{white-space:normal;min-width:190px}
+td.kt-act{white-space:nowrap}.kt-act .btn{height:36px;vertical-align:middle}.input.kt-them{display:inline-block;width:auto;max-width:132px;height:36px;font-size:13px;vertical-align:middle}
+.kt-tabs{display:flex;gap:4px;overflow-x:auto;margin-bottom:14px;border-bottom:1px solid var(--line)}.kt-tabs a{display:inline-flex;gap:6px;align-items:center;min-height:44px;padding:0 14px;color:var(--muted);font-weight:500;text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent}.kt-tabs a[aria-current]{color:var(--blue);border-color:var(--blue-600)}
+.kt-loc{flex-wrap:wrap;justify-content:flex-start;gap:10px}.kt-loc .input{width:auto;flex:0 1 210px}.kt-loc input[type=search]{flex:1 1 220px}.kt-dem{padding:10px 16px;margin:0}#firms summary{min-height:32px}.kt-xn{margin:0}
 dialog details{margin-bottom:14px}dialog summary{cursor:pointer;min-height:36px}#mainSw h2{font-size:16px}

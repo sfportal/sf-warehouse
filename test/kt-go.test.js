@@ -8,8 +8,8 @@ const call = async (code, m, p, cookie, body) => { const r = await T.app(m, p, {
 const S = (m, p, b, code = 200) => call(code, m, '/api/super/ke-toan/' + p, own.cookie, b), K = (m, p, b, code = 200) => call(code, m, '/api/ke-toan/' + p, firm, b), D = (m, p, b, code = 200) => call(code, m, '/api/kt/' + p, chu, b);
 before(async () => { T = await moiTruong(); own = await T.sup('chu@sf.vn', { owner: 1 }); A = await T.tenant('MPA', 'Mô Phỏng A'); await T.pack(A); chu = await T.user(A); });
 test('tạo liên kết, gửi, trả lại, trả lời, đã soát', async () => {
-  const f = (await S('POST', 'don-vi', { name: 'KT', noAudit: true })).id; await S('POST', 'tai-khoan', { firm_id: f, email: 'k@kt.vn', name: 'K', password: 'tamthoi123' });
-  firm = (await T.app('POST', '/api/ke-toan/login', { body: { email: 'k@kt.vn', password: 'tamthoi123' } })).cookie; await K('POST', 'mat-khau', { current: 'tamthoi123', next: 'matkhaumoi1' });
+  const f = (await S('POST', 'don-vi', { name: 'KT', code: 'KTGO', noAudit: true })).id; await S('POST', 'tai-khoan', { firm_id: f, email: 'k@kt.vn', name: 'K', password: 'tamthoi123' });
+  firm = (await T.app('POST', '/api/ke-toan/login', { body: { code: 'ktgo', email: 'k@kt.vn', password: 'tamthoi123' } })).cookie; await K('POST', 'mat-khau', { current: 'tamthoi123', next: 'matkhaumoi1' });
   link = (await S('POST', 'lien-ket', { firm_id: f, tenant_id: A, agreed: true, consent: true, auto_send: true, from_date: '2026-12-01', sla_h: 8, urgent_h: 4, ...(co.has('phi') && { terms: { price_dom: 30000, price_exp: 150000, cap: '', com_kind: 'pt', com_rate: 10, com_min: 3000 } }) })).id;
   await S('POST', 'cong-tac', { tenants: [A], preset: 'thu' }); const L = (await K('GET', 'viec')).items; assert.equal(L.length, 20);
   let x = await K('GET', 'bo/' + L[0].id); await K('POST', 'tra', { id: x.bo.id, v: x.bo.v, notes: [{ level: 'phai', body: 'Nhờ xem lại' }] });

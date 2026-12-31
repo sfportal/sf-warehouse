@@ -9,10 +9,10 @@ import { sqlTime } from './lich.js';
 export const VAO_GIO = 3;
 /** Người vào nhanh đang mở cổng của đơn vị nào, null nếu phiên đã hết, đơn vị bị khóa hoặc Superadmin bị rút quyền. */
 export async function visitFirm(db, hash) {
-  const v = await db.prepare(`SELECT v.super_hash, v.expires_at, f.id, f.name FROM kt_visits v JOIN kt_firms f ON f.id = v.firm_id
+  const v = await db.prepare(`SELECT v.super_hash, v.expires_at, f.id, f.name, f.code FROM kt_visits v JOIN kt_firms f ON f.id = v.firm_id
     WHERE v.token_hash = ? AND v.ended_at IS NULL AND v.expires_at > datetime('now') AND f.status = 'Active'`).bind(hash).first();
   const sup = v && (await superByHash(db, v.super_hash)); if (!sup || !superCan(sup, 'enter') || !superCan(sup, 'ketoan')) return null;
-  return { id: 0, email: sup.email, name: 'Salefronts', mustChange: false, firmId: v.id, firm: v.name, hash, viaSuper: sup.email, sup, left: Date.parse(v.expires_at.replace(' ', 'T') + 'Z') - Date.now() };
+  return { id: 0, email: sup.email, name: 'Salefronts', mustChange: false, firmId: v.id, firm: v.name, code: v.code, vai: 'Superadmin, chỉ xem', hash, viaSuper: sup.email, sup, left: Date.parse(v.expires_at.replace(' ', 'T') + 'Z') - Date.now() };
 }
 export const closeVisit = (db, hash) => db.prepare("UPDATE kt_visits SET ended_at = datetime('now') WHERE token_hash = ? AND ended_at IS NULL").bind(hash);
 /** Cookie của một lần vào nhanh đã hết: đưa về trang Superadmin thay vì trang đăng nhập của kế toán. */

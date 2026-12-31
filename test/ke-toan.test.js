@@ -15,9 +15,10 @@ const ok = (r, code = 200) => { assert.equal(r.status, code, JSON.stringify(r.bo
 const doc = (no) => { for (const k of ['receipts', 'costs', 'outbounds']) { const d = MAU.docs[k].find((x) => x.no === no); if (d) return { kind: k, id: d.id }; } };
 const TERMS = { price_dom: 30000, price_exp: 150000, cap: '', com_kind: 'pt', com_rate: 10, com_min: 3000 };
 const MOI = { auto_send: false, from_date: '2026-12-01', sla_h: 8, urgent_h: 4, agreed: true, consent: true };
+const MA = (email) => 'KT' + email.replace(/\W/g, '').toUpperCase();
 async function donVi(name, email) {
-  const id = ok(await S(own, 'POST', 'don-vi', { name, noAudit: true })).id; ok(await S(own, 'POST', 'tai-khoan', { firm_id: id, email, name: 'Kế toán ' + name, password: 'tamthoi123' }));
-  let c = (await K('', 'POST', 'login', { email, password: 'tamthoi123' })).cookie; ok(await K(c, 'POST', 'mat-khau', { current: 'tamthoi123', next: 'matkhaumoi1' })); return { id, cookie: c, email };
+  const id = ok(await S(own, 'POST', 'don-vi', { name, code: MA(email), noAudit: true })).id; ok(await S(own, 'POST', 'tai-khoan', { firm_id: id, email, name: 'Kế toán ' + name, password: 'tamthoi123' }));
+  let c = (await K('', 'POST', 'login', { code: MA(email), email, password: 'tamthoi123' })).cookie; ok(await K(c, 'POST', 'mat-khau', { current: 'tamthoi123', next: 'matkhaumoi1' })); return { id, cookie: c, email };
 }
 const viec = async (tt = '') => ok(await K(F1.cookie, 'GET', 'viec' + (tt && '?tt=' + tt))).items;
 const bo = async (no, tt) => { const r = (await viec(tt)).find((x) => x.doc_no === no); assert.ok(r, 'không thấy ' + no); return ok(await K(F1.cookie, 'GET', 'bo/' + r.id)); };
@@ -182,10 +183,10 @@ test('Superadmin vào nhanh chỉ xem; tạm dừng, tắt công tắc, khóa t�
   const via = await T.user(A, null, 'chu@sf.vn', own.hash); ok(await D(via, 'GET', 'soat')); assert.equal((await D(via, 'POST', 'gui', { docs: [doc('NK001')] })).status, 403);
   const x = (await viec('da_soat'))[0]; ok(await S(own, 'POST', 'lien-ket-trang-thai', { id: L.id, status: 'Paused' })); assert.equal((await K(F1.cookie, 'GET', 'bo/' + x.id)).status, 404); assert.deepEqual(ok(await K(F1.cookie, 'GET', 'yeu-cau')).items, []); assert.ok(ok(await D(ktA, 'GET', 'yeu-cau')).items.length, 'doanh nghiệp vẫn đọc được yêu cầu cũ'); assert.equal((await D(ktA, 'POST', 'yeu-cau', { title: 'a', topic: 'Khác' })).status, 409);
   ok(await S(own, 'POST', 'lien-ket-trang-thai', { id: L.id, status: 'Active' })); ok(await K(F1.cookie, 'GET', 'bo/' + x.id)); ok(await S(own, 'POST', 'cau-dao', { off: true })); assert.equal((await K(F1.cookie, 'GET', 'bo/' + x.id)).status, 404); assert.ok(!ok(await T.app('POST', '/api/rpc/mi_get_state', { cookie: chuA, body: {} })).kt); assert.equal((await S(staff, 'POST', 'cau-dao', { off: false })).status, 403);
-  ok(await S(own, 'POST', 'cau-dao', { off: false })); ok(await K(F1.cookie, 'GET', 'bo/' + x.id)); ok(await S(own, 'POST', 'don-vi', { id: F1.id, status: 'Locked' })); assert.equal((await K(F1.cookie, 'GET', 'viec')).status, 401); assert.equal((await K('', 'POST', 'login', { email: F1.email, password: 'matkhaumoi1' })).status, 403);
+  ok(await S(own, 'POST', 'cau-dao', { off: false })); ok(await K(F1.cookie, 'GET', 'bo/' + x.id)); ok(await S(own, 'POST', 'don-vi', { id: F1.id, status: 'Locked' })); assert.equal((await K(F1.cookie, 'GET', 'viec')).status, 401); assert.equal((await K('', 'POST', 'login', { code: MA(F1.email), email: F1.email, password: 'matkhaumoi1' })).status, 403);
 });
 
-test('nhập sai mật khẩu nhiều lần thì bị chặn', async () => { let last; for (let i = 0; i < 12; i++) last = (await K('', 'POST', 'login', { email: F2.email, password: 'sai' + i })).status; assert.equal(last, 429); });
+test('nhập sai mật khẩu nhiều lần thì bị chặn', async () => { let last; for (let i = 0; i < 12; i++) last = (await K('', 'POST', 'login', { code: MA(F2.email), email: F2.email, password: 'sai' + i })).status; assert.equal(last, 429); });
 
 test('máy chủ chưa chạy cập nhật dữ liệu: phần mềm kho vẫn chạy, cổng kế toán báo chưa cài', async () => {
   const X = await moiTruong({ migrations: /^00(0\d|1\d|20)/ }), a = await X.tenant('CU', 'Bản cũ'), c = await X.user(a), s = await X.sup('chu@sf.vn', { owner: 1 }); ok(await X.app('POST', '/api/rpc/mi_get_state', { cookie: c, body: {} }));
