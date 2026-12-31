@@ -4,7 +4,7 @@ import { readState } from '../store.js';
 import { scopeOf } from '../sync.js';
 import { bad, firmLink, linksOfFirm, log, myLink, tell, text, writer } from './chung.js';
 import { emit, on } from './hub.js';
-import { LOAI, canSend, checks, facts, findDoc, fingerprint, view } from './kiem.js';
+import { CAT_LABEL, LOAI, canSend, checks, facts, findDoc, fingerprint, view } from './kiem.js';
 import { addWorkHours, sqlTime } from './lich.js';
 
 const SAU = 16, VIEC = 16, TRUOC = 4; // giờ làm việc: soát sau 2 ngày, việc phải sửa 2 ngày, soát trước mà chưa có giờ xe chạy
@@ -73,7 +73,7 @@ const firm = {
     const cur = await c.db.prepare(`SELECT ${COLS} FROM kt_reviews r WHERE r.id = ?`).bind(r.id).first(), { state } = await readState(c.db, l.tenant_id), d = findDoc(state, r.doc_kind, r.doc_id), files = await filesOf(c.db, l.tenant_id, r.doc_kind, r.doc_id);
     if (!d) bad('Phiếu này không còn trong dữ liệu của doanh nghiệp.', 404);
     const notes = await notesOf(c.db, [r.id]), answered = new Set(notes.filter((n) => n.status === 'xong' && n.rule).map((n) => n.rule));
-    return { bo: { ...cur, tenant: l.t_name, hash: fingerprint(r.doc_kind, d, files) }, doc: view(state, r.doc_kind, d), files, notes, checks: checks(state, r.doc_kind, d, files, cur.flow === 'truoc').map((x) => ({ ...x, answered: !x.ok && answered.has(x.k) })), fee: (await emit('feeOf', { db: c.db, l, r }))[0] ?? null };
+    return { bo: { ...cur, tenant: l.t_name, hash: fingerprint(r.doc_kind, d, files) }, doc: view(state, r.doc_kind, d), files, notes, checks: checks(state, r.doc_kind, d, files, cur.flow === 'truoc').map((x) => ({ ...x, answered: !x.ok && answered.has(x.k) })), fee: (await emit('feeOf', { db: c.db, l, r }))[0] ?? null, cats: CAT_LABEL };
   },
   'POST tra': async (c) => {
     const { r, l } = await firmReview(c, c.b.id), L = (Array.isArray(c.b.notes) ? c.b.notes : []).slice(0, 30).map((n) => ({ body: text(n && n.body, 1000, 'nội dung cần sửa', true), level: n.level === 'nen' ? 'nen' : 'phai', rule: n.rule ? text(n.rule, 20, 'mã mục') : null, cat: n.cat ? text(n.cat, 20, 'nhóm giấy') : null }));

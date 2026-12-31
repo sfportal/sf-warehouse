@@ -35,8 +35,8 @@ function sortNav(){
   const old=new Map(NAV.map(g=>[g.h,g]));
   LAYOUT.forEach(([h,ic,s,rs])=>{ const g=old.get(h)||{h}; g.ic=ic; g.s=s; g.n=rs.length; g.i=routesOf(h,rs).filter(r=>items.has(r)).map(r=>{ used.add(r); return items.get(r); }); out.push(g); });
   // Mục mới chưa có trong bố cục: giữ ở dòng cùng tên, không có thì để ở Danh mục
-  NAV.forEach(g=>g.i.forEach(x=>{ if(used.has(x[0])) return; used.add(x[0]);
-    const h=home.get(x[0]); (out.find(o=>o.h===h)||out.find(o=>o.h==='Danh mục')).i.push(x); }));
+  items.forEach((x,k)=>{ if(used.has(k)) return;
+    const h=home.get(k); (out.find(o=>o.h===h)||out.find(o=>o.h==='Danh mục')).i.push(x); });
   NAV.length=0; out.filter(g=>g.i.length).forEach(g=>NAV.push(g));
   sig=SCOPE.pay+'|'+NAV.map(g=>g.h+':'+g.i.map(x=>x[0]).join(',')).join('|');
 }

@@ -101,7 +101,7 @@ const superApi = {
       link = { id: r.meta.last_row_id };
     }
     for (const save of checked) await save(link.id);
-    await log(db, { firm: f.id, tenant: tid, actor: by(c), action: id ? 'Sửa liên kết' : 'Tạo liên kết', detail: `${f.name} và ${t.name}. Soát từ ${v[1]}, ${v[0] ? 'tự gửi khi ghi sổ' : 'doanh nghiệp bấm gửi'}, trả lời ${v[2]} giờ, gấp ${v[3]} giờ` });
+    await log(db, { firm: f.id, tenant: tid, actor: by(c), action: id ? 'Sửa liên kết' : 'Tạo liên kết', detail: `${f.name} và ${t.name}. Soát từ ${v[1].split('-').reverse().join('/')}, ${v[0] ? 'tự gửi khi ghi sổ' : 'doanh nghiệp bấm gửi'}, trả lời ${v[2]} giờ, gấp ${v[3]} giờ` });
     if (!id) tell(c, tid, 'Đã liên kết với ' + f.name, 'Đơn vị kế toán chỉ xem được bộ chứng từ bạn gửi soát.', 'ketoan', 'settings,post');
     return { ok: true, id: link.id };
   },
@@ -143,7 +143,7 @@ const superApi = {
       const p = parse(o.raw); if (!o.diff.length && !p.next) continue;
       const prev = { set: clean(o.now), next: o.now.soon ? p.next : null };
       await saveCfg(db, o.id, o.raw, from > today ? { set: clean(o.now), next: o.diff.length ? { from, set: o.next } : null, prev, mo: p.mo } : { set: o.next, prev, mo: p.mo }, by(c));
-      await log(db, { tenant: o.id, actor: by(c), action: from > today ? 'Hẹn đổi công tắc từ ' + from : 'Đổi công tắc', detail: diffText(o.now, o.next) + (b.consent === true ? '. Khách đã đồng ý bằng văn bản' : '') });
+      await log(db, { tenant: o.id, actor: by(c), action: from > today ? 'Hẹn đổi công tắc từ ' + from.split('-').reverse().join('/') : 'Đổi công tắc', detail: diffText(o.now, o.next) + (b.consent === true ? '. Khách đã đồng ý bằng văn bản' : '') });
       if (needsNotice(o.now, o.next)) tell(c, o.id, 'Thay đổi dịch vụ từ ' + from.split('-').reverse().join('/'), o.diff.map((x) => x.l + ': ' + x.b).join('; '), 'ketoan/goi', 'settings');
     }
     return { ok: true, items: view, from };

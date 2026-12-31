@@ -24,7 +24,7 @@ export const log = (db, x) => logStmt(db, x).run();
 export function tell(c, tid, title, body, route, perm = 'approve,post') {
   c.context.waitUntil((async () => {
     try {
-      const who = { id: null, name: 'Cổng kế toán', role: '' }, ev = [{ event: 'submitted', doc_kind: 'ketoan', doc_id: route, doc_no: null, title, body, perm, to_name: null }];
+      const who = { id: null, name: 'Cổng kế toán', role: '' }, ev = [{ event: 'submitted', doc_kind: 'ketoan', doc_id: route.replaceAll('/', '.'), doc_no: null, title, body, perm, to_name: null }];
       await saveNotifications(c.db, tid, who, ev);
       const cur = await readState(c.db, tid); if (cur) await pushEvents(c.env, tid, who, ev, cur.state);
     } catch (e) { console.error('ketoan tell', e); }

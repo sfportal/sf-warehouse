@@ -29,7 +29,7 @@ const jobs = [
   ...NHAP.map(([n, s, a, ga, b, p1, p2, tien], i) => [n, 0, () => {
     const k = String(i + 1).padStart(3, '0'), d = day(n), lot = (x) => `${x}${String(n).padStart(2, '0')}12-${suppliers[s - 1].code}`;
     const r = mk('receipts', 'NK' + k, d, TK, { supplierId: 'S' + s, deliverer: suppliers[s - 1].name, purchaseDoc: 'bk02', bkNo: 'BK' + k, invoiceNo: '', dueDate: d, note: '', lines: [{ lineNo: 1, productId: 'P1', lot: lot('A'), location: 'Kho mát', qty: a, price: ga, unit: 'Kg' }, { lineNo: 2, productId: 'P2', lot: lot('B'), location: 'Khu hàng dạt', qty: b, price: 45000, unit: 'Kg' }] });
-    const all = a * ga + b * 45000; file('receipts', r, 'record', 'Phiếu nhập kho ' + r.no, p1); file('receipts', r, 'invoice', 'Bảng kê ' + r.bkNo, p2);
+    const all = a * ga + b * 45000; file('receipts', r, 'other', 'Phiếu nhập kho ' + r.no, p1); file('receipts', r, 'invoice', 'Bảng kê ' + r.bkNo, p2);
     if (tien.length === 3) { // NK003: chuyển khoản phần lớn, 7 triệu trả tiền mặt cùng ngày
       pay('PAY', 'supplier', 'S' + s, d, all - 7e6, 'Chuyển khoản', r, 'UNC-N03', bank(s)); pay('PAY', 'supplier', 'S' + s, d, 3e6, 'Tiền mặt', r, 'PC-N03-2'); pay('PAY', 'supplier', 'S' + s, d, 4e6, 'Tiền mặt', r, 'PC-N03-3');
       file('receipts', r, 'cash', 'Ủy nhiệm chi UNC-N03', tien[0]); file('receipts', r, 'cash', 'Phiếu chi tiền mặt PC-N03', tien[1], tien[2]);
@@ -44,14 +44,14 @@ const jobs = [
   ...XUAT.map(([n, cont, p, x], i) => [n, 2, () => {
     const d = day(n), no = 'XK00' + (i + 1), last = x.noPhyto ? 76 : p + 5, o = mk('outbounds', no, d, GD, { outType: 'Sales', customerId: 'C1', refNo: 'HD-MP-2026-01', containerNo: cont, dueDate: day(Math.min(31, n + 7)), note: 'Xuất khẩu sầu riêng tươi, giao tại cửa khẩu Hữu Nghị',
       exportInfo: { destCountry: 'Trung Quốc', contractNo: 'HD-MP-2026-01', incoterms: 'DAP', borderGate: 'Hữu Nghị', invoiceNo: 'CI-MP-0' + (i + 1), customsNo: '00000000000' + (i + 1), customsDate: d, bolNo: 'BL-MP-0' + (i + 1), phytoNo: x.noPhyto ? '' : 'KD-MP-0' + (i + 1), vatNo: x.vat, vatDate: day(x.vd || n), msvt: 'VN-DLOR-0001, VN-DLOR-0002', packCode: 'VN-DLPH-0001' }, lines: [{ lineNo: 1, productId: 'P1', qty: 18000, price: 109145, unit: 'Kg' }] });
-    file('outbounds', o, 'contract', 'Phụ lục hợp đồng HD-MP-2026-01', p); file('outbounds', o, 'record', 'Phiếu xuất kho ' + no, p + 1); file('outbounds', o, 'commercial', 'Hóa đơn thương mại, phiếu đóng gói CI-MP-0' + (i + 1), p + 2, p + 3);
+    file('outbounds', o, 'contract', 'Phụ lục hợp đồng HD-MP-2026-01', p); file('outbounds', o, 'other', 'Phiếu xuất kho ' + no, p + 1); file('outbounds', o, 'commercial', 'Hóa đơn thương mại, phiếu đóng gói CI-MP-0' + (i + 1), p + 2, p + 3);
     file('outbounds', o, 'customs', 'Tờ khai hải quan', p + 4); file('outbounds', o, 'bol', 'Vận đơn BL-MP-0' + (i + 1), last); if (!x.noPhyto) file('outbounds', o, 'phyto', 'Giấy kiểm dịch KD-MP-0' + (i + 1), p + 6);
     file('outbounds', o, 'vat', 'Hóa đơn GTGT ' + x.vat, x.noPhyto ? 77 : p + 7); file('outbounds', o, 'cash', 'Giấy báo có GBC-X0' + (i + 1), x.noPhyto ? 78 : p + 8);
     pay('RECEIPT', 'customer', 'C1', day(n + 5), 18000 * 109145, 'Chuyển khoản', o, 'GBC-X0' + (i + 1));
   }]),
   ...NOI.map(([n, c, q, g, vat, p], i) => [n, 3, () => {
     const d = day(n), no = 'XK00' + (i + 5), o = mk('outbounds', no, d, GD, { outType: 'Sales', customerId: 'C' + c, refNo: '', vatNo: vat, ...(vat && { taxInfo: { vatDate: d } }), dueDate: d, note: '', lines: [{ lineNo: 1, productId: 'P2', qty: q, price: g, unit: 'Kg' }] });
-    file('outbounds', o, 'record', 'Phiếu xuất kho ' + no, p); if (vat) file('outbounds', o, 'vat', 'Hóa đơn GTGT ' + vat, p + 1); pay('RECEIPT', 'customer', 'C' + c, d, q * g, 'Chuyển khoản', o, 'BC-X0' + (i + 5));
+    file('outbounds', o, 'other', 'Phiếu xuất kho ' + no, p); if (vat) file('outbounds', o, 'vat', 'Hóa đơn GTGT ' + vat, p + 1); pay('RECEIPT', 'customer', 'C' + c, d, q * g, 'Chuyển khoản', o, 'BC-X0' + (i + 5));
   }]),
 ];
 jobs.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach((j) => j[2]());

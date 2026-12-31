@@ -1,5 +1,6 @@
 // Đọc một bộ chứng từ từ dữ liệu kho: tóm tắt cho kế toán xem, dấu nhận biết nội dung, và các mục máy tự kiểm. Thuần phép tính, không đụng database.
 import { CAT_LABEL, isBk, isExport as docExport } from '../docreq.js';
+export { CAT_LABEL };
 export const LOAI = { receipts: 'Mua hàng', costs: 'Chi phí mua vào', outbounds: 'Bán hàng' };
 export const SOFT = ['photo', 'delivery']; // thêm ảnh hàng, biên bản giao nhận sau khi đã soát thì không phải soát lại
 const CASH = 5000000; // cùng ngưỡng CASH_LIMIT ở public/app/taxrule.js
