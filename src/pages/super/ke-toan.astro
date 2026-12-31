@@ -1,0 +1,101 @@
+---
+import Base from '../../layouts/Base.astro';
+import SuperTop from '../../components/SuperTop.astro';
+import '../../styles/ketoan-super.css';
+---
+<Base title="Superadmin · Kế toán liên kết">
+  <SuperTop active="ketoan" />
+  <main class="page">
+    <div class="page-h"><div><h1>Kế toán liên kết</h1><p>Tạo đơn vị kế toán, liên kết với doanh nghiệp và chọn những gì áp dụng cho từng doanh nghiệp. Chưa bật thì doanh nghiệp không thấy thay đổi gì.</p></div></div>
+    <div id="off" class="alert bad"></div>
+    <section class="card"><div class="card-h"><h2>Doanh nghiệp</h2><div class="toolbar"><input class="input" id="q" type="search" placeholder="Tìm tên hoặc mã" aria-label="Tìm doanh nghiệp"><button class="btn" id="many" type="button" disabled>Áp dụng cho nhiều</button></div></div><div class="tw"><table class="t"><thead><tr><th><span class="sr">Chọn</span></th><th>Doanh nghiệp</th><th>Đơn vị kế toán</th><th>Đang áp dụng</th><th>Việc soát</th><th></th></tr></thead><tbody id="ten"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody></table></div></section>
+    <section class="card"><div class="card-h"><h2>Đơn vị kế toán</h2><button class="btn p" id="addFirm" type="button">Thêm đơn vị</button></div><div class="tw"><table class="t"><thead><tr><th>Đơn vị</th><th>Tài khoản</th><th>Khách</th><th></th></tr></thead><tbody id="firms"></tbody></table></div></section>
+    <section class="card"><div class="card-h"><h2>Yêu cầu hỗ trợ</h2><small class="muted">Nội dung chỉ mở được khi một bên bấm Nhờ Salefronts xem</small></div><div class="tw"><table class="t"><thead><tr><th>Doanh nghiệp</th><th>Đơn vị kế toán</th><th>Loại</th><th>Trạng thái</th><th></th></tr></thead><tbody id="tickets"></tbody></table></div></section>
+    <section class="card" id="handCard" hidden><div class="card-h"><h2>Đề nghị bàn giao hồ sơ gốc</h2></div><div class="tw"><table class="t"><thead><tr><th>Doanh nghiệp</th><th>Lý do</th><th>Gửi lúc</th><th>Trạng thái</th><th></th></tr></thead><tbody id="hand"></tbody></table></div></section>
+    <section class="card"><div class="card-h"><h2>Nhật ký</h2><small class="muted">200 việc gần nhất</small></div><div class="tw"><table class="t"><thead><tr><th>Lúc</th><th>Người làm</th><th>Việc</th><th>Chi tiết</th></tr></thead><tbody id="log"></tbody></table></div></section>
+    <section class="card card-b" id="mainSw" hidden><h2>Tắt toàn bộ cổng kế toán</h2><p class="muted">Dùng khi có sự cố. Mọi doanh nghiệp trở về như bản chưa có cổng, đơn vị kế toán không xem được chứng từ, dữ liệu vẫn giữ nguyên.</p><button class="btn d" id="sw" type="button"></button></section>
+  </main>
+</Base>
+<script>
+  import { api, esc, fmtTime, genPassword, toast } from '../../lib/client';
+  import { $, fd, field, fm, hop, num, on, pick, post, tick, val } from '../../lib/ketoan/hop';
+  type A = Record<string, any>; let D: A;
+  const rows = (id: string, html: string, n: number, none: string) => { $(id).innerHTML = html || `<tr><td colspan="${n}" class="empty">${none}</td></tr>`; };
+  const linkOf = (t: number) => D.links.find((l: A) => l.tenant_id === t), firm = (id: number) => D.firms.find((f: A) => f.id === id), tenant = (id: number) => D.tenants.find((t: A) => t.id === id);
+  const preset = (c: A) => (Object.values(D.presets) as A[]).find((p) => Object.keys(D.groups).every((k) => p.set[k] === c[k]));
+  const setText = (c: A) => Object.entries(D.groups as A).map(([k, g]) => `${g.l}: ${g.v[c[k]]}`).join('; ');
+  function tenants() {
+    const q = val('q').toLowerCase();
+    rows('ten', D.tenants.filter((t: A) => !q || (t.name + ' ' + t.code).toLowerCase().includes(q)).map((t: A) => { const l = linkOf(t.id), s = l && (D.extra.soat || []).find((x: A) => x.link_id === l.id), p = preset(t.cfg);
+      return `<tr><td><label class="kt-hit"><input type="checkbox" data-pick="${t.id}" aria-label="Chọn ${esc(t.name)}"></label></td><td class="kt-w"><b>${esc(t.name)}</b><br><small class="muted">${esc(t.code)}</small></td>
+        <td class="kt-w">${l ? esc(firm(l.firm_id)?.name) + (l.status === 'Paused' ? '<br><span class="pill warn">Tạm dừng</span>' : t.cfg.kt !== 'bat' ? '<br><span class="pill warn">Chưa bật công tắc</span>' : '') : '<span class="muted">Chưa liên kết</span>'}</td>
+        <td class="kt-w">${p ? `<span class="pill${p === D.presets.giu ? '' : ' ok'}">${esc(p.l)}</span>` : `<small>${esc(setText(t.cfg))}</small>`}${t.cfg.soon ? `<br><small>Từ ${fd(t.cfg.soon.from)}: ${esc(preset(t.cfg.soon.set)?.l || setText(t.cfg.soon.set))}</small>` : ''}${t.cfg.mo ? `<br><small>Đang mở tải đến ${fmtTime(t.cfg.mo)}</small>` : ''}</td>
+        <td>${s ? `${s.kt} chờ kế toán${s.tre ? `, <b class="kt-bad">${s.tre} quá hạn</b>` : ''}<br><small class="muted">${s.dn} chờ doanh nghiệp, ${s.xong} đã soát</small>` : ''}</td>
+        <td class="n"><button class="btn sm" data-a="set" data-id="${t.id}">Thiết lập</button> ${l ? `<button class="btn sm" data-a="link" data-id="${t.id}">Sửa liên kết</button> <button class="btn sm" data-a="pause" data-id="${t.id}">${l.status === 'Paused' ? 'Mở lại' : 'Tạm dừng'}</button> <button class="btn sm d" data-a="end" data-id="${t.id}">Kết thúc</button>` : `<button class="btn sm p" data-a="link" data-id="${t.id}">Liên kết</button>`}${t.canBack ? ` <button class="btn sm" data-a="back" data-id="${t.id}">Trả về trước đó</button>` : ''}</td></tr>`; }).join(''), 6, 'Không có doanh nghiệp nào.');
+    ($('many') as HTMLButtonElement).disabled = true;
+  }
+  async function load() {
+    D = await api('/api/super/ke-toan/tong'); tenants(); $('off').textContent = D.off ? 'Cổng kế toán đang tắt cho mọi doanh nghiệp.' : '';
+    rows('firms', D.firms.map((f: A) => `<tr><td class="kt-w"><b>${esc(f.name)}</b>${f.status === 'Locked' ? ' <span class="pill bad">Đã khóa</span>' : ''}<br><small class="muted">${esc([f.tax && 'MST ' + f.tax, f.phone, f.email].filter(Boolean).join(', '))}</small></td><td class="kt-w">${D.accounts.filter((a: A) => a.firm_id === f.id).map((a: A) => `<div class="kt-acc"><span><b>${esc(a.name)}</b> <small class="muted">${esc(a.email)}</small>${a.status !== 'Active' ? ' <span class="pill bad">Khóa</span>' : a.must_change ? ' <span class="pill warn">Chưa đổi mật khẩu</span>' : ''}</span><span><button class="btn sm" data-a="pw" data-id="${a.id}">Mật khẩu</button> <button class="btn sm" data-a="lock" data-id="${a.id}">${a.status === 'Active' ? 'Khóa' : 'Mở'}</button></span></div>`).join('') || '<span class="muted">Chưa có tài khoản</span>'}</td><td>${D.links.filter((l: A) => l.firm_id === f.id).length}</td><td class="n"><button class="btn sm" data-a="acc" data-id="${f.id}">Thêm tài khoản</button> <button class="btn sm" data-a="firm" data-id="${f.id}">Sửa</button> <button class="btn sm d" data-a="flock" data-id="${f.id}">${f.status === 'Active' ? 'Khóa' : 'Mở lại'}</button></td></tr>`).join(''), 4, 'Chưa có đơn vị kế toán nào. Bấm Thêm đơn vị để bắt đầu.');
+    rows('log', D.log.map((l: A) => `<tr><td class="muted">${fmtTime(l.at)}</td><td>${esc(l.actor.replace(/^super:/, ''))}</td><td>${esc(l.action)}${l.tenant_id ? `<br><small class="muted">${esc(tenant(l.tenant_id)?.name || '')}</small>` : ''}</td><td class="kt-w">${esc(l.detail || '')}</td></tr>`).join(''), 4, 'Chưa có việc nào.');
+    $('mainSw').hidden = !D.can.owner; $('sw').textContent = D.off ? 'Bật lại' : 'Tắt toàn bộ';
+    const TT: A = { ke_toan: 'Chờ kế toán', doanh_nghiep: 'Chờ doanh nghiệp', xong: 'Đã xong' };
+    api<A>('/api/super/ke-toan/yeu-cau').then((r) => rows('tickets', r.items.map((t: A) => `<tr><td class="kt-w">${esc(t.tenant)}</td><td class="kt-w">${esc(t.firm)}</td><td>${esc(t.topic)}${t.urgent ? ' <span class="pill bad">Gấp</span>' : ''}</td><td>${TT[t.status]}${t.status === 'ke_toan' ? `<br><small class="muted">hạn ${fmtTime(t.due_at)}</small>` : ''}</td><td class="n">${t.shared_at ? `<button class="btn sm" data-a="read" data-id="${t.id}">Xem nội dung</button>` : ''}</td></tr>`).join(''), 5, 'Chưa có yêu cầu nào.')).catch(() => { ($('tickets').closest('.card') as HTMLElement).hidden = true; });
+    const HS: A = { cho: '<span class="pill warn">Chờ duyệt</span>', duyet: '<span class="pill ok">Đã duyệt</span>', tu_choi: '<span class="pill">Chưa duyệt</span>' };
+    api<A>('/api/super/ke-toan/ban-giao').then((r) => { $('handCard').hidden = false; rows('hand', r.items.map((h: A) => `<tr><td class="kt-w">${esc(h.tenant)}</td><td class="kt-w">${esc(h.reason)}${h.note ? `<br><small class="muted">${esc(h.note)}</small>` : ''}</td><td>${fmtTime(h.asked_at)}<br><small class="muted">${esc(h.asked_by)}</small></td><td>${HS[h.status] || esc(h.status)}</td><td class="n">${h.status === 'cho' ? `<button class="btn sm p" data-a="hand" data-id="${h.id}">Xử lý</button>` : ''}</td></tr>`).join(''), 5, 'Chưa có đề nghị nào.'); }).catch(() => { /* tài khoản không có quyền xuất dữ liệu: ẩn mục này */ });
+  }
+  const done = (m: string) => async () => { toast(m); await load(); };
+  /* Công tắc: chọn bộ thiết lập, xem trước, rồi mới áp dụng */
+  function setDlg(ids: number[]) {
+    const c = ids.length === 1 ? tenant(ids[0]).cfg : { ...D.presets.giu.set }, cur = Object.entries(D.presets as A).find(([, p]) => p === preset(c)); let seen = '';
+    const d = hop(ids.length === 1 ? 'Thiết lập cho ' + tenant(ids[0]).name : `Áp dụng cho ${ids.length} doanh nghiệp`, `<fieldset class="kt-f"><legend>Bộ thiết lập</legend>${Object.entries(D.presets as A).map(([k, p]) => `<label class="kt-ck"><input type="radio" name="pre" value="${k}"${cur && cur[0] === k ? ' checked' : ''}><span><b>${esc(p.l)}</b><small>${esc(p.d)}</small></span></label>`).join('')}</fieldset>
+      <details><summary>Chỉnh riêng từng mục</summary>${Object.entries(D.groups as A).map(([k, g]) => pick('g_' + k, g.l, Object.entries(g.v) as [string, string][], c[k])).join('')}</details>
+      ${field('from', 'Áp dụng từ ngày', D.today, `type="date" min="${D.today}"`, `Bật thu phí hoặc chỉ xem cho khách đang chạy cần báo trước ${D.notice} ngày.`)}${tick('agree', 'Khách đã đồng ý bằng văn bản cho áp dụng sớm hơn')}<div id="pv" aria-live="polite"></div>`, 'Xem trước', async () => {
+      const body = { tenants: ids, set: Object.fromEntries(Object.keys(D.groups).map((k) => [k, val('g_' + k)])), from: val('from'), consent: on('agree') }, key = JSON.stringify(body);
+      if (seen === key) { await post('cong-tac', body); return; }
+      const r = await post('cong-tac', { ...body, dry: true }), stop = r.items.some((x: A) => x.warn.length);
+      $('pv').innerHTML = r.items.map((x: A) => `<div class="alert ${x.warn.length ? 'bad' : 'info'}"><b>${esc(x.name)}</b><br>${x.diff.map((y: A) => `${esc(y.l)}: ${esc(y.a)} sang <b>${esc(y.b)}</b>`).join('<br>') || 'Không đổi gì.'}${[...x.warn, ...x.info].map((w: string) => '<br>' + esc(w)).join('')}</div>`).join('');
+      if (!stop) { seen = key; d.querySelector('.p')!.textContent = 'Áp dụng từ ' + fd(r.from); } return false;
+    }, done('Đã lưu thiết lập'));
+    d.addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (t.name === 'pre') for (const [k, v] of Object.entries(D.presets[t.value].set)) ($('g_' + k) as HTMLSelectElement).value = v as string; if (t.id.startsWith('g_')) { const s = Object.fromEntries(Object.keys(D.groups).map((k) => [k, val('g_' + k)])), p = preset(s); d.querySelectorAll<HTMLInputElement>('[name=pre]').forEach((r) => { r.checked = D.presets[r.value] === p; }); } seen = ''; $('pv').innerHTML = ''; d.querySelector('.p')!.textContent = 'Xem trước'; });
+  }
+  /* Liên kết, giá và hoa hồng */
+  function linkDlg(tid: number) {
+    const l = linkOf(tid), terms = (D.extra.terms || []).filter((t: A) => l && t.link_id === l.id), t = terms.at(-1), money = D.can.phi, o = D.can.owner, act = D.firms.filter((f: A) => f.status === 'Active'); if (!l && !act.length) { toast('Thêm đơn vị kế toán trước.', true); return; }
+    const chao = (id: number) => (D.extra.prices || {})[id] || {}, f0 = l ? l.firm_id : act[0].id, m = (v: unknown) => (v == null || v === '' ? '' : fm(v));
+    const d = hop((l ? 'Sửa liên kết của ' : 'Liên kết kế toán cho ') + tenant(tid).name, `${l ? `<p><b>${esc(firm(l.firm_id).name)}</b></p>` : pick('firm', 'Đơn vị kế toán', act.map((f: A) => [f.id, f.name]), f0)}
+      <div class="row2">${field('from', 'Soát phiếu từ ngày', l ? l.from_date : D.today.slice(0, 8) + '01', 'type="date"')}${pick('auto', 'Gửi soát', [[1, 'Tự gửi khi ghi sổ'], [0, 'Doanh nghiệp bấm gửi']], l ? l.auto_send : 1)}${field('sla', 'Trả lời yêu cầu thường (giờ làm việc)', l ? l.sla_h : 8, 'type="number" min="1" max="80"')}${field('urg', 'Trả lời yêu cầu gấp (giờ làm việc)', l ? l.urgent_h : 4, 'type="number" min="1" max="40"')}</div>
+      ${money ? `<fieldset class="kt-f"><legend>Phí soát, đồng mỗi bộ</legend><div class="row2">${field('dom', 'Bộ trong nước', m(t ? t.price_dom : chao(f0).dom), 'inputmode="numeric"')}${field('exp', 'Bộ xuất khẩu', m(t ? t.price_exp : chao(f0).exp), 'inputmode="numeric"')}${field('cap', 'Trần mỗi tháng', t ? m(t.cap) : '', 'inputmode="numeric"', 'Để trống nếu không đặt trần')}</div></fieldset>` : ''}
+      ${money && o ? `<fieldset class="kt-f"><legend>Hoa hồng Salefronts, doanh nghiệp không thấy</legend><div class="row2">${pick('ck', 'Cách tính', [['pt', 'Phần trăm phí soát'], ['bo', 'Số tiền mỗi bộ'], ['thang', 'Số tiền mỗi tháng']], t ? t.com_kind : 'pt')}${field('cr', 'Mức', t ? (t.com_kind === 'pt' ? t.com_rate : m(t.com_rate)) : 10, 'inputmode="decimal"')}${field('cm', 'Tối thiểu mỗi bộ (đồng)', t ? m(t.com_min) : 0, 'inputmode="numeric"')}</div>${field('cn', 'Ghi chú', t ? t.note || '' : '', 'maxlength="500"')}</fieldset>` : ''}
+      ${terms.length ? `<p class="muted">Đang áp dụng từ tháng ${terms.at(-1).from_period.split('-').reverse().join('/')}. Đổi giá hoặc hoa hồng thì tính từ tháng sau.</p>` : ''}
+      ${l ? '' : `${tick('ag', 'Tôi đã xem hồ sơ và hai bên đã ký hợp đồng ở ngoài hệ thống')}${tick('co', 'Doanh nghiệp đã đồng ý bằng văn bản cho đơn vị kế toán xem chứng từ')}<p class="muted">Liên kết chỉ có hiệu lực khi công tắc Kế toán liên kết của doanh nghiệp đã bật.</p>`}`, l ? 'Lưu' : 'Tạo liên kết', async () => {
+      const pt = money && o && val('ck') === 'pt', terms = money ? { price_dom: num('dom'), price_exp: num('exp'), cap: num('cap'), ...(o ? { com_kind: val('ck'), com_rate: pt ? val('cr').replace(',', '.') : num('cr'), com_min: num('cm'), note: val('cn') } : {}) } : undefined;
+      await post('lien-ket', { ...(l ? { id: l.id } : { tenant_id: tid, firm_id: +val('firm'), agreed: on('ag'), consent: on('co') }), from_date: val('from'), auto_send: val('auto') === '1', sla_h: val('sla'), urgent_h: val('urg'), ...(terms && { terms }) });
+    }, async () => { await done(l ? 'Đã lưu liên kết' : 'Đã tạo liên kết')(); if (!l && tenant(tid).cfg.kt !== 'bat') setDlg([tid]); });
+    d.querySelector('#firm')?.addEventListener('change', (e) => { const p = chao(+(e.target as HTMLSelectElement).value); if (money) { ($('dom') as HTMLInputElement).value = m(p.dom); ($('exp') as HTMLInputElement).value = m(p.exp); } });
+  }
+  const pwField = () => `<div class="field"><label for="pw">Mật khẩu tạm</label><div class="pw"><input class="input" id="pw" value="${genPassword()}" autocomplete="new-password"><button type="button">Ẩn</button></div><small>Người dùng phải đổi ở lần đăng nhập đầu tại ${esc(location.host)}/ke-toan. Gửi qua kênh an toàn.</small></div>`;
+  function firmDlg(f?: A) { hop(f ? 'Sửa đơn vị kế toán' : 'Thêm đơn vị kế toán', `${field('n', 'Tên đơn vị', f?.name, 'maxlength="160"')}<div class="row2">${field('t', 'Mã số thuế', f?.tax)}${field('p', 'Điện thoại', f?.phone)}</div>${field('e', 'Email liên hệ', f?.email, 'type="email"')}${f ? '' : tick('na', 'Đơn vị này không nhận kiểm toán cho doanh nghiệp liên kết')}`, 'Lưu', () => post('don-vi', { id: f?.id, name: val('n'), tax: val('t'), phone: val('p'), email: val('e'), ...(!f && { noAudit: on('na') }) }), done('Đã lưu đơn vị kế toán')); }
+  $('addFirm').addEventListener('click', () => firmDlg());
+  $('q').addEventListener('input', tenants);
+  const picked = () => [...document.querySelectorAll<HTMLInputElement>('[data-pick]:checked')].map((i) => +i.dataset.pick!);
+  $('ten').addEventListener('change', () => { ($('many') as HTMLButtonElement).disabled = !picked().length; });
+  $('many').addEventListener('click', () => setDlg(picked()));
+  const why = (title: string, text: string, ok: string, body: A) => hop(title, `<p>${text}</p>${field('r', 'Lý do (không bắt buộc)', '', 'maxlength="300"')}`, ok, () => post('lien-ket-trang-thai', { ...body, reason: val('r') }), done('Đã cập nhật liên kết'));
+  document.querySelector('main')!.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-a]'); if (!b) return; const id = +b.dataset.id!, a = b.dataset.a, l = linkOf(id);
+    if (a === 'set') setDlg([id]); if (a === 'link') linkDlg(id); if (a === 'firm') firmDlg(firm(id));
+    if (a === 'pause') why(l.status === 'Paused' ? 'Mở lại liên kết' : 'Tạm dừng liên kết', l.status === 'Paused' ? 'Đơn vị kế toán xem và soát tiếp được ngay.' : 'Đơn vị kế toán mất quyền xem chứng từ ngay. Doanh nghiệp vẫn đọc được các yêu cầu cũ.', l.status === 'Paused' ? 'Mở lại' : 'Tạm dừng', { id: l.id, status: l.status === 'Paused' ? 'Active' : 'Paused' });
+    if (a === 'end') why('Kết thúc liên kết với ' + firm(l.firm_id).name, 'Đơn vị này không còn thấy doanh nghiệp. Không mở lại được, muốn dùng tiếp phải tạo liên kết mới.', 'Kết thúc liên kết', { id: l.id, status: 'Ended' });
+    if (a === 'back') hop('Trả về thiết lập trước đó', `<p>${esc(tenant(id).name)} trở về đúng thiết lập trước lần đổi gần nhất, có hiệu lực ngay.</p>`, 'Trả về', () => post('tra-ve', { tenant: id }), done('Đã trả về'));
+    if (a === 'acc') hop('Thêm tài khoản cho ' + firm(id).name, `${field('n', 'Họ tên', '', 'maxlength="120"')}${field('e', 'Email đăng nhập', '', 'type="email" autocomplete="off"')}${pwField()}`, 'Tạo tài khoản', () => post('tai-khoan', { firm_id: id, name: val('n'), email: val('e'), password: val('pw') }), done('Đã tạo tài khoản'));
+    const acc = D.accounts.find((x: A) => x.id === id);
+    if (a === 'pw') hop('Đặt lại mật khẩu cho ' + acc.name, pwField(), 'Đặt lại', () => post('tai-khoan', { id, password: val('pw') }), done('Đã đặt lại mật khẩu'));
+    if (a === 'lock') { const s = acc.status === 'Active'; hop(s ? 'Khóa tài khoản' : 'Mở tài khoản', `<p>${esc(acc.name)} ${s ? 'bị đăng xuất ngay và không vào được cổng kế toán.' : 'đăng nhập lại được.'}</p>`, s ? 'Khóa' : 'Mở', () => post('tai-khoan', { id, status: s ? 'Locked' : 'Active' }), done('Đã cập nhật')); }
+    if (a === 'flock') { const f = firm(id), s = f.status === 'Active'; hop((s ? 'Khóa ' : 'Mở lại ') + f.name, `<p>${s ? 'Mọi tài khoản của đơn vị bị đăng xuất ngay.' : 'Tài khoản của đơn vị đăng nhập lại được.'}</p>`, s ? 'Khóa đơn vị' : 'Mở lại', () => post('don-vi', { id, status: s ? 'Locked' : 'Active' }), done('Đã cập nhật')); }
+    if (a === 'hand') hop('Xử lý đề nghị bàn giao', `${pick('ok', 'Quyết định', [['1', 'Duyệt, mở tải 72 giờ'], ['', 'Chưa duyệt']], '1')}${field('an', 'Trả lời doanh nghiệp', '', 'maxlength="500"')}`, 'Gửi', () => post('ban-giao', { id, ok: val('ok') === '1', answer: val('an') }), done('Đã xử lý'));
+    if (a === 'read') try { const r = await api<A>('/api/super/ke-toan/yeu-cau/' + id); hop(r.yc.title, `<p class="muted">${esc(r.yc.topic)}. Lần xem này được ghi vào nhật ký.</p>${r.tin.map((m: A) => `<p><b>${esc(m.author)}</b> <small class="muted">${fmtTime(m.created_at)}</small><br>${esc(m.body)}${m.file_name ? '<br><small>Đính kèm: ' + esc(m.file_name) + '</small>' : ''}</p>`).join('')}`, 'Đóng', async () => {}, load); } catch (x) { toast((x as Error).message, true); }
+  });
+  $('sw').addEventListener('click', () => hop(D.off ? 'Bật lại cổng kế toán' : 'Tắt toàn bộ cổng kế toán', `<p>${D.off ? 'Mỗi doanh nghiệp trở lại đúng thiết lập trước khi tắt.' : 'Có hiệu lực ngay với mọi doanh nghiệp. Bật lại được bất cứ lúc nào.'}</p>`, D.off ? 'Bật lại' : 'Tắt toàn bộ', () => post('cau-dao', { off: !D.off }), done('Đã cập nhật')));
+  load().catch((e) => { toast(e.message, true); rows('ten', '', 6, esc(e.message)); });
+</script>

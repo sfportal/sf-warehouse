@@ -593,7 +593,7 @@ let ACCOUNT=null, TENANT=null, VIA_SUPER=null, ACCLOG=[], CAN_EXPORT=false; // C
 async function loadStateFromApi(){ useState(await fetchState()); }
 async function fetchState(){ const j=await sbRpc('mi_get_state',{}); OFFL.keep(j); return j; }
 function useState(j){
-  ACCOUNT=j.account||null; TENANT=j.tenant||null; VIA_SUPER=j.viaSuper||null; VISIT.set(j.superLeft); CAN_EXPORT=j.canExport===true; ACCLOG=Array.isArray(j.accountLog)?j.accountLog:[];
+  ACCOUNT=j.account||null; TENANT=j.tenant||null; VIA_SUPER=j.viaSuper||null; VISIT.set(j.superLeft); CAN_EXPORT=j.canExport===true; window.SF_KT=j.kt||null; ACCLOG=Array.isArray(j.accountLog)?j.accountLog:[];
   if(!j||!j.state) throw new Error('Chưa có dữ liệu trên máy chủ.');
   SCOPE=j.scope||{pay:true}; SYNC.base(j.state); applyState(j.state); SYNC.settle(S); API_REV=j.rev; OFF_AT=0; DATA_AT=Date.now(); FULL_PUT=false; SAVE_BLOCKED=false; SAVE_ERR=''; SAVE_ERR_SHOWN=false;
 }

@@ -5,6 +5,7 @@ import DURIAN from './durian-30d.json';
 import PROD from './durian-prod-30d.json';
 import INPUT from './agri-input-30d.json';
 import KRONGPAC from './htx-krongpac-2026.json';
+import KETOAN from './ke-toan-mo-phong.json';
 import { fetchPack, clearFiles, loadFiles } from './files.js';
 import { ensureState, createSnapshot, gzip, validState } from '../store.js';
 import { INDUSTRIES, industryOf } from '../industry.js';
@@ -14,6 +15,7 @@ export const SAMPLES = {
   'durian-prod-30d': { label: 'HTX thu mua sầu riêng, bóc múi cấp đông xuất khẩu – 30 ngày, có module Sản xuất', state: PROD },
   'agri-input-30d': { label: 'Đại lý phân bón, thuốc BVTV – 30 ngày, hạn dùng, hiện trường', state: INPUT },
   'htx-krongpac-2026': { label: 'HTX sầu riêng tươi, cấp đông, sấy thăng hoa và phân hữu cơ – vụ 01/8 đến 31/12/2026, đủ công nợ, sản xuất, ký số', state: KRONGPAC, files: '/mau/htx-krongpac-2026.bin' },
+  'ke-toan-mo-phong': { label: 'Công ty Mô Phỏng A – 22 bộ chứng từ tháng 12/2026 kèm bản PDF, có sẵn lỗi để tập soát với đơn vị kế toán', state: KETOAN, files: '/mau/ke-toan-mo-phong.bin' },
 };
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$/;

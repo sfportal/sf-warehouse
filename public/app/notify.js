@@ -56,7 +56,7 @@ function closePanel(){ if(!panel) return; panel.remove(); panel=null; document.r
 function outside(e){ if(panel&&!panel.contains(e.target)&&!e.target.closest('.nt-bell')) closePanel(); }
 function markAll(){ if(items.length) localStorage.setItem(key(),String(Math.max(seen(),items[0].id))); refreshBell(); drawPanel(); }
 function openDoc(n){ closePanel(); if(n&&n.id>seen()&&n.id===(items[0]||{}).id) markAll();
-  if(n&&['productions','counts','payments','digest'].includes(n.doc_kind)){ if(['productions','counts'].includes(n.doc_kind)&&!(S[n.doc_kind]||[]).some(x=>x.id===n.doc_id)){ toast((n.doc_no||'Mục này')+' không còn trên hệ thống.',true); return; } go(SF_PUSH.route(n.doc_kind,n.doc_id).slice(2)); return; }
+  if(n&&['productions','counts','payments','digest','ketoan'].includes(n.doc_kind)){ if(['productions','counts'].includes(n.doc_kind)&&!(S[n.doc_kind]||[]).some(x=>x.id===n.doc_id)){ toast((n.doc_no||'Mục này')+' không còn trên hệ thống.',true); return; } go(SF_PUSH.route(n.doc_kind,n.doc_id).slice(2)); return; }
   if(n&&n.doc_kind&&n.doc_id){ const d=(S.docs[n.doc_kind]||[]).find(x=>x.id===n.doc_id); if(d){ ACT.goDoc({a:n.doc_kind,b:n.doc_id}); return; } toast('Phiếu '+(n.doc_no||'')+' không còn trên hệ thống.',true); } }
 document.addEventListener('click',e=>{ const t=e.target.closest('[data-nt],[data-ntall],[data-ntset]'); if(!t) return; e.preventDefault();
   if(t.dataset.ntset){ closePanel(); go('nhac'); return; }

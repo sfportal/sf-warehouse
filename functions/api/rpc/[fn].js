@@ -12,6 +12,7 @@ import { canon, applyPatch, permProblem, stampDocs, stockProblem, viewFor, viewR
 import { notifyEvents, saveNotifications } from '../../_lib/notify.js';
 import { pushEvents } from '../../_lib/push.js';
 import { serverFault } from '../../_lib/syslog.js';
+import { forApp } from '../../_lib/ketoan/cauhinh.js';
 
 const usersView = (users) => (users || []).map((u) => { const c = Object.assign({}, u); delete c.passHash; return c; });
 
@@ -148,7 +149,7 @@ export async function onRequestPost(context) {
         const r = await db.prepare('SELECT id, at, actor, target, action, detail FROM account_log WHERE tenant_id = ? ORDER BY id DESC LIMIT 500').bind(s.tid).all();
         accountLog = r.results || [];
       }
-      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms, tenant: s.tenant, viaSuper: s.viaSuper, superLeft: s.visit ? s.visit.left : 0, canExport: s.canExport, scope: { pay: scope.pay, field: scope.field }, accountLog });
+      return json({ state, rev: cur.rev, account: { email: s.account.email }, perms: s.perms, tenant: s.tenant, viaSuper: s.viaSuper, superLeft: s.visit ? s.visit.left : 0, canExport: s.canExport, scope: { pay: scope.pay, field: scope.field }, accountLog, ...forApp(s) });
     }
 
     if (params.fn === 'mi_patch') {

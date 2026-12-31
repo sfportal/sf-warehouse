@@ -13,6 +13,7 @@ Phần mềm quản lý kho nhiều doanh nghiệp, giá vốn **FIFO** theo LOT
 - **Hồ sơ pháp lý** (mọi ngành): giấy tờ theo doanh nghiệp, sản phẩm, nhà cung cấp, lô, mẻ; chỉ nhắc, không chặn. `public/app/dossier.js`.
 - **Đối soát tháng:** so các cặp số kho, mua, bán, sản xuất và chốt số. `public/app/monthcheck.js`.
 - **Công nợ, thuế, Bảng kê 02, ký số, hồ sơ xuất khẩu, nhập liệu hiện trường trên điện thoại, API và MCP.**
+- **Cổng kế toán liên kết** (mặc định tắt): đơn vị kế toán soát chứng từ ở `/ke-toan`, Superadmin quản lý ở `/super/ke-toan`, `/super/phi`. Cách dùng, tắt khẩn cấp, gỡ từng phần: [`docs/CONG-KE-TOAN.md`](docs/CONG-KE-TOAN.md).
 - **Quản trị:** vai trò và quyền, nhật ký thay đổi, bản lưu dữ liệu, trang Superadmin.
 
 Hướng dẫn cho người dùng ở `/guide`, tài liệu tích hợp ở `/developers`.

@@ -1,0 +1,44 @@
+---
+import Base from '../../layouts/Base.astro';
+import SuperTop from '../../components/SuperTop.astro';
+import '../../styles/ketoan-super.css';
+---
+<Base title="Superadmin · Phí và hoa hồng">
+  <SuperTop active="phi" />
+  <main class="page">
+    <div class="page-h"><div><h1>Phí và hoa hồng</h1><p>Doanh nghiệp trả phí soát cho đơn vị kế toán. Đơn vị kế toán trả hoa hồng cho Salefronts theo bảng kê tháng.</p></div><div class="field"><label for="ky">Tháng</label><input class="input" type="month" id="ky"></div></div>
+    <div class="stats" id="stats"></div>
+    <section class="card"><div class="card-h"><h2>Hoa hồng theo đơn vị kế toán</h2></div><div class="tw"><table class="t"><thead><tr><th>Đơn vị kế toán</th><th>Khách</th><th>Bộ</th><th>Phí soát</th><th>Hoa hồng</th><th></th></tr></thead><tbody id="com"></tbody></table></div></section>
+    <section class="card"><div class="card-h"><h2>Phí phần mềm</h2><small class="muted">Doanh nghiệp đang tính thử hoặc thu phí</small></div><div class="tw"><table class="t"><thead><tr><th>Doanh nghiệp</th><th>Chứng từ</th><th>Mặt hàng</th><th>Tạm tính</th><th></th></tr></thead><tbody id="goi"></tbody></table></div></section>
+    <section class="card"><div class="card-h"><h2>Bảng kê và khoản đã thu</h2></div><div class="tw"><table class="t"><thead><tr><th>Tháng</th><th>Bên trả</th><th>Loại</th><th>Phải trả</th><th>Nội dung chuyển khoản</th><th>Hạn</th><th>Trạng thái</th><th></th></tr></thead><tbody id="st"></tbody></table></div></section>
+  </main>
+</Base>
+<script>
+  import { api, esc, toast } from '../../lib/client';
+  import { $, fd, field, fm, hop, num, post, val } from '../../lib/ketoan/hop';
+  type A = Record<string, any>; let D: A, G: A[] = [];
+  const thang = (k: string) => k.split('-').reverse().join('/'), none = (n: number, t: string) => `<tr><td colspan="${n}" class="empty">${t}</td></tr>`;
+  async function load() {
+    const ky = val('ky'), q = ky ? '?ky=' + ky : ''; [D, G] = await Promise.all([api<A>('/api/super/ke-toan/phi' + q), api<A>('/api/super/ke-toan/goi' + q).then((r) => r.items, () => [])]); ($('ky') as HTMLInputElement).value = D.ky;
+    const s = (m: string, k: string, L: A[] = D.thang) => L.reduce((t, x) => t + x[m][k], 0), owe = D.bangKe.reduce((t: number, x: A) => t + Math.max(0, x.amount - x.paid), 0), late = D.bangKe.filter((x: A) => x.paid < x.amount && x.due_on < D.today).length;
+    $('stats').innerHTML = ([[fm(s('thu', 'hh')) + ' đ', 'hoa hồng tháng này'], [fm(s('tinh', 'hh')) + ' đ', 'hoa hồng tính thử'], [fm(owe) + ' đ', 'còn phải thu'], [String(late), 'bảng kê quá hạn']] as [string, string][]).map(([b, l]) => `<div class="stat"><b>${b}</b><span>${l}</span></div>`).join('');
+    const F = [...new Set(D.thang.map((x: A) => x.firm_id))] as number[];
+    $('com').innerHTML = F.map((f) => { const L = D.thang.filter((x: A) => x.firm_id === f), n = s('thu', 'n', L), closed = D.bangKe.some((b: A) => b.kind === 'hoahong' && b.payer_id === f && b.period === D.ky);
+      return `<tr class="kt-tot"><td class="kt-w"><b>${esc(D.firms[f])}</b></td><td>${L.length}</td><td class="n">${n || s('tinh', 'n', L)}</td><td class="n">${fm(n ? s('thu', 'phi', L) : s('tinh', 'phi', L))}</td><td class="n"><b>${fm(n ? s('thu', 'hh', L) : s('tinh', 'hh', L))}</b></td><td class="n">${closed ? '<span class="pill ok">Đã chốt</span>' : !n ? '<span class="pill">Tính thử</span>' : !D.full ? '' : D.today >= D.chotTu ? `<button class="btn sm p" data-a="chot" data-id="${f}">Chốt bảng kê</button>` : `<small class="muted">Chốt từ ${fd(D.chotTu)}</small>`}</td></tr>`
+        + L.map((x: A) => { const m = x.thu.n ? 'thu' : 'tinh'; return `<tr><td></td><td class="kt-w">${esc(D.tenants[x.tenant_id])}</td><td class="n">${x[m].n}${x[m].xk ? `<br><small class="muted">${x[m].xk} xuất khẩu</small>` : ''}</td><td class="n">${fm(x[m].phi)}</td><td class="n">${fm(x[m].hh)}</td><td class="n"><button class="btn sm" data-a="bo" data-id="${x.link_id}">Từng bộ</button></td></tr>`; }).join(''); }).join('') || none(6, 'Tháng này chưa có bộ nào được soát.');
+    $('goi').innerHTML = G.map((g) => `<tr><td class="kt-w"><b>${esc(g.name)}</b>${g.mode === 'tinh' ? ' <span class="pill">Tính thử, khách không thấy</span>' : ''}</td><td class="n">${g.use.docs} / ${g.plan.docs}</td><td class="n">${g.use.sku} / ${g.plan.sku}</td><td class="n"><b>${fm(g.total)}</b></td><td class="n"><button class="btn sm" data-a="goi" data-id="${g.id}">Sửa gói</button>${g.mode === 'thu' && D.today >= D.chotTu && !D.bangKe.some((b: A) => b.kind === 'phanmem' && b.payer_id === g.id && b.period === D.ky) ? ` <button class="btn sm p" data-a="cgoi" data-id="${g.id}">Chốt bảng kê</button>` : ''}</td></tr>`).join('') || none(5, 'Chưa có doanh nghiệp nào. Phần mềm đang miễn phí cho tất cả.');
+    $('st').innerHTML = D.bangKe.map((b: A) => `<tr><td>${thang(b.period)}</td><td class="kt-w">${esc((b.kind === 'hoahong' ? D.firms : D.tenants)[b.payer_id])}</td><td>${b.kind === 'hoahong' ? 'Hoa hồng' : 'Phần mềm'}</td><td class="n">${fm(b.amount)}</td><td><b>${esc(b.code)}</b></td><td>${fd(b.due_on)}</td><td>${b.paid >= b.amount ? `<span class="pill ok">Đã thu đủ</span>${b.paid > b.amount ? `<br><small>Thừa ${fm(b.paid - b.amount)} đ</small>` : ''}` : `<span class="pill ${b.due_on < D.today ? 'bad' : 'warn'}">Còn ${fm(b.amount - b.paid)} đ</span>`}</td><td class="n">${b.paid < b.amount ? `<button class="btn sm p" data-a="thu" data-id="${b.id}">Ghi đã thu</button>` : ''}</td></tr>`).join('') || none(8, 'Chưa có bảng kê nào.');
+  }
+  const done = (m: string) => async () => { toast(m); await load(); };
+  $('ky').addEventListener('change', () => load().catch((e) => toast(e.message, true)));
+  document.querySelector('main')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-a]'); if (!b) return; const id = +b.dataset.id!, a = b.dataset.a;
+    if (a === 'chot') hop(`Chốt bảng kê ${thang(D.ky)}`, `<p>${esc(D.firms[id])} phải trả <b>${fm(D.thang.filter((x: A) => x.firm_id === id).reduce((t: number, x: A) => t + x.thu.hh, 0))} đ</b>. Chốt rồi thì số liệu tháng này không sửa được nữa.</p>`, 'Chốt bảng kê', () => post('chot', { ky: D.ky, firm: id }), done('Đã chốt bảng kê'));
+    if (a === 'cgoi') hop(`Chốt phí phần mềm ${thang(D.ky)}`, `<p>${esc(D.tenants[id])} phải trả <b>${fm(G.find((g) => g.id === id)!.total)} đ</b>.</p>`, 'Chốt bảng kê', () => post('chot-goi', { ky: D.ky, tenant: id }), done('Đã chốt bảng kê'));
+    if (a === 'thu') { const s = D.bangKe.find((x: A) => x.id === id); hop('Ghi đã thu ' + s.code, `${field('am', 'Số tiền nhận được (đồng)', fm(s.amount - s.paid), 'inputmode="numeric"')}${field('rf', 'Mã giao dịch ngân hàng', '', 'maxlength="80" autocapitalize="characters"', 'Mỗi mã chỉ ghi được một lần, tránh ghi trùng.')}${field('dt', 'Ngày nhận', D.today, `type="date" max="${D.today}"`)}`, 'Ghi đã thu', () => post('thu', { id, amount: num('am'), ref: val('rf'), paid_on: val('dt') }), done('Đã ghi khoản thu')); }
+    if (a === 'goi') { const p = G.find((g) => g.id === id)!.plan; hop('Gói phần mềm của ' + D.tenants[id], `<div class="row2">${field('b', 'Phí tháng (đồng)', fm(p.base), 'inputmode="numeric"')}${field('d', 'Chứng từ đầu ra trong gói', p.docs, 'inputmode="numeric"')}${field('dp', 'Mỗi chứng từ thêm (đồng)', fm(p.doc_price), 'inputmode="numeric"')}${field('k', 'Mặt hàng trong gói', p.sku, 'inputmode="numeric"')}${field('kp', 'Mỗi mặt hàng thêm (đồng)', fm(p.sku_price), 'inputmode="numeric"')}</div>`, 'Lưu gói', () => post('goi', { tenant: id, base: num('b'), docs: num('d'), doc_price: num('dp'), sku: num('k'), sku_price: num('kp') }), done('Đã lưu gói')); }
+    if (a === 'bo') { const x = D.thang.find((t: A) => t.link_id === id), closed = D.bangKe.some((s: A) => s.kind === 'hoahong' && s.payer_id === x.firm_id && s.period === D.ky), live = x.fees.filter((f: A) => !f.void);
+      hop('Từng bộ của ' + D.tenants[x.tenant_id], `<div class="tw kt-sc"><table class="t"><thead><tr><th>Phiếu</th><th>Phí</th><th></th></tr></thead><tbody>${x.fees.map((f: A) => `<tr><td>${esc(f.doc_no)}</td><td class="n">${fm(f.price)}</td><td>${f.void ? 'Đã bỏ: ' + esc(f.void_note) : f.is_export ? 'Xuất khẩu' : ''}</td></tr>`).join('')}</tbody></table></div>${closed || !live.length ? '' : `<fieldset class="kt-f"><legend>Bỏ phí một bộ khi hai bên khiếu nại đúng</legend><div class="field"><label for="fb">Bộ</label><select class="input" id="fb">${live.map((f: A) => `<option value="${f.id}">${esc(f.doc_no)}</option>`).join('')}</select></div>${field('fr', 'Lý do', '', 'maxlength="300"')}</fieldset>`}`, closed || !live.length ? 'Đóng' : 'Bỏ phí bộ này', async () => { if (!closed && live.length) await post('bo-phi', { id: +val('fb'), reason: val('fr') }); }, load); }
+  });
+  load().catch((e) => { toast(e.message, true); $('com').innerHTML = none(6, esc(e.message)); });
+</script>

@@ -1,0 +1,7 @@
+/* Hai trang Superadmin của cổng kế toán */
+.kt-w{white-space:normal;min-width:150px;overflow-wrap:anywhere}.kt-hit{display:grid;place-items:center;min-width:32px;min-height:44px;cursor:pointer}.kt-hit input{width:18px;height:18px}.kt-bad{color:var(--bad)}
+.kt-acc{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;padding:4px 0}.kt-tot td{background:var(--surface-2)}.kt-sc{max-height:240px;overflow:auto;margin-bottom:14px}
+.kt-f{border:1px solid var(--line);border-radius:10px;padding:6px 14px 10px;margin:0 0 14px}.kt-f legend{font-weight:600;padding:0 6px}
+.kt-ck{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;padding:9px 0;cursor:pointer}.kt-ck input{width:18px;height:18px;margin:2px 0 0}.kt-ck small{display:block;color:var(--muted)}
+#ten td.n .btn,#firms td.n .btn{margin:2px 0}#ten td.n,#firms td.n{white-space:normal;min-width:190px}
+dialog details{margin-bottom:14px}dialog summary{cursor:pointer;min-height:36px}#mainSw h2{font-size:16px}

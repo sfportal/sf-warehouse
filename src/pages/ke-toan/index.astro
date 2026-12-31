@@ -1,0 +1,34 @@
+---
+// Bàn làm việc của đơn vị kế toán. Mỗi thẻ là một phần trong src/lib/ketoan, bỏ phần nào thì bỏ khỏi mảng TABS.
+import Base from '../../layouts/Base.astro';
+import Logo from '../../components/Logo.astro';
+import '../../styles/ketoan.css';
+---
+<Base title="Cổng kế toán" appTitle="SF Kế toán">
+  <header class="top"><a href="#viec" class="brand"><Logo /><div><b>Cổng kế toán</b><small id="k-firm"></small></div></a><nav id="k-nav" aria-label="Mục"></nav><span class="sp"></span><div class="who"><span class="txt" id="k-me"></span><button class="btn sm" type="button" id="k-out">Đăng xuất</button></div></header>
+  <main class="k-page" id="k-main" tabindex="-1"><p class="empty">Đang tải…</p></main>
+</Base>
+<script>
+  import { $, call, esc, ME, toast, type Tab } from '../../lib/ketoan/chung';
+  import { viec } from '../../lib/ketoan/viec';
+  import { yeuCau } from '../../lib/ketoan/yeucau';
+  import { khachPhi, bieuPhi } from '../../lib/ketoan/phi';
+  const TABS: Tab[] = [viec, yeuCau, khachPhi, bieuPhi];
+  const main = $('k-main'), at = () => { const [k, a = ''] = location.hash.slice(1).split('/'); return { t: TABS.find((x) => x.key === k) || TABS[0], a }; };
+  function nav() {
+    const { t } = at(), cho = TABS.reduce((s, x) => s + (x.count?.() || 0), 0); document.title = (cho ? `(${cho}) ` : '') + 'Cổng kế toán · Salefronts';
+    $('k-nav').innerHTML = TABS.map((x) => `<a href="#${x.key}" class="${x === t ? 'on' : ''}"${x === t ? ' aria-current="page"' : ''}>${x.label}${x.count?.() ? ` <span class="k-n">${x.count()}</span>` : ''}</a>`).join('');
+  }
+  let lan = 0;
+  async function route() { const n = ++lan, { t, a } = at(); try { await t.show(main, a); } catch (e) { if (n !== lan) return; main.innerHTML = `<div class="alert bad" role="alert">${esc((e as Error).message)}</div><button class="btn" type="button">Thử lại</button>`; main.querySelector('button')?.addEventListener('click', route, { once: true }); } nav(); }
+  const tick = () => { if (!document.hidden) void Promise.all(TABS.map((t) => t.poll?.())).then(nav).catch(() => { /* mạng chập chờn: lần sau thử lại */ }); };
+  $('k-out').addEventListener('click', async () => { await call('logout', {}).catch(() => {}); location.href = '/ke-toan/login'; });
+  void (async () => {
+    try {
+      const { me, links } = await call('toi'); if (me.mustChange) { location.href = '/ke-toan/login?doi=1'; return; }
+      Object.assign(ME, { name: me.name, email: me.email, firm: me.firm, links }); $('k-firm').textContent = me.firm; $('k-me').textContent = me.name;
+      window.addEventListener('hashchange', route); await route(); await yeuCau.poll?.(); nav();
+      setInterval(tick, 60000); document.addEventListener('visibilitychange', tick);
+    } catch (e) { toast((e as Error).message, true); }
+  })();
+</script>

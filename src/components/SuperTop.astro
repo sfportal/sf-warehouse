@@ -1,10 +1,12 @@
 ---
 // Thanh trên cùng của khu vực Superadmin. Mục nào tài khoản không có quyền thì không hiện (máy chủ vẫn kiểm tra riêng).
 import Logo from './Logo.astro';
-interface Props { active: 'tenants' | 'staff' | 'system' | 'help' | 'guide' | 'roadmap' | 'security' }
+interface Props { active: 'tenants' | 'staff' | 'system' | 'help' | 'guide' | 'roadmap' | 'security' | 'ketoan' | 'phi' }
 const { active } = Astro.props;
 const nav = [
   { href: '/super', label: 'Doanh nghiệp', key: 'tenants' },
+  { href: '/super/ke-toan', label: 'Kế toán liên kết', key: 'ketoan', need: 'ketoan' },
+  { href: '/super/phi', label: 'Phí và hoa hồng', key: 'phi', need: 'phi' },
   { href: '/super/staff', label: 'Nhân sự & quyền', key: 'staff', need: 'owner' },
   { href: '/super/system', label: 'Hệ thống & phiên bản', key: 'system', need: 'system' },
   { href: '/super/huong-dan', label: 'Hướng dẫn sử dụng', key: 'help' },

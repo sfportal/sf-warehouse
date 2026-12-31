@@ -21,6 +21,7 @@ import {
   sha256, toHex, b64ToBytes, bytesToB64, hasSignature,
 } from '../../_lib/kyso/pades.js';
 import { PDFDocument } from 'pdf-lib';
+import { fileGate } from '../../_lib/ketoan/tep.js';
 
 const MAX_PDF = 25 * 1024 * 1024;
 const canWrite = (s) => s.perms.includes('*') || s.perms.some((p) => p !== 'audit');
@@ -183,6 +184,7 @@ on('GET', '/docs/:id', async ({ env, s, p }) => {
 });
 
 on('GET', '/docs/:id/file', async ({ req, env, s, p, url }) => {
+  const no = await fileGate({ request: req, env, data: { session: s } }); if (no) return no; // doanh nghiệp đang ở chế độ tệp chỉ xem
   const d = await loadDoc(env, s, p.id);
   const v = url.searchParams.get('v') === 'signed' ? 'signed' : 'original';
   const key = v === 'signed' ? d.signed_key : d.original_key;
