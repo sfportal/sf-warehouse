@@ -19,7 +19,7 @@ import '../../styles/ketoan-super.css';
   type A = Record<string, any>; let D: A, G: A[] = [];
   const thang = (k: string) => k.split('-').reverse().join('/'), none = (n: number, t: string) => `<tr><td colspan="${n}" class="empty">${t}</td></tr>`;
   async function load() {
-    const ky = val('ky'), q = ky ? '?ky=' + ky : ''; [D, G] = await Promise.all([api<A>('/api/super/ke-toan/phi' + q), api<A>('/api/super/ke-toan/goi' + q).then((r) => r.items)]); ($('ky') as HTMLInputElement).value = D.ky;
+    const ky = val('ky'), q = ky ? '?ky=' + ky : ''; [D, G] = await Promise.all([api<A>('/api/super/ke-toan/phi' + q), api<A>('/api/super/ke-toan/goi' + q).then((r) => r.items, () => [])]); ($('ky') as HTMLInputElement).value = D.ky;
     const s = (m: string, k: string, L: A[] = D.thang) => L.reduce((t, x) => t + x[m][k], 0), owe = D.bangKe.reduce((t: number, x: A) => t + Math.max(0, x.amount - x.paid), 0), late = D.bangKe.filter((x: A) => x.paid < x.amount && x.due_on < D.today).length;
     $('stats').innerHTML = ([[fm(s('thu', 'hh')) + ' đ', 'hoa hồng tháng này'], [fm(s('tinh', 'hh')) + ' đ', 'hoa hồng tính thử'], [fm(owe) + ' đ', 'còn phải thu'], [String(late), 'bảng kê quá hạn']] as [string, string][]).map(([b, l]) => `<div class="stat"><b>${b}</b><span>${l}</span></div>`).join('');
     const F = [...new Set(D.thang.map((x: A) => x.firm_id))] as number[];

@@ -56,15 +56,15 @@ const jobs = [
 ];
 jobs.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach((j) => j[2]());
 
-const s = structuredClone(SEED);
+let s = structuredClone(SEED);
 for (const k of ['categories', 'products', 'warehouses', 'suppliers', 'customers', 'locations', 'audit', 'recalcLogs', 'users']) s[k] = [];
 const P = (id, code, name, spec) => ({ id, code, name, unit: 'Kg', altUnit: '', altFactor: '', category: 'Sầu riêng', vat: '0%', kind: '', spec, alias: '', status: 'Active', minStock: 0, trackLot: true, trackFifo: true, weightKg: 1, weightVal: 1, weightUnit: 'Kg', defSupplier: '', createdAt: at(day(1), '01:00'), createdBy: GD });
-Object.assign(s, { categories: ['Sầu riêng'], products: [P('P1', 'SR-A', 'Sầu riêng tươi loại A', 'Hàng xuất khẩu'), P('P2', 'SR-B', 'Sầu riêng tươi hàng dạt', 'Bán chế biến')], suppliers, customers, docs, payments, derived: {},
+s = { ...s, categories: ['Sầu riêng'], products: [P('P1', 'SR-A', 'Sầu riêng tươi loại A', 'Hàng xuất khẩu'), P('P2', 'SR-B', 'Sầu riêng tươi hàng dạt', 'Bán chế biến')], suppliers, customers, docs, payments, derived: {},
   warehouses: [{ id: 'W1', code: 'KHO-MP', name: 'Kho sơ chế Mô Phỏng', status: 'Active', manager: TK, location: 'Thôn 1, xã Mô Phỏng, tỉnh Đắk Lắk' }],
   locations: ['Kho mát', 'Khu hàng dạt'].map((n, i) => ({ id: 'LOC' + (i + 1), code: n, name: n, zone: n, status: 'Active', createdBy: GD, warehouseId: 'W1' })),
   users: [['U1', GD, 'Giám đốc', 'Quản trị viên'], ['U2', KT, 'Kế toán', 'Kế toán'], ['U3', TK, 'Thủ kho', 'Thủ kho']].map(([id, name, title, role]) => ({ id, name, title, role, status: 'Active' })),
   meta: { seq, counters: { receipts: docs.receipts.length, costs: docs.costs.length, outbounds: docs.outbounds.length }, idn: 0, sampleEnd: '2026-12-31', keepDates: true },
-  settings: { ...s.settings, company: 'Công ty TNHH Nông sản Mô Phỏng A', bizType: 'fresh', orgType: 'company', industries: ['durian-cn', 'domestic-fresh'], requireApproval: true, requireLocation: false, printInfo: { name: 'CÔNG TY TNHH NÔNG SẢN MÔ PHỎNG A', tax: '0000000001', phone: '', address: 'Thôn 1, xã Mô Phỏng, tỉnh Đắk Lắk', director: GD, accountant: KT } } });
+  settings: { ...s.settings, company: 'Công ty TNHH Nông sản Mô Phỏng A', bizType: 'fresh', orgType: 'company', industries: ['durian-cn', 'domestic-fresh'], requireApproval: true, requireLocation: false, printInfo: { name: 'CÔNG TY TNHH NÔNG SẢN MÔ PHỎNG A', tax: '0000000001', phone: '', address: 'Thôn 1, xã Mô Phỏng, tỉnh Đắk Lắk', director: GD, accountant: KT } } };
 delete s.currentUser;
 export { s as S, files };
 

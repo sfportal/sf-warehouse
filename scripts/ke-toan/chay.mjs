@@ -98,6 +98,7 @@ try {
   ok('mở thẳng địa chỉ tệp bị từ chối', await chu.evaluate((id) => { const x = new XMLHttpRequest(); x.open('GET', id, false); x.send(); return x.status; }, fid), 403);
   ok('xem trong phần mềm vẫn được', await chu.evaluate(async (id) => (await fetch(id)).status, fid), 200);
   await chu.evaluate((id) => FV.open([{ url: id, name: 'giay.pdf', mime: 'application/pdf' }], 0), fid); await chu.locator('.fv').waitFor(); await chu.waitForFunction(() => document.querySelector('.fv canvas')?.width); await shot(chu, 'dn-xem-tep-390'); ok('khung xem không có nút tải', await chu.evaluate(() => { const b = document.querySelector('[data-fvk=dl]'); return !b || getComputedStyle(b).display === 'none'; }));
+  ok('gói zip và nút tải lẻ cũng bị khóa', await chu.evaluate(async () => { DOC_ZIP({ file: 'x', files: [] }); return FV.save({ id: 1, name: 'x' }).then(() => 'tải được', () => 'khóa'); }), 'khóa');
 
   console.log('\n8. Superadmin tạm dừng, tắt toàn bộ');
   const l = (await req('/api/super/ke-toan/tong', null, root, 'GET')).j.links[0]; await req('/api/super/ke-toan/lien-ket-trang-thai', { id: l.id, status: 'Paused' }, root); await kt.goto('about:blank'); await kt.goto(site + '/ke-toan#viec'); await kt.locator('.empty').first().waitFor(); ok('tạm dừng: kế toán không còn thấy bộ nào', await kt.locator('.k-row').count(), 0);

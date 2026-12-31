@@ -3,6 +3,15 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.54.0',
+    date: '2026-12-31',
+    title: 'Superadmin: cổng cho đơn vị kế toán liên kết, mặc định tắt',
+    changes: [
+      'Khu vực Superadmin có thêm mục Kế toán liên kết và Phí và hoa hồng. Mọi doanh nghiệp đang dùng giữ nguyên màn hình, quyền và dữ liệu, chỉ thay đổi khi Superadmin bật riêng theo thỏa thuận.',
+      'Có thêm bộ dữ liệu mẫu 22 bộ chứng từ kèm bản PDF để tập soát chứng từ.',
+    ],
+  },
+  {
     version: '2.53.0',
     date: '2026-12-31',
     title: 'Phiếu xét nghiệm, bộ giấy gửi khách, bỏ giấy phân bón không còn cần',

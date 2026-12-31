@@ -10,13 +10,13 @@ import goi from './goi.js';   // cần phi.js
 import tep from './tep.js';
 
 export const PHAN = [nen, soat, yeucau, phi, goi, tep];
-const table = (side) => Object.assign(Object.create(null), ...PHAN.map((p) => p[side] || {}));
+const table = (side) => new Map(PHAN.flatMap((p) => Object.entries(p[side] || {})));
 
 /** Hàm xử lý chung cho /api/.../[[path]].js. */
 export function serve(side) {
   const T = table(side);
   const run = handle(async (context) => {
-    const { request, env, params, data } = context, [name = '', arg] = [].concat(params.path || []), m = request.method, fn = T[m + ' ' + name];
+    const { request, env, params, data } = context, [name = '', arg] = [].concat(params.path || []), m = request.method, fn = T.get(m + ' ' + name);
     if (!fn) return fail(404, 'Không có API này.');
     const me = side === 'super' ? data.superSession && data.superSession.account : side === 'firm' ? data.firm : data.session;
     if (!me) return fail(401, 'Cần đăng nhập.');

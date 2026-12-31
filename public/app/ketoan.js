@@ -3,19 +3,20 @@
  * Kết quả soát là khuyến nghị: không khóa nút ghi sổ, xuất hàng hay chi tiền. Bỏ tính năng: xem docs/CONG-KE-TOAN.md. */
 (function(){
 const KINDS={receipts:'Phiếu nhập',costs:'Chi phí mua vào',outbounds:'Phiếu xuất'}, API='/api/kt/';
-const M={on:null,toi:null,soat:null,yc:null,tin:{},phi:null,goi:null,ban:null,err:{},busy:{}}, F={}; // F: nội dung đang gõ, vẽ lại màn hình không mất
+const M={no:{},toi:null,soat:null,yc:null,tin:{},phi:null,goi:null,ban:null,err:{},busy:{}}, F={}; // F: nội dung đang gõ, vẽ lại màn hình không mất
 const on=()=>window.SF_KT||null, link=()=>on()&&on().lk&&M.toi&&M.toi.link, writes=()=>!VIA_SUPER&&['settings','approve','post','debt'].some(can);
 async function call(name,body){
   const form=body instanceof FormData, r=await fetch(API+name,{method:body?'POST':'GET',credentials:'same-origin',headers:{...(body&&!form&&{'Content-Type':'application/json'}),'X-SF-Tenant':encodeURIComponent(TENANT.code)},body:form?body:body&&JSON.stringify(body)}), j=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.message||'Không gửi được, thử lại sau ('+r.status+').'); return j;
+  if(!r.ok) throw Object.assign(new Error(j.message||'Không gửi được, thử lại sau ('+r.status+').'),{goBo:j.message==='Không có API này.'}); return j;
 }
 /* Tải một phần rồi vẽ lại. Không gọi trùng khi đang tải. */
-function get(k,url,put){ if(M.busy[k]) return M.busy[k]; return M.busy[k]=call(url).then(j=>{ put(j); delete M.err[k]; },e=>{ M.err[k]=e.message; }).finally(()=>{ delete M.busy[k]; if(ROUTE[0]==='ketoan'||ROUTE[0]==='doc'||k==='toi') render(); }); }
+function get(k,url,put){ if(M.busy[k]) return M.busy[k]; return M.busy[k]=call(url).then(j=>{ put(j); delete M.err[k]; },e=>{ M.err[k]=e.message; M.no[k]=e.goBo; }).finally(()=>{ delete M.busy[k]; if(ROUTE[0]==='ketoan'||ROUTE[0]==='doc'||k==='toi') render(); }); }
 const L={ toi:()=>get('toi','toi',j=>{ M.toi=j; menu(); }), soat:()=>get('soat','soat',j=>{ M.soat=j; }), yc:()=>get('yc','yeu-cau',j=>{ M.yc=j; }), tin:id=>get('tin'+id,'yeu-cau/'+encodeURIComponent(id),j=>{ M.tin[id]=j; }), phi:()=>get('phi','phi',j=>{ M.phi=j; }), goi:()=>get('goi','goi',j=>{ M.goi=j; }), ban:()=>get('ban','ban-giao',j=>{ M.ban=j; }) };
-const need=(k,has)=>{ if(!has&&!M.err[k]&&!M.busy[k]) (k.startsWith('tin')?L.tin(k.slice(3)):L[k]()); return has?'':M.err[k]?'<div class="alert bad"><div>'+esc(M.err[k])+' '+lk('ktTai',k,'','Thử lại')+'</div></div>':'<div class="empty">Đang tải…</div>'; };
+const LOAD=new Map(Object.entries(L));
+const need=(k,has)=>{ if(!has&&!M.err[k]&&!M.busy[k]) (k.startsWith('tin')?L.tin(k.slice(3)):LOAD.get(k)()); return has?'':M.err[k]?'<div class="alert bad"><div>'+esc(M.err[k])+' '+lk('ktTai',k,'','Thử lại')+'</div></div>':'<div class="empty">Đang tải…</div>'; };
 /* Gửi một việc: khóa nút trong lúc chờ, lỗi thì giữ nguyên nội dung đã nhập. */
 async function send(b,fn,ok){ if(b&&b.disabled) return; if(b){ b.disabled=true; b.setAttribute('aria-busy','true'); } try{ const j=await fn(); if(ok) toast(typeof ok==='function'?ok(j):ok); return j; }catch(e){ toast(e.message,true); return null; }finally{ if(b){ b.disabled=false; b.removeAttribute('aria-busy'); } } }
-const reload=(...k)=>Promise.all([...k,'toi'].map(x=>L[x]()));
+const reload=(...k)=>Promise.all([...k,'toi'].map(x=>LOAD.get(x)()));
 
 /* ---- Bật, tắt theo thiết lập của máy chủ ---- */
 const N1=['ketoan','Kế toán soát','check'], N2=['ketoan/yc','Yêu cầu hỗ trợ','bell'];
@@ -23,9 +24,9 @@ ALIAS['ketoan/yc']='ketoan/yc';
 function menu(){
   const g=NAV.find(x=>x.i.some(y=>y[0]==='tax')), l=link(), d=(M.toi||{}).dem||{}; if(!g) return;
   N1[1]='Kế toán soát'+(d.viec?' ('+d.viec+')':''); N2[1]='Yêu cầu hỗ trợ'+(d.yc?' ('+d.yc+')':'');
-  g.i=g.i.filter(x=>x!==N1&&x!==N2); if(l) g.i.push(N1,N2);
+  g.i=g.i.filter(x=>x!==N1&&x!==N2); if(l) g.i.push(N1,...('yc' in d?[N2]:[]));
 }
-const _nav=navHtml; navHtml=function(){ const h=_nav.apply(this,arguments), g=link()&&NAV_SEEN.find(x=>x.i.includes(N1)); if(g) g.i=[g.i[0],N1,N2,...g.i.slice(1).filter(x=>x!==N1&&x!==N2)]; return h; };
+const _nav=navHtml; navHtml=function(){ const h=_nav.apply(this,arguments), g=link()&&NAV_SEEN.find(x=>x.i.includes(N1)); if(g) g.i=[g.i[0],...[N1,N2].filter(x=>g.i.includes(x)),...g.i.slice(1).filter(x=>x!==N1&&x!==N2)]; return h; };
 const _acct=accountMenuHtml; accountMenuHtml=function(u){ const h=_acct(u); return on()&&SCOPE.pay?h.replace('<a role="menuitem" href="/versions">','<a role="menuitem" href="/#/ketoan/goi">Gói và phí</a>$&'):h; };
 let was='';
 const _render=render; render=function(){ const c=on(), s=JSON.stringify(c); if(s!==was){ was=s; M.toi=null; menu(); lock(c&&c.xem); if(c&&c.lk&&SCOPE.pay&&!OFF_AT) L.toi(); } return _render.apply(this,arguments); };
@@ -34,6 +35,8 @@ const _view=view; view=function(r){ if(r[0]!=='ketoan') return _view(r); if(!on(
 /* ---- Tệp chỉ xem: bỏ nút tải, đóng dấu người xem. Máy chủ là nơi chặn thật. ---- */
 const _fetch=window.fetch; let locked=false;
 window.fetch=function(u,o){ return locked&&typeof u==='string'&&/^\/api\/(files\/|kyso\/docs\/[^/]+\/file)/.test(u)?_fetch.call(this,u,{...o,headers:{...(o||{}).headers,'X-SF-Xem':'1'}}):_fetch.apply(this,arguments); };
+const GOC='Tệp gốc chỉ xem trong phần mềm. Chủ doanh nghiệp xin bàn giao ở mục Gói và phí.', _zip=window.DOC_ZIP, _save=FV.save;
+window.DOC_ZIP=function(){ return locked?toast(GOC,true):_zip.apply(this,arguments); }; FV.save=f=>locked?Promise.reject(new Error(GOC)):_save(f);
 function lock(yes){ locked=!!yes; document.documentElement.classList.toggle('kt-xem',locked); let s=document.getElementById('kt-dau'); if(!locked){ if(s) s.remove(); return; }
   if(!s){ s=document.createElement('style'); s.id='kt-dau'; document.head.appendChild(s); }
   s.textContent='.fv::after{content:'+JSON.stringify([(TENANT||{}).name,(ACCOUNT||{}).email,new Date().toLocaleDateString('vi-VN'),'chỉ xem trong phần mềm'].filter(Boolean).join(' · '))+'}'; }
@@ -61,9 +64,10 @@ function vSoat(){
     +(items.length?'<div class="tw panel"><table class="t"><thead><tr><th>Phiếu</th><th>Ngày</th><th>Đối tác</th><th class="n">Tổng tiền</th><th>'+(tab==='da_soat'?'Đã soát lúc':'Hạn')+'</th><th>Trạng thái</th></tr></thead><tbody>'
       +items.slice(0,more).map(r=>'<tr><td>'+go1(r.doc_kind,r.doc_id,r.doc_no)+'</td><td>'+fd(r.doc_date)+'</td><td>'+esc(r.party)+'</td><td class="n">'+fm(r.amount)+'</td><td>'+(tab==='da_soat'?esc(when(r.approved_at)):due(r.due_at))+(REDO[r.redo]?'<div class="hint">'+REDO[r.redo]+'</div>':'')+'</td><td>'+stPill(r)+'</td></tr>').join('')+'</tbody></table></div>'+(items.length>more?'<p>'+btn('ktThem','','Xem thêm '+(items.length-more)+' phiếu')+'</p>':''):empty('Không có bộ nào ở mục này',''));
 }
+const hoi=(k,id,c)=>'yc' in M.toi.dem?btn('ktHoi',k,'Hỏi kế toán',c,id):'';
 function task(n,r){
   return '<div class="kt-v">'+'<div class="kt-r">'+(n.level==='nen'?'<span class="pill mute">Nên sửa</span>':due(n.due_at))+go1(r.doc_kind,r.doc_id,r.doc_no)+'<span class="hint">'+esc(r.party)+', '+fm(r.amount)+' đ</span></div><p>'+esc(n.body)+'</p>'
-    +(writes()?'<div class="kt-r"><label class="btn p kt-up">'+ico('upload')+'Bổ sung giấy<input type="file" accept="image/*,application/pdf" multiple data-ktup="'+n.id+'"></label>'+btn('ktTra',n.id,F.open===n.id?'Đóng':'Trả lời')+btn('ktHoi',r.doc_kind,'Hỏi kế toán','ghost',r.doc_id)+'</div>'
+    +(writes()?'<div class="kt-r"><label class="btn p kt-up">'+ico('upload')+'Bổ sung giấy<input type="file" accept="image/*,application/pdf" multiple data-ktup="'+n.id+'"></label>'+btn('ktTra',n.id,F.open===n.id?'Đóng':'Trả lời')+hoi(r.doc_kind,r.doc_id,'ghost')+'</div>'
       +(F.open===n.id?ta('tl'+n.id,'Đã xử lý thế nào, hoặc vì sao không sửa được',{max:1000})+btn('ktTraGui',n.id,'Gửi trả lời','p'):''):'')+'</div>';
 }
 const reviewOf=(kind,id)=>M.soat&&M.soat.items.find(r=>r.doc_kind===kind&&r.doc_id===id);
@@ -76,7 +80,7 @@ const _vDoc=vDoc; vDoc=function(kind,k2){
   if(!M.soat){ if(!M.err.soat&&!M.busy.soat) L.soat(); return h; }
   const r=reviewOf(kind,d.id), pre=d.status!=='POSTED'; if(!r&&(!sendable(kind,d)||!writes()||M.soat.stop)) return h;
   const notes=r?M.soat.notes.filter(n=>n.review_id===r.id&&n.status==='mo'):[];
-  return '<div class="panel kt-strip"><div class="pb"><div class="kt-r"><b>Kế toán soát</b>'+(r?stPill(r)+(r.status!=='da_soat'?due(r.due_at):'<span class="hint">'+esc(when(r.approved_at))+'</span>')+(REDO[r.redo]?'<span class="hint">'+REDO[r.redo]+'</span>':'')+(r.status==='ke_toan'&&r.flow==='truoc'&&writes()?btn('ktXe',kind,'Đổi giờ xe chạy','sm',d.id):'')+(r.status==='ke_toan'&&!r.first_at&&writes()?btn('ktRut',r.id,'Rút lại','sm'):'')+btn('ktHoi',kind,'Hỏi kế toán','sm',d.id)
+  return '<div class="panel kt-strip"><div class="pb"><div class="kt-r"><b>Kế toán soát</b>'+(r?stPill(r)+(r.status!=='da_soat'?due(r.due_at):'<span class="hint">'+esc(when(r.approved_at))+'</span>')+(REDO[r.redo]?'<span class="hint">'+REDO[r.redo]+'</span>':'')+(r.status==='ke_toan'&&r.flow==='truoc'&&writes()?btn('ktXe',kind,'Đổi giờ xe chạy','sm',d.id):'')+(r.status==='ke_toan'&&!r.first_at&&writes()?btn('ktRut',r.id,'Rút lại','sm'):'')+hoi(kind,d.id,'sm')
     :'<span class="hint">'+(pre?'Gửi soát trước giờ xe chạy để kịp sửa giấy.':'Phiếu này chưa gửi soát.')+'</span>'+btn(pre&&kind==='outbounds'?'ktXe':'ktGui',kind,'Gửi soát','sm p',d.id))+'</div>'+notes.map(n=>task(n,r)).join('')+'</div></div>'+h;
 };
 async function gui(docs,depart){ const j=await call('gui',{docs,depart}); await reload('soat'); return (j.sent?'Đã gửi '+j.sent+' phiếu cho kế toán':'Phiếu đã gửi từ trước')+(j.skip.length?'. Không gửi: '+j.skip.join('; '):''); }
@@ -118,8 +122,8 @@ document.addEventListener('input',e=>{ const k=e.target.dataset&&e.target.datase
 const thang=ky=>ky.slice(5)+'/'+ky.slice(0,4);
 function vGoi(){
   const c=on(); let h=head('Gói và phí','Những gì đang áp dụng cho doanh nghiệp của bạn.')+soonHtml(); if(!SCOPE.pay) return empty('Vai trò của bạn không xem được gói và phí','');
-  const w=need('goi',M.goi); h+='<div class="panel"><div class="ph"><h2>Phần mềm</h2></div><div class="pb">'+(w||(M.goi.mode!=='thu'?'<p>Đang miễn phí.</p>':goiHtml(M.goi)))+'</div></div>';
-  if(link()){ const w2=need('phi',M.phi), p=M.phi, L=p?p.fees.filter(f=>f.mode===p.mode):[]; h+='<div class="panel mt"><div class="ph"><h2>Phí soát chứng từ</h2></div><div class="pb">'+(w2||(p.mode==='mien'?'<p>Đang miễn phí.</p>':'<p>'+(p.mode==='tinh'?'<b>Tính thử tháng '+thang(p.ky)+': '+fm(p.sum)+' đ.</b> Chưa phải trả khoản nào.':'<b>Tạm tính tháng '+thang(p.ky)+': '+fm(p.sum)+' đ</b>, trả cho '+esc(p.firm)+'.')+'</p><p class="hint">Mỗi bộ tính một lần khi kế toán bấm Đã soát lần đầu. Hỏi đáp, soát lại không tính thêm.</p><dl class="kv"><dt>Bộ trong nước</dt><dd>'+(p.price_dom==null?'Chưa đặt giá':fm(p.price_dom)+' đ')+'</dd><dt>Bộ xuất khẩu</dt><dd>'+(p.price_exp==null?'Chưa đặt giá':fm(p.price_exp)+' đ')+'</dd><dt>Trần mỗi tháng</dt><dd>'+(p.cap==null?'Không đặt trần':fm(p.cap)+' đ')+'</dd></dl>'
+  const w=need('goi',M.goi); if(!M.no.goi) h+='<div class="panel"><div class="ph"><h2>Phần mềm</h2></div><div class="pb">'+(w||(M.goi.mode!=='thu'?'<p>Đang miễn phí.</p>':goiHtml(M.goi)))+'</div></div>';
+  if(link()&&!M.no.phi){ const w2=need('phi',M.phi), p=M.phi, L=p?p.fees.filter(f=>f.mode===p.mode):[]; h+='<div class="panel mt"><div class="ph"><h2>Phí soát chứng từ</h2></div><div class="pb">'+(w2||(p.mode==='mien'?'<p>Đang miễn phí.</p>':'<p>'+(p.mode==='tinh'?'<b>Tính thử tháng '+thang(p.ky)+': '+fm(p.sum)+' đ.</b> Chưa phải trả khoản nào.':'<b>Tạm tính tháng '+thang(p.ky)+': '+fm(p.sum)+' đ</b>, trả cho '+esc(p.firm)+'.')+'</p><p class="hint">Mỗi bộ tính một lần khi kế toán bấm Đã soát lần đầu. Hỏi đáp, soát lại không tính thêm.</p><dl class="kv"><dt>Bộ trong nước</dt><dd>'+(p.price_dom==null?'Chưa đặt giá':fm(p.price_dom)+' đ')+'</dd><dt>Bộ xuất khẩu</dt><dd>'+(p.price_exp==null?'Chưa đặt giá':fm(p.price_exp)+' đ')+'</dd><dt>Trần mỗi tháng</dt><dd>'+(p.cap==null?'Không đặt trần':fm(p.cap)+' đ')+'</dd></dl>'
       +(L.length?'<details class="mt"><summary>'+L.length+' bộ đã tính trong tháng</summary><div class="tw"><table class="t"><thead><tr><th>Phiếu</th><th>Loại</th><th class="n">Phí</th></tr></thead><tbody>'+L.map(f=>'<tr><td>'+esc(f.doc_no)+'</td><td>'+(f.is_export?'Xuất khẩu':'Trong nước')+'</td><td class="n">'+(f.void?'Đã bỏ':fm(f.price))+'</td></tr>').join('')+'</tbody></table></div></details>':'')))+'</div></div>'; }
   if(c.tep==='xem'){ const ky=F.ky||todayISO().slice(0,7); h+='<div class="panel mt"><div class="ph"><h2>Xuất bảng cơ bản</h2></div><div class="pb"><p class="hint">Một tháng, năm cột: ngày, số phiếu, loại phiếu, đối tác, tổng tiền.</p><div class="kt-r"><div class="f"><label for="kt-ky">Tháng</label><input id="kt-ky" type="month" data-kt="ky" value="'+esc(ky)+'" max="'+todayISO().slice(0,7)+'"></div>'+btn('ktXuat','xlsx','Tải Excel','p')+btn('ktXuat','csv','Tải CSV')+'</div></div></div>'+banHtml(); }
   return h;

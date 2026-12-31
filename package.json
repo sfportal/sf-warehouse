@@ -9,7 +9,7 @@
     "astro": "astro",
     "db:migrate:local": "wrangler d1 migrations apply sf-warehouse --local",
     "db:migrate": "wrangler d1 migrations apply sf-warehouse --remote",
-    "test": "esbuild test/webpush.test.js test/notify.test.js test/guard.test.js test/field.test.js test/sync.test.js test/dinh-muc.test.js test/ke-toan.test.js --bundle --platform=node --format=esm --log-level=warning --out-extension:.js=.mjs --outdir=.wrangler/test && node --test .wrangler/test/webpush.test.mjs .wrangler/test/notify.test.mjs .wrangler/test/guard.test.mjs .wrangler/test/field.test.mjs .wrangler/test/sync.test.mjs .wrangler/test/dinh-muc.test.mjs .wrangler/test/ke-toan.test.mjs test/draftsim.test.js test/quy-trinh.test.js test/huong-dan.test.js test/tax.test.js test/production.test.js test/mau-san-xuat.test.js test/mau-krongpac.test.js test/tin-thue.test.js",
+    "test": "esbuild test/webpush.test.js test/notify.test.js test/guard.test.js test/field.test.js test/sync.test.js test/dinh-muc.test.js test/ke-toan.test.js test/kt-go.test.js --bundle --platform=node --format=esm --log-level=error --out-extension:.js=.mjs --outdir=.wrangler/test && node --test .wrangler/test/webpush.test.mjs .wrangler/test/notify.test.mjs .wrangler/test/guard.test.mjs .wrangler/test/field.test.mjs .wrangler/test/sync.test.mjs .wrangler/test/dinh-muc.test.mjs .wrangler/test/ke-toan.test.mjs .wrangler/test/kt-go.test.mjs test/draftsim.test.js test/quy-trinh.test.js test/huong-dan.test.js test/tax.test.js test/production.test.js test/mau-san-xuat.test.js test/mau-krongpac.test.js test/tin-thue.test.js",
     "deploy": "npm run build && wrangler pages deploy",
     "build:kyso": "esbuild src/kyso/browser-crypto.js --bundle --format=esm --minify --outfile=public/app/kyso/kyso-crypto.js && node scripts/copy-pdfjs.mjs",
     "build:pdf": "esbuild src/bk02/pdf.js --bundle --format=esm --minify --outfile=public/app/bk02-pdf.js && esbuild src/docs/pdf.js --bundle --format=esm --minify --outfile=public/app/doc-pdf.js",
@@ -31,7 +31,7 @@
     "node-forge": "^1.5.0",
     "pdf-lib": "^1.17.1"
   },
-  "version": "2.53.0",
+  "version": "2.54.0",
   "engines": {
     "node": ">=22.23.4"
   },
