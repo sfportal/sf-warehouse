@@ -41,7 +41,7 @@ export function digestOf(S, now = Date.now()) {
   if (cash.length) need('Tiền hiện trường chờ xác nhận', cash.length + ' khoản, ' + short(sum(cash, (d) => d.collect.amount)), 'debt/payments');
   const slow = sales.filter((d) => d.delivery && d.delivery.planAt && !['done', 'issue'].includes(d.delivery.status) && d.delivery.planAt < local); if (slow.length) need('Đơn giao trễ hẹn', slow.map((d) => d.no).slice(0, 3).join(', ') + (slow.length > 3 ? ' và ' + (slow.length - 3) + ' đơn khác' : ''), 'ops', 1);
   const late = open.filter((p) => p.due && p.due < day); if (late.length) need('Mẻ sản xuất trễ hẹn', late.map((p) => p.no).slice(0, 3).join(', ') + (late.length > 3 ? ' và ' + (late.length - 3) + ' mẻ khác' : ''), 'prod', 1);
-  const paper = (S.dossiers || []).filter((x) => x && x.expires && !x.na && !x.replaced && x.expires <= addDays(day, 30)), gone = paper.filter((x) => x.expires < day).length;
+  const paper = (S.dossiers || []).filter((x) => x && x.expires && !x.na && !x.replaced && x.type !== 'phanbon' && x.expires <= addDays(day, 30)), gone = paper.filter((x) => x.expires < day).length;
   if (paper.length) need('Giấy tờ hết hạn, sắp hết hạn', [gone ? gone + ' đã hết hạn' : '', paper.length - gone ? paper.length - gone + ' hết hạn trong 30 ngày' : ''].filter(Boolean).join(', '), 'hoso', gone);
   return { day, today, todo, empty: !today.length && !todo.length };
 }

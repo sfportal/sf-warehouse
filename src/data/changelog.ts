@@ -3,6 +3,18 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.53.0',
+    date: '2026-12-31',
+    title: 'Phiếu xét nghiệm, bộ giấy gửi khách, bỏ giấy phân bón không còn cần',
+    changes: [
+      'Phiếu xuất khẩu có dòng Xét nghiệm: bấm “Ghi kết quả”, chọn đạt hay không đạt cho Cadimi, vàng O, dư lượng thuốc. Danh mục hồ sơ sầu riêng tự đánh dấu theo.',
+      'Phiếu kiểm nghiệm của lô ghi được phòng xét nghiệm, ngày lấy mẫu và từng chỉ tiêu. Đơn hàng cấp đông, sấy tự lấy kết quả từ các lô trong đơn.',
+      'Có chỉ tiêu không đạt thì phần mềm hỏi lại trước khi ghi sổ phiếu bán. Thiếu phiếu chỉ nhắc, không chặn.',
+      'Truy xuất nguồn gốc, nút “Gửi cho khách”: chọn và tải một lần giấy chung, giấy sản phẩm, phiếu xét nghiệm. Không kèm phiếu mua hàng và giá mua.',
+      'Không còn nhắc giấy đủ điều kiện buôn bán phân bón. Đơn vị trái cây có bán phân bón được nhắc quyết định lưu hành của từng loại phân.',
+    ],
+  },
+  {
     version: '2.52.0',
     date: '2026-12-31',
     title: 'Bộ dữ liệu mẫu hợp tác xã đủ bốn mảng, kèm tệp và hồ sơ ký số',

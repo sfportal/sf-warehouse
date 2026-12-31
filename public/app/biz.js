@@ -145,10 +145,9 @@ function inputSettings(ro){
   if(isFmcg()) return '<div class="fg" style="margin-top:14px">'+inp('expiryWarnDays','Cảnh báo LOT sắp hết hạn trước (ngày)','number','Mặc định 90')+'</div>'
     +'<p class="hint" style="margin:8px 0 0">Bảng tổng quan và trang Hạn dùng theo LOT nhắc khi hàng sắp hoặc đã hết hạn, LOT chưa ghi hạn dùng, hàng bán chậm.</p>';
   return '<div class="fg" style="margin-top:14px">'
-    +inp('licFert','Số giấy chứng nhận đủ điều kiện buôn bán phân bón','', 'Để trống nếu không kinh doanh phân bón')+inp('licFertExp','Hạn giấy chứng nhận (phân bón)','date')
     +inp('licPest','Số giấy chứng nhận đủ điều kiện buôn bán thuốc BVTV','','Để trống nếu không kinh doanh thuốc BVTV')+inp('licPestExp','Hạn giấy chứng nhận (thuốc BVTV)','date')
     +inp('expiryWarnDays','Cảnh báo LOT sắp hết hạn trước (ngày)','number','Mặc định 90')+'</div>'
-    +'<p class="hint" style="margin:8px 0 0">Bảng tổng quan nhắc khi giấy chứng nhận sắp hết hạn, LOT sắp hoặc đã hết hạn dùng, sản phẩm thiếu số đăng ký hoặc hết hạn lưu hành.</p>';
+    +'<p class="hint" style="margin:8px 0 0">Buôn bán phân bón không còn cần giấy chứng nhận riêng, chỉ cần số quyết định lưu hành ở từng sản phẩm. Bảng tổng quan nhắc khi giấy chứng nhận sắp hết hạn, LOT sắp hoặc đã hết hạn dùng, sản phẩm thiếu số đăng ký hoặc hết hạn lưu hành.</p>';
 }
 window.BIZ={TYPES,type,isInput,isFmcg,isTrade,label,isChem,needExp,PTYPES,MEMBER,org,isHtx,htxGrows,htxOnlyGrows,withMember,supKinds,cusKinds,hiddenNav,picker,inputSettings,syncFields};
 

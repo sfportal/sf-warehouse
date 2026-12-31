@@ -92,3 +92,9 @@ test('truy xuất container: đủ mã số vùng trồng, nơi bán bao bì kh�
   const C = posted('outbounds').filter((o) => o.containerNo), thieu = (o) => globalThis.TRACE.back(S, o).suppliers.filter((x) => !x.pack && !x.supplier.msvt).map((x) => x.supplier.id);
   C.slice(0, -1).forEach((o) => assert.deepEqual(thieu(o), [], o.no)); assert.deepEqual(thieu(C.at(-1)), ['S29']); assert.ok(globalThis.TRACE.back(S, C.at(-1)).suppliers.some((x) => x.pack));
 });
+test('xét nghiệm: container trái tươi có phiếu riêng, container đông lạnh mọi lô đều đạt trước ngày đi; không còn giấy buôn bán phân bón', () => {
+  const D = S.dossiers, dat = (d) => d && Object.values(d.tests).every((v) => v === 'ok') && d.sampled <= d.issued;
+  for (const o of posted('outbounds').filter((x) => x.containerNo)) { if (o.warehouseId === 'W1') { const d = D.find((x) => x.scope === 'order' && x.refId === o.id); assert.ok(dat(d) && d.issued <= o.date, o.no); }
+    else for (const l of o.lines) { const d = D.find((x) => x.type === 'kiemlo' && x.lot === l.pickLot && x.refId === l.productId && !x.replaced); assert.ok(dat(d) && d.issued <= o.date, o.no + ' ' + l.pickLot); } }
+  assert.ok(D.some((d) => d.replaced && d.tests && d.tests.visinh === 'fail')); assert.ok(!D.some((d) => d.type === 'phanbon')); assert.equal(D.filter((d) => d.type === 'luuhanh').length, 4);
+});

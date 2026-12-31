@@ -92,11 +92,19 @@ function actBar(){
 function markDirty(){ const d=document.querySelector('#sf-actbar .sab-d'); if(d) d.hidden=!isDirty(); }
 document.addEventListener('input',()=>setTimeout(markDirty,0)); document.addEventListener('change',()=>setTimeout(markDirty,0));
 
+// Trang vẽ lại (mở khung ghi kết quả xét nghiệm, lưu một khung khác…) thì giữ phần đang gõ dở ở các khung bên dưới phiếu
+const KEEP=['exf','dlv','clf'], PANEL={exSave:'exf',dlvSave:'dlv',clSave:'clf'}; let typed={r:'',m:{}};
+const keepKey=el=>{ const k=KEEP.find(x=>el.dataset&&el.dataset[x]!==undefined); if(!k) return ''; const row=el.closest('[data-cl]'); return k+'|'+(row?row.dataset.cl:'')+'|'+el.dataset[k]; };
+['input','change'].forEach(t=>document.addEventListener(t,e=>{ const k=keepKey(e.target); if(!k) return; if(typed.r!==rk()) typed={r:rk(),m:{}}; typed.m[k]=e.target.value; }));
+window.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-act]'), p=t&&PANEL[t.dataset.act]; if(p) Object.keys(typed.m).forEach(k=>{ if(k.startsWith(p+'|')) delete typed.m[k]; }); });
+function putBack(){ if(typed.r!==rk()){ typed={r:'',m:{}}; return; } if(Object.keys(typed.m).length) document.querySelectorAll('#page [data-exf],#page [data-dlv],#page [data-clf]').forEach(el=>{ const v=typed.m[keepKey(el)]; if(v!==undefined) el.value=v; }); }
+
 const _after=afterRender;
 let lastStatus='';
 afterRender=function(){
   const r=_after.apply(this,arguments);
   try{
+    putBack();
     const st=ROUTE[0]==='doc'&&ED&&ED.doc?ED.kind+ED.key+ED.doc.status:'';
     if(ED&&ED.doc&&!edBase.has(ED)) edBase.set(ED,edSnap());
     if(st&&lastStatus&&st!==lastStatus) edBase.set(ED,edSnap()); // đổi trạng thái (gửi duyệt, ghi sổ…) = đã lưu

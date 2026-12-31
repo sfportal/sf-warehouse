@@ -95,11 +95,10 @@ function inputStock(add,lst,open,today,from,to,C){
   const lay={}; allLayers(S).forEach(L=>{ lay[L.id]=L; }); const al=allAllocs(S);
   const bad=C.outs.filter(o=>al.some(a=>{ if(a.outboundId!==o.id) return false; const L=lay[a.layerId]; return !!(L&&L.expDate&&L.expDate<o.date); }));
   if(bad.length) add('bad','stock',bad.length+' phiếu xuất bán lấy hàng đã hết hạn',lst(bad.map(o=>o.no))+'. FIFO lấy LOT nhập sớm nhất; LOT hết hạn cần lập phiếu hủy hoặc trả nhà cung cấp trước khi xuất.','list/outbounds');
-  if(fmcg) return; // phần dưới là giấy phép buôn bán phân bón, thuốc BVTV
-  const S2=S.settings, lic=[['licFert','licFertExp','phân bón'],['licPest','licPestExp','thuốc BVTV']];
+  if(fmcg) return; // phần dưới là giấy phép buôn bán thuốc BVTV
+  const S2=S.settings, lic=[['licPest','licPestExp','thuốc BVTV']]; // buôn bán phân bón không còn phải có giấy chứng nhận riêng
   lic.forEach(([n,e,l])=>{ if(!String(S2[n]||'').trim()) return; const x=S2[e]; if(x&&x<today) add('bad','acc','Giấy chứng nhận đủ điều kiện buôn bán '+l+' đã hết hạn','Hết hạn '+fd(x)+'. Làm thủ tục cấp lại trước khi tiếp tục kinh doanh.','admin/settings'); else if(x&&x<=addD(today,90)) add('warn','acc','Giấy chứng nhận buôn bán '+l+' sắp hết hạn','Hết hạn '+fd(x)+'. Chuẩn bị hồ sơ cấp lại.','admin/settings'); });
-  const hasP=S.products.some(p=>p.status==='Active'&&p.ptype==='Thuốc bảo vệ thực vật'), hasF=S.products.some(p=>p.status==='Active'&&p.ptype==='Phân bón');
-  if((hasP&&!String(S2.licPest||'').trim())||(hasF&&!String(S2.licFert||'').trim())) add('info','acc','Chưa khai giấy chứng nhận đủ điều kiện buôn bán','Khai số và hạn giấy chứng nhận '+[hasF&&!String(S2.licFert||'').trim()?'phân bón':'',hasP&&!String(S2.licPest||'').trim()?'thuốc BVTV':''].filter(Boolean).join(', ')+' ở Cấu hình để được nhắc trước khi hết hạn.','admin/settings');
+  if(S.products.some(p=>p.status==='Active'&&p.ptype==='Thuốc bảo vệ thực vật')&&!String(S2.licPest||'').trim()) add('info','acc','Chưa khai giấy chứng nhận đủ điều kiện buôn bán','Khai số và hạn giấy chứng nhận thuốc BVTV ở Cấu hình để được nhắc trước khi hết hạn.','admin/settings');
 }
 
 /* ---- Cảnh báo & phân tích kinh doanh, kế toán, dòng tiền, kho ---- */

@@ -662,6 +662,8 @@ body.fd-on .sync-bar{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
 :root .pd-l+.btn{margin-top:10px} :root .pd-t{line-height:1.5}
 :root .pd-c{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line-2);font-variant-numeric:tabular-nums} :root .pd-c small{display:block;color:var(--muted);font-size:12.5px} :root .pd-c b{font-weight:600;white-space:nowrap} :root .pd-c.b{border-bottom:0;font-size:16px} :root .pd-c.b :is(span,b){font-weight:700}
 :root .pd-u{margin-top:8px} :root .pd-u td{white-space:normal} :root .pd-w{border-color:var(--warn);margin-bottom:16px}
+:root .ts-b{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px} :root .ts-b>span{flex:1 1 260px} :root .ts-h{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:space-between}
+:root .tx-l .tx-row.pk-r:not(.tx-d):not(.x){cursor:pointer;flex-wrap:nowrap} :root .tx-l .tx-row.pk-r:not(.tx-d):not(.x) .tx-b{order:0;flex:1 1 0;min-width:0} :root .pk-r input{width:20px;height:20px;flex:none;margin:0}
 :root .dos-ck{display:flex;gap:8px;align-items:flex-start;margin:14px 0 6px;line-height:1.45;cursor:pointer} :root .dos-ck input{width:18px;height:18px;flex:none;margin:1px 0 0}
 :root .dos-r+.dos-r{border-top:0}
 :root .tr-f{display:flex;align-items:stretch;gap:0;padding:16px 18px 18px;overflow-x:auto}
