@@ -93,7 +93,7 @@ const SHOTS = {
   // Kho
   'ton-kho': { g: [...HO, 'nha-may', 'vat-tu'], do: open('stock'), m: { menu: 'menu', loc: ['.filters'], bang: ['.main table'] } },
   lot: { g: HO, do: open('layers'), m: { menu: 'menu', loc: ['.filters'], bang: ['.main table'] } },
-  'han-dung': { g: ['fmcg'], do: open('expiry'), m: { menu: 'menu', o: ['.db-kpis'], bang: ['.main table'] } },
+  'han-dung': { g: ['fmcg', 'vat-tu'], do: open('expiry'), m: { menu: 'menu', o: ['.db-kpis'], bang: ['.main table'] } },
   'kiem-ke-ds': { g: HO, do: open('count'), m: { menu: 'menu', lap: ['nút:Lập phiếu kiểm kê'] } },
   'kiem-ke': { g: HO, h: 1000, do: async (p) => { await kiemKe(p, 'DRAFT'); }, m: { menu: 'menu', dong: ['khung:Chênh lệch theo LOT'], gui: ['nút:Gửi duyệt'] } },
   'kiem-ke-duyet': { g: HO, h: 1000, do: async (p) => { await kiemKe(p, 'APPROVED'); }, m: { menu: 'menu', xuly: ['nút:Lập phiếu xử lý'], giay: ['khung:Giấy tờ'] } },
