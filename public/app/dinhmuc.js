@@ -57,7 +57,7 @@ function fromBatch(used,outs,prod,extras){
   return {loss:dry?0:loss,outs:O.map(o=>({productId:o.productId,qty:rn(o.qty,3)})),lines:U.map(x=>bb(x)?{productId:x.productId,kind:'bb',qty:rn(x.qty,3),loss:0,for:''}:{productId:x.productId,kind:'nl',qty:rn(x.qty*kk,4),loss:dry?loss:0,for:''}),extras:(extras||[]).map(e=>({name:e.name,qty:e.qty,unit:e.unit})),costs:[]};
 }
 /** Phần của công thức được chụp vào phiếu sản xuất. Máy chủ đối chiếu đúng các mục này (functions/_lib/sync.js). */
-const SNAP=['no','name','ver','allow','loss','outs','lines','extras','costs'], snap=r=>JSON.parse(JSON.stringify(Object.assign({id:r.id},Object.fromEntries(SNAP.map(k=>[k,r[k]===undefined?null:r[k]])))));
+const SNAP=['no','name','ver','allow','loss','outs','lines','extras','costs'], snap=r=>JSON.parse(JSON.stringify(Object.fromEntries(['id',...SNAP].map(k=>[k,r[k]===undefined?null:r[k]]))));
 /** Lỗi của công thức, rỗng là hợp lệ. */
 function problems(R,prod){
   const e=[], bad=v=>!(v===''||v==null||(Number.isFinite(+v)&&+v>=0)), L=(R.lines||[]), O=(R.outs||[]);
