@@ -138,16 +138,23 @@ export function soan(g) {
 
     /* ---------- Xưởng (nhà máy) ---------- */
     ...(M ? [
+      { id: 'cong-thuc', nhom: 'xuong', t: 'Lập công thức, định mức', ai: ['ql', 'kt'], menu: 'Sản xuất › Công thức, định mức', mo: 'Ghi một mẻ chuẩn cần gì, ra bao nhiêu, hao hụt bao nhiêu là bình thường. Cần quyền Duyệt, Ghi sổ hoặc Cấu hình. Từ khó có dấu (i) bên cạnh, chạm vào để đọc giải thích.', b: [
+        ['Đặt tên, ghi mức lệch cho phép', 'Dùng quá định mức trong khoảng này vẫn coi là bình thường. Chưa biết thì để 5%.', 'cong-thuc', 'tren'],
+        ['Chọn thành phẩm và số lượng của mẻ chuẩn', 'Ví dụ 30 thùng. Mẻ thật to hay nhỏ hơn thì phần mềm nhân theo tỉ lệ.', 'cong-thuc', 'tp'],
+        ['Ghi từng nguyên liệu, phụ gia, bao bì', 'Cân trước và sau sơ chế rồi ghi hai số, phần mềm tính ra hao hụt: 100 kg trái còn 64 kg ruột là 36%.', 'cong-thuc', 'nl'],
+        ['Xem ô “Cân bằng khối lượng” rồi lưu', 'Báo lệch nhiều là ghi thiếu nước hoặc sai hao hụt.', 'cong-thuc', 'kq'],
+      ], xong: 'Công thức có số CT và chọn được khi tạo phiếu sản xuất.', loi: [['Chưa biết hao hụt bao nhiêu?', 'Làm một mẻ không công thức, cân đủ đầu vào đầu ra, rồi mở phiếu chọn Thêm việc › “Lưu thành công thức”.'], ['Sửa công thức có làm đổi mẻ cũ?', 'Không. Mỗi lần đổi số là một bản mới, mẻ đã lập giữ bản lúc lập.']] },
       { id: 'mo-me', nhom: 'xuong', t: 'Mở phiếu sản xuất', ai: ['kho', 'ql'], menu: 'Sản xuất', mo: 'Mỗi mẻ một phiếu. Mẻ kéo dài nhiều ngày vẫn dùng một phiếu. Không thấy mục này thì chủ doanh nghiệp bật module Sản xuất ở Cài đặt › Cấu hình, bật rồi không tắt được.', b: [
-        ['Bấm “Tạo phiếu sản xuất”', 'Mẻ giống lần trước thì chọn “Làm theo mẻ trước”, phần mềm điền sẵn nguyên liệu và thành phẩm.', 'mo-me', 'menu'],
+        ['Bấm “Tạo phiếu sản xuất”', 'Chọn công thức thì phần mềm tính sẵn lượng cần cấp. Chưa có công thức thì chọn “Làm theo mẻ trước” hoặc tự ghi thành phẩm.', 'mo-me', 'ct'],
         ['Chọn ngày và kho lấy nguyên liệu', 'Thành phẩm có thể về kho khác, chọn ở bước nhập thành phẩm.', 'mo-me', 'tren'],
-        ['Chọn thành phẩm dự kiến', 'Giá bán dự kiến dùng để chia chi phí khi một mẻ ra nhiều loại hàng.', 'mo-me', 'tp'],
-      ], xong: 'Phiếu có số SX và ở bước 1.', loi: [['Chưa biết ra bao nhiêu?', 'Để trống số lượng dự kiến, nhập số thật khi hàng về kho.']] },
+        ['Nhập số lượng thành phẩm muốn làm', 'Giá bán dự kiến dùng để chia chi phí khi một mẻ ra nhiều loại hàng.', 'mo-me', 'tp'],
+        ['Xem bảng cần cấp', 'Mặt hàng nào kho không đủ thì báo thiếu bao nhiêu.', 'mo-me', 'can'],
+      ], xong: 'Phiếu có số SX và ở bước 1.', loi: [['Chưa biết ra bao nhiêu?', 'Mẻ không công thức thì để trống số lượng. Mẻ có công thức cần số lượng để tính lượng cần cấp.']] },
       { id: 'xuat-xuong', nhom: 'xuong', t: 'Đưa nguyên liệu vào mẻ', ai: ['kho'], menu: 'Sản xuất, mở phiếu', mo: 'Ghi sau khi xưởng làm xong cũng được, dựa trên phiếu ghi tay tại xưởng.', b: [
         ['Bấm “Đưa nguyên liệu vào”', 'Đưa nhiều đợt thì nhập nhiều lần, mỗi lần một ngày.', 'xuat-xuong', 'ngay'],
-        ['Chọn nguyên liệu và số lượng', 'Phần mềm báo khi vượt tồn.', 'xuat-xuong', 'hang'],
+        ['Ghi số lượng theo cân thật', 'Mẻ có công thức thì số điền sẵn là định mức, phải sửa theo cân thật mới thấy hao hụt. Nước ghi ở cuối hộp.', 'xuat-xuong', 'hang'],
         ['Chọn đúng lô đã dùng', 'Truy xuất nguồn gốc dựa vào ô này.', 'xuat-xuong', 'lo'],
-      ], xong: 'Tồn nguyên liệu giảm. Giá trị chuyển sang phần đang sản xuất, chưa tính là đã bán.', loi: [['Xưởng trả lại nguyên liệu thừa?', 'Mở phiếu, chọn “Trả nguyên liệu thừa”. Hàng về đúng lô cũ, đúng giá cũ.'], ['Đã xuất cho xưởng trên điện thoại?', 'Mở phiếu, chọn “Gắn phiếu xuất xưởng có sẵn”.']] },
+      ], xong: 'Tồn nguyên liệu giảm. Giá trị chuyển sang phần đang sản xuất, chưa tính là đã bán.', loi: [['Xưởng trả lại nguyên liệu thừa?', 'Mở phiếu, bấm “Trả hàng thừa”. Hàng về đúng lô cũ, đúng giá cũ.'], ['Đã xuất cho xưởng trên điện thoại?', 'Mở phiếu, chọn “Gắn phiếu xuất xưởng có sẵn”.']] },
       { id: 'thanh-pham', nhom: 'xuong', t: 'Nhập thành phẩm về kho', ai: ['kho'], menu: 'Sản xuất, mở phiếu', mo: 'Hàng về kho bán được ngay theo giá tạm.', b: [
         ['Chọn ngày và kho nhận', 'Phần mềm nhớ kho của lần nhập trước.', 'thanh-pham', 'kho'],
         ['Nhập số lượng ra', 'Phụ phẩm có theo dõi tồn thì thêm một dòng.', 'thanh-pham', 'dong'],
@@ -158,6 +165,11 @@ export function soan(g) {
         ['Xem khung giá thành', 'So giá thành từng thành phẩm với giá bán.', 'gia-thanh', 'gia'],
         ['Bấm “Hoàn tất”', 'Giá tạm đổi thành giá thật, giá vốn các phiếu đã bán tính lại theo.', 'gia-thanh', 'xong'],
       ], xong: 'Phiếu ghi “Xong”. Báo cáo sản xuất có mẻ này.', loi: [['Có chi phí về sau khi đã chốt?', 'Phần mềm báo giá thành lệch và có nút tính lại.']] },
+      { id: 'so-dinh-muc', nhom: 'xuong', t: 'So thực tế với định mức', ai: ['ql', 'kt'], menu: 'Sản xuất, mở phiếu', mo: 'Dùng cho mẻ làm theo công thức. Định mức tính theo số hàng thật đã về kho, không theo kế hoạch.', b: [
+        ['Đọc ô “Nguyên liệu so với định mức”', 'Dấu cộng là dùng nhiều hơn, kèm số tiền.', 'so-dinh-muc', 'o'],
+        ['Xem từng mặt hàng', 'Cột Hao hụt ghi định mức trước, thực tế sau. Nhãn đỏ là vượt quá mức lệch cho phép.', 'so-dinh-muc', 'bang'],
+        ['Bấm “Hoàn tất” và quyết định phần vượt', 'Vượt do sự cố thì chọn tách ra khỏi giá thành. Vượt vì định mức đặt quá chặt thì không tách mà sửa công thức.', 'so-dinh-muc', 'xong'],
+      ], xong: 'Báo cáo sản xuất có bảng “So với định mức” cộng theo từng mặt hàng.', loi: [['Mới về một phần hàng thì sao?', 'Dưới 90% kế hoạch, phần mềm còn so theo kế hoạch để khỏi báo vượt oan.'], ['Mặt hàng nào cũng vượt ở mọi mẻ?', 'Thường do định mức đặt quá chặt. Mở công thức, xem hao hụt thật của năm mẻ gần nhất rồi sửa lại.']] },
     ] : []),
 
     /* ---------- Bán ---------- */

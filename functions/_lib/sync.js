@@ -5,11 +5,11 @@
 import { DOC_KINDS } from './store.js';
 import { validateDoc, docPairs, replay, errMsg, pk, KIND_INFO, reverseBlockers, prodCalc } from './engine.js';
 
-export const LISTS = ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'users', 'payments', 'counts', 'productions', 'dossiers'];
+export const LISTS = ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'users', 'payments', 'counts', 'productions', 'dossiers', 'recipes'];
 export const MAPS = ['settings', 'roles', 'bankMarks', 'taxBook'];
 export const SETS = ['categories', 'units'];
 export const CREATE_PERM = { receipts: 'create_receipt', costs: 'create_cost', outbounds: 'create_outbound', returns: 'create_return', disposals: 'create_disposal', adjustments: 'create_adjust', openings: 'create_opening' };
-const LABEL = { products: 'sản phẩm', warehouses: 'kho', suppliers: 'nhà cung cấp', customers: 'khách hàng', locations: 'vị trí kho', users: 'người dùng', payments: 'phiếu thu chi', settings: 'cấu hình', roles: 'phân quyền', bankMarks: 'đối chiếu ngân hàng', counts: 'phiếu kiểm kê', productions: 'phiếu sản xuất', dossiers: 'giấy tờ', taxBook: 'số liệu thuế', categories: 'nhóm sản phẩm', units: 'đơn vị tính' };
+const LABEL = { products: 'sản phẩm', warehouses: 'kho', suppliers: 'nhà cung cấp', customers: 'khách hàng', locations: 'vị trí kho', users: 'người dùng', payments: 'phiếu thu chi', settings: 'cấu hình', roles: 'phân quyền', bankMarks: 'đối chiếu ngân hàng', counts: 'phiếu kiểm kê', productions: 'phiếu sản xuất', recipes: 'công thức sản xuất', dossiers: 'giấy tờ', taxBook: 'số liệu thuế', categories: 'nhóm sản phẩm', units: 'đơn vị tính' };
 const BAD_KEY = /^(__proto__|constructor|prototype)$/;
 
 // So sánh JSON không phụ thuộc thứ tự khóa. public/app/sync.js dùng đúng hai hàm này.
@@ -38,7 +38,7 @@ export function scopeOf(perms) {
   const field = !wide && has('field');
   return { wide, viewer, field,
     pay: wide || viewer, audit: has('*', 'audit'), logs: wide,
-    buys: wide || has('create_receipt', 'create_cost'), sells: wide || has('create_outbound', 'create_return'), master: wide || has('master'), stock: wide || has('create_adjust', 'create_disposal', 'produce'), users: has('*', 'settings') };
+    buys: wide || has('create_receipt', 'create_cost'), sells: wide || has('create_outbound', 'create_return'), master: wide || has('master'), stock: wide || has('create_adjust', 'create_disposal', 'produce'), recipe: wide || viewer || (!field && has('create_adjust', 'produce', 'create_cost')), users: has('*', 'settings') };
 }
 const mine = (d, user) => !!user && ((d.fieldUser && d.fieldUser === user.id) || (d.createdBy && d.createdBy === user.name));
 const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
@@ -62,7 +62,8 @@ export function viewRecord(c, r, scope, user) {
   }
   if (c === 'payments' || c === 'bankMarks' || c === 'taxBook') return scope.pay ? r : null;
   if (c === 'counts') return scope.stock || scope.viewer ? r : null;
-  if (c === 'productions') return scope.field ? Object.assign(pick(r, ['id', 'no', 'date', 'warehouseId', 'status', 'createdBy']), { outs: (r.outs || []).map((o) => pick(o, ['productId', 'qty'])), _cut: 1 }) : r;
+  if (c === 'productions') return scope.field ? Object.assign(pick(r, ['id', 'no', 'date', 'warehouseId', 'status', 'createdBy']), { outs: (r.outs || []).map((o) => pick(o, ['productId', 'qty'])), _cut: 1 }) : scope.recipe || !r.std ? r : (({ std, plan, extras, ...x }) => Object.assign(x, { _cut: 1 }))(r); // công thức là bí quyết: vai trò không làm sản xuất thì không nhận
+  if (c === 'recipes') return scope.recipe ? r : null;
   // Giấy tờ người bán (CCCD, sổ đất): vai trò không xem được giấy tờ ở danh mục Nhà cung cấp thì chỉ biết có giấy, còn hạn hay không.
   if (c === 'dossiers') return scope.field ? null : r.scope === 'supplier' && !seesSeller(scope) ? Object.assign(pick(r, ['id', 'scope', 'refId', 'type', 'issued', 'expires', 'na', 'replaced', 'createdAt']), { _cut: 1 }) : r;
   if (c === 'users') { const u = Object.assign({}, r); delete u.passHash; return scope.wide ? u : pick(u, ['id', 'name', 'title', 'role', 'status', 'virtual']); }
@@ -78,7 +79,7 @@ export function viewRecord(c, r, scope, user) {
   return r;
 }
 
-const OPTIONAL = ['payments', 'counts', 'productions', 'dossiers']; // dữ liệu cũ chưa có thì không thêm danh sách rỗng
+const OPTIONAL = ['payments', 'counts', 'productions', 'dossiers', 'recipes']; // dữ liệu cũ chưa có thì không thêm danh sách rỗng
 export function viewFor(state, perms, user) {
   const scope = scopeOf(perms), s = Object.assign({}, state, { docs: {} });
   const cut = (c, list) => (list || []).map((r) => viewRecord(c, r, scope, user)).filter((r) => r !== null);
@@ -118,7 +119,7 @@ function nextNo(taken, no) {
   let n = 0; for (const t of taken) { const x = String(t); if (x.startsWith(m[1]) && /^\d+$/.test(x.slice(m[1].length))) n = Math.max(n, +x.slice(m[1].length)); }
   return m[1] + String(n + 1).padStart(m[2].length, '0');
 }
-const NUMBERED = ['payments', 'counts', 'productions'];
+const NUMBERED = ['payments', 'counts', 'productions', 'recipes'];
 const okId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 120 && !BAD_KEY.test(id);
 
 /**
@@ -245,6 +246,9 @@ function prodProblem(cur, next, can) {
     if (![d.outs, d.plan, d.costs, d.byproducts, d.logs].every(arr) || !(d.outs || []).length) return 'Phiếu sản xuất ' + n + ' chưa có thành phẩm dự kiến.';
     if (!(d.outs || []).every((x) => x.productId && num(x.qty) && num(x.price)) || !(d.plan || []).every((x) => x.productId && num(x.qty)) || ![...(d.costs || []), ...(d.byproducts || [])].every((x) => num(x.amount)) || !num(d.abnormal)) return 'Phiếu sản xuất ' + n + ' có số không hợp lệ.';
     if (new Set(d.outs.map((x) => x.productId)).size !== d.outs.length) return 'Phiếu sản xuất ' + n + ' có thành phẩm bị lặp.';
+    if (!arr(d.extras) || !(d.extras || []).every((x) => num(x.qty))) return 'Phiếu sản xuất ' + n + ' có số không hợp lệ.';
+    if (d.std && (!o || !sameSoft(o.std, d.std)) && !sameNorm(d.std, (next.recipes || []).find((r) => r && r.id === d.recipeId))) return 'Định mức của phiếu ' + n + ' không khớp công thức đang dùng. Có thể công thức vừa được sửa, hãy chọn lại công thức.';
+    if (o && o.std && !d.std && !can(...RECIPE_PERM)) return 'Bạn không có quyền bỏ công thức khỏi phiếu ' + n + '.';
     if (!o) { if (!make) return no('lập phiếu sản xuất'); if ([...(d.costs || []), ...(d.byproducts || [])].length && !money) return no('nhập chi phí của ' + n);
       if (d.status === 'OPEN') { if (d.costed) return 'Phiếu sản xuất ' + n + ' đang làm thì chưa có giá thành.'; continue; }
       if (d.status === 'CANCELLED') { if (d.costed || linked(next, id).length) return 'Phiếu sản xuất ' + n + ' còn chứng từ kho. Hãy đảo các chứng từ đó trước khi hủy.'; continue; } }
@@ -270,6 +274,23 @@ function prodProblem(cur, next, can) {
     if (Math.abs(c.total - +v.total) > 1 || Object.keys(c.units).length !== Object.keys(v.units || {}).length || Object.entries(c.units).some(([k, u]) => !(Math.abs(u - +v.units[k]) <= Math.max(0.01, u * 1e-6)))) return 'Giá thành của ' + n + ' vừa thay đổi vì sổ kho có chứng từ mới. Hãy tải lại rồi hoàn tất lại.';
   }
   for (const [id, o] of A) if (!B.has(id)) { if (!make) return no('xóa phiếu sản xuất'); if (o.status !== 'OPEN' || ['outbounds', 'adjustments'].some((k) => cur.docs[k].some((d) => d.prodId === id))) return 'Phiếu sản xuất ' + (o.no || id) + ' đã có chứng từ kho, chỉ hủy chứ không xóa.'; }
+  return null;
+}
+/* Công thức, định mức: người quản lý đặt, xưởng chỉ dùng. Định mức là thước đo nên người bị đo không được tự sửa. */
+const NORM_KEYS = ['no', 'name', 'ver', 'allow', 'loss', 'outs', 'lines', 'extras', 'costs'], NORM_BODY = NORM_KEYS.filter((k) => !['no', 'name', 'ver'].includes(k));
+export const RECIPE_PERM = ['settings', 'approve', 'post'];
+const sameNorm = (std, r) => !!std && !!r && std.id === r.id && NORM_KEYS.every((k) => sameSoft(std[k], r[k]));
+function recipeProblem(cur, next, can) {
+  if (canon(cur.recipes || []) === canon(next.recipes || [])) return null;
+  const A = byId(cur.recipes), B = byId(next.recipes), P = byId(next.products), may = can(...RECIPE_PERM);
+  const num = (v, max) => v === '' || v == null || (Number.isFinite(+v) && +v >= 0 && (max === undefined || +v < max)), arr = (v, n) => v === undefined || (Array.isArray(v) && v.length <= n && v.every((x) => x && typeof x === 'object'));
+  for (const [id, r] of B) { const o = A.get(id), n = r.no || id; if (o && same(o, r)) continue;
+    if (!moduleOn(next)) return 'Doanh nghiệp chưa bật module Sản xuất.'; if (!may) return 'Bạn không có quyền sửa công thức, định mức.';
+    if (!String(r.name || '').trim() || !['Active', 'Inactive'].includes(r.status) || !arr(r.outs, 50) || !arr(r.lines, 200) || !arr(r.extras, 50) || !arr(r.costs, 50) || !(r.outs || []).length || !(r.lines || []).length) return 'Công thức ' + n + ' thiếu thông tin.';
+    if (!num(r.loss, 100) || !num(r.allow, 100.0001) || !r.outs.every((x) => P.has(x.productId) && +x.qty > 0 && num(x.qty)) || !r.lines.every((x) => P.has(x.productId) && +x.qty > 0 && num(x.qty) && num(x.loss, 100)) || !(r.extras || []).every((x) => num(x.qty)) || !(r.costs || []).every((x) => num(x.amount))) return 'Công thức ' + n + ' có số không hợp lệ.';
+    const ids = new Set(r.outs.map((x) => x.productId)); if (ids.size !== r.outs.length || r.lines.some((x) => ids.has(x.productId) || (x.for && !ids.has(x.for)))) return 'Công thức ' + n + ' có hàng bị lặp hoặc vừa là nguyên liệu vừa là thành phẩm.';
+    if (o && NORM_BODY.some((k) => !sameSoft(o[k], r[k])) && !(+r.ver > +o.ver)) return 'Công thức ' + n + ' đã đổi định mức nhưng chưa lên phiên bản mới.'; }
+  for (const [id, o] of A) if (!B.has(id)) { if (!may) return 'Bạn không có quyền xóa công thức.'; if ((next.productions || []).some((p) => p && p.recipeId === id)) return 'Công thức ' + (o.no || id) + ' đã dùng cho phiếu sản xuất, chỉ ngừng dùng chứ không xóa.'; }
   return null;
 }
 const SCOPES = ['company', 'product', 'supplier', 'lot', 'batch'];
@@ -337,7 +358,7 @@ export function permProblem(cur, next, perms) {
   }
   if (canon(cur.bankMarks || {}) !== canon(next.bankMarks || {}) && !can('debt', 'post')) return no('đối chiếu ngân hàng');
   if (canon(cur.taxBook || {}) !== canon(next.taxBook || {}) && !can('debt', 'post')) return no('sửa số liệu thuế');
-  const wrongProd = prodProblem(cur, next, can) || dossierProblem(cur, next, can); if (wrongProd) return wrongProd;
+  const wrongProd = recipeProblem(cur, next, can) || prodProblem(cur, next, can) || dossierProblem(cur, next, can); if (wrongProd) return wrongProd;
   const wrongCount = countProblem(cur, next, can); if (wrongCount) return wrongCount;
   for (const k of ['products', 'warehouses', 'suppliers', 'customers', 'locations']) {
     if (can('master')) break;

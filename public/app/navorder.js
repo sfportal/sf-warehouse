@@ -7,7 +7,7 @@ const LAYOUT=[
   ['Nhập liệu hiện trường','phone','',['field']],
   ['Nhập kho','in','Hàng hóa',['list/receipts','list/costs','import/in']],
   ['Xuất kho','out','Hàng hóa',['list/outbounds','ops/delivery','ops/export','import/out']],
-  ['Sản xuất','factory','Hàng hóa',['prod','prod/report']],
+  ['Sản xuất','factory','Hàng hóa',['prod','prod/recipe','prod/report']],
   ['Hoàn và hủy hàng','undo','Hàng hóa',['list/returns','list/disposals']],
   ['Kiểm kê','check','Hàng hóa',['count','list/adjustments']],
   ['Tồn kho','stack','Hàng hóa',['stock','layers','expiry','r/loc','list/openings']],

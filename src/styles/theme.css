@@ -713,3 +713,13 @@ body.fd-on .sync-bar{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
 body:has(.tx-save) .sync-bar{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 /* Laptop nhỏ, máy tính bảng ngang: bảng bớt lề để đủ cột */
 @media (min-width:761px) and (max-width:1439px){:root .page table.t th,:root .page table.t td{padding-left:7px;padding-right:7px;font-size:13px} :root .txNo{width:104px} :root .txDt{width:124px} :root .txDt,:root .txNo{padding-left:8px;padding-right:6px;font-size:13px}}
+
+/* Biểu tượng (i) giải thích từ chuyên môn (public/app/tudien.js) */
+:root .ti,:root .db-kpi .t .ti{display:inline-flex;background:none;place-items:initial;align-items:center;justify-content:center;position:relative;width:15px;height:15px;margin:0 0 0 5px;border:1px solid currentColor;border-radius:50%;font:700 10px/1 Georgia,serif;font-style:normal;text-transform:none;letter-spacing:0;vertical-align:middle;color:var(--muted);cursor:help;flex:none}
+:root .ti::before{content:"i"} :root .ti::after{content:"";position:absolute;inset:-8px} :root .ti:hover,:root .ti:focus-visible{color:var(--blue);outline:none;box-shadow:0 0 0 3px var(--blue-100)}
+:root .ti-pop{position:fixed;z-index:400;max-width:min(320px,calc(100vw - 20px));padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--surface);font-size:13.5px;line-height:1.5;box-shadow:0 8px 28px rgba(0,0,0,.24)}
+@media (max-width:760px){:root .ti,:root .db-kpi .t .ti{width:18px;height:18px;font-size:12px} :root .ti::after{inset:-13px} :root .ti-pop{font-size:15px}}
+/* Trang công thức: ô nhập trong bảng */
+:root .rc-t td.in>:is(input,select){width:100%;min-width:96px} :root .rc-t td.in>select{min-width:140px} :root .rc-t td.in:first-child>select{min-width:220px} :root .rc-t .rc-x{width:44px}
+:root .db-kpi .t{gap:6px} :root .db-kpi .t>span:has(.ti){line-height:1.5}
+@media (max-width:760px){:root .fg.pd-i{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px} :root .fg.pd-i>.f{grid-column:span 1;min-width:0} :root .fg.pd-i>:is(.w2,.wf){grid-column:1/-1}}

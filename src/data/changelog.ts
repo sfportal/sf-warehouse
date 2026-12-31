@@ -3,6 +3,20 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.51.0',
+    date: '2026-12-31',
+    title: 'Sản xuất có công thức, hao hụt định mức và so sánh thực tế',
+    changes: [
+      'Sản xuất › Công thức, định mức: ghi một mẻ chuẩn gồm nhiều nguyên liệu, phụ gia, bao bì, nước; tỉ lệ, hao hụt định mức và mức lệch cho phép. Mỗi lần sửa số là một bản mới, mẻ cũ giữ bản cũ.',
+      'Tạo phiếu sản xuất: chọn công thức, nhập số lượng muốn làm, phần mềm tính lượng cần cấp và báo mặt hàng còn thiếu.',
+      'Phiếu sản xuất: bố cục giống phiếu nhập, phiếu xuất. Bảng nguyên liệu có định mức, đã dùng, chênh lệch, hao hụt định mức và thực tế; tính theo số thành phẩm thật về kho.',
+      'Hoàn tất mẻ: phần nguyên liệu vượt định mức do sự cố có thể tách ra khỏi giá thành. Báo cáo sản xuất cộng chênh lệch theo từng mặt hàng, tải được CSV.',
+      'Thu hồi không còn cộng bao bì và có tính nước pha, nên đúng với đồ uống và hàng đóng thùng.',
+      'Dấu (i) cạnh từ chuyên môn: chạm hoặc rê chuột để đọc giải thích.',
+      'Xuất kho: lọc phiếu theo loại xuất, gồm cả lý do tự tạo.',
+    ],
+  },
+  {
     version: '2.50.0',
     date: '2026-12-31',
     title: 'Giao diện điện thoại gọn hơn ở mọi ngành, sắp xếp lại trang Thuế',
