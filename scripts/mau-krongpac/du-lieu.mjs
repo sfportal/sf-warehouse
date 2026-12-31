@@ -364,7 +364,7 @@ S.audit = []; S.recalcLogs = [];
 const out = 'functions/_lib/samples/htx-krongpac-2026.json', D = S.derived; S.derived = {}; writeFileSync(out, JSON.stringify(S)); S.derived = D;
 if (process.argv[1].endsWith('du-lieu.mjs')) {
   const f = (v) => Math.round(v / 1e6).toLocaleString('vi-VN') + ' tr';
-  console.log(Math.round(JSON.stringify({ ...S, derived: {} }).length / 1024) + ' KB', Object.entries(S.docs).map(([k, v]) => k + ':' + v.length).join(' '), 'mẻ', S.productions.length, 'thu chi', S.payments.length, 'hồ sơ', S.dossiers.length);
+  console.log('Bộ mẫu:', Math.round(JSON.stringify({ ...S, derived: {} }).length / 1024), 'KB', Object.entries(S.docs).map(([k, v]) => k + ':' + v.length).join(' '), 'mẻ', S.productions.length, 'thu chi', S.payments.length, 'hồ sơ', S.dossiers.length);
   for (const [m, v] of Object.entries(S.taxBook).filter(([k]) => k.startsWith('close'))) console.log(m, Object.entries(v.snap).map(([k, x]) => k + ' ' + f(x)).join(' | '));
   for (const w of S.warehouses) for (const p of S.products) { const q = left(p.id, w.id); if (q > 0) console.log(w.id, p.code, Math.round(q * 100) / 100, f(sum(layers(p.id, w.id), (l) => l.remaining * l.unitCost))); }
   for (const p of S.productions) { const c = prodCalc(S, p), k = NORM.compare(p.std, c.inputs.map((a) => ({ productId: a.productId, qty: a.net, cost: a.cost })), c.outs, prd); console.log(p.no, p.date, p.status, p.std.no, 'v' + p.std.ver, Math.round(sum(c.inputs.filter((a) => prd(a.productId).unit === 'Kg'), (a) => a.net)), c.rows.map((r) => prd(r.productId).code + ' ' + r.qty + ' @' + Math.round(r.unit)).join(', '), k.bad.map((r) => prd(r.productId).code + ' ' + r.level + ' ' + (r.pct || 0).toFixed(1) + '%').join(' ')); }
