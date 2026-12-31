@@ -5,6 +5,7 @@ import { areaPerm, superCan } from './_lib/super.js';
 import { endedVisit, noteAction, noteWork, workOf } from './_lib/super-visits.js';
 import { logError, logRequest, noteDeploy, serverFault } from './_lib/syslog.js';
 import { logPath, redact } from './_lib/observe.js';
+import { FIRM, firmGate } from './_lib/ketoan/cong.js';
 
 const PUBLIC = [
   /^\/login\/?$/,
@@ -101,6 +102,9 @@ async function route(context) {
 
   // Đường dẫn viết khác đi (%73uper, //super) không được lách khỏi kiểm tra của khu vực Superadmin.
   if (!SUPER.test(path) && SUPER.test(plain(path))) return fail(404, 'Không tìm thấy.');
+  // Cổng của đơn vị kế toán: phiên riêng, cookie riêng. Người dùng doanh nghiệp không vào được và ngược lại.
+  if (FIRM.test(path)) return noStore(await firmGate(context));
+  if (FIRM.test(plain(path))) return fail(404, 'Không tìm thấy.');
 
   // Khu vực Superadmin: phiên riêng, cookie riêng.
   if (SUPER.test(path)) {

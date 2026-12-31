@@ -4,13 +4,16 @@ import { logAccount } from '../../_lib/admin.js';
 import { openLink } from '../../_lib/filelink.js';
 import { fileFilter, findDoc } from '../../_lib/files.js';
 import { editsFiles } from '../../_lib/sync.js';
+import { fileGate } from '../../_lib/ketoan/tep.js';
 
-export async function onRequestGet({ env, params, data, request }) {
+export async function onRequestGet(context) {
+  const { env, params, data, request } = context;
   const dl = new URL(request.url).searchParams.get('dl') ? 'attachment' : 'inline';
   const id = await openLink(request, data.session.tid, String(params.id));
   if (!id) return fail(404, 'Link không dùng được. Hãy mở tệp từ chứng từ trong phần mềm.');
   const row = await env.DB.prepare('SELECT name, mime, data, doc_kind, doc_id FROM attachments WHERE id = ? AND tenant_id = ?').bind(id, data.session.tid).first();
   if (!row || !(await fileFilter(env.DB, data.session))(row.doc_kind, row.doc_id)) return fail(404, 'Không tìm thấy tệp.');
+  const no = await fileGate(context, id); if (no) return no; // doanh nghiệp đang ở chế độ tệp chỉ xem
   return new Response(row.data instanceof ArrayBuffer ? row.data : new Uint8Array(row.data), { headers: {
     'Content-Type': row.mime, 'Content-Disposition': dl + "; filename*=UTF-8''" + encodeURIComponent(row.name),
     'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" } });

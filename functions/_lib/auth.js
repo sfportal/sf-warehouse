@@ -1,6 +1,7 @@
 // Đăng nhập email + mật khẩu: băm mật khẩu (PBKDF2-SHA256), phiên đăng nhập lưu trong D1, cookie HttpOnly.
 import { parsePerms, superCan, superSees } from './super.js';
 import { readState } from './store.js';
+import { fileLock } from './ketoan/cauhinh.js';
 
 export const COOKIE = 'sfw_sess';
 export const SUPER_COOKIE = 'sfw_super';
@@ -150,7 +151,8 @@ export async function getSession(env, request, opts = {}) {
   const hash = await sha256(token);
   const row = await env.DB.prepare(
     `SELECT s.via_super, s.expires_at, a.id, a.email, a.user_id, a.status, a.must_change, a.is_owner, a.tenant_id, t.code AS t_code, t.name AS t_name, t.status AS t_status,
-            EXISTS (SELECT 1 FROM tenant_integrations i WHERE i.tenant_id = a.tenant_id AND i.kind = 'data_export' AND i.config = 'on') AS x_export
+            EXISTS (SELECT 1 FROM tenant_integrations i WHERE i.tenant_id = a.tenant_id AND i.kind = 'data_export' AND i.config = 'on') AS x_export,
+            (SELECT config FROM tenant_integrations i WHERE i.tenant_id = a.tenant_id AND i.kind = 'ketoan') AS x_kt
      FROM sessions s JOIN accounts a ON a.id = s.account_id JOIN tenants t ON t.id = a.tenant_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')
        AND (s.via_super IS NULL OR EXISTS (SELECT 1 FROM super_sessions p WHERE p.token_hash = s.super_hash AND p.expires_at > datetime('now')))` // Superadmin đã đăng xuất thì phiên họ mở trong doanh nghiệp cũng hết
@@ -183,7 +185,8 @@ export async function getSession(env, request, opts = {}) {
     perms,
     isAdmin: isAdminPerms(perms),
     superAccounts: superCan(sup, 'password'), // phiên do Superadmin mở: có được quản lý tài khoản đăng nhập không
-    canExport: !!row.x_export || superCan(sup, 'export'), // xuất CSV, Excel, bản lưu, API key: mặc định tắt, Superadmin bật cho từng doanh nghiệp
+    canExport: (!!row.x_export && (viaSuper || !fileLock(row.x_kt))) || superCan(sup, 'export'), // xuất CSV, Excel, bản lưu, API key: mặc định tắt, Superadmin bật cho từng doanh nghiệp
+    kt: row.x_kt || null, // công tắc cổng kế toán, xem _lib/ketoan/cauhinh.js
     cur,
   };
 }

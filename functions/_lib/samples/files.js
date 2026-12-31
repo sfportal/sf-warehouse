@@ -31,7 +31,7 @@ export async function loadFiles(env, tid, pack) {
   const row = (L) => db.prepare('INSERT INTO attachments (tenant_id, doc_kind, doc_id, name, mime, size, data, created_by, created_at, category) VALUES ' + L.map(() => '(?,?,?,?,?,?,?,?,?,?)').join(','))
     .bind(...L.flatMap((f) => [tid, f.kind, f.doc, f.name, 'application/pdf', f.b[1], pack.bytes(f.b), BY, f.at, f.cat]));
   for (let i = 0; i < F.length; i += PER * 10) await db.batch(Array.from({ length: Math.ceil(Math.min(PER * 10, F.length - i) / PER) }, (_, k) => row(F.slice(i + k * PER, Math.min(i + (k + 1) * PER, F.length))))); // 100 tệp mỗi lượt, D1 cho tối đa 100 tham số một câu
-  if (!env.KYSO_FILES) return F.length;
+  if (!env.KYSO_FILES || !pack.cert) return F.length; // bộ mẫu không có hồ sơ ký số
   const put = (key, b, type) => env.KYSO_FILES.put(key, pack.bytes(b), { httpMetadata: { contentType: type } }), c = pack.cert, [uid, who] = pack.signer, q = [], up = [];
   q.push(db.prepare("INSERT INTO kyso_certificates (id, tenant_id, user_id, user_name, label, source, subject_cn, subject_o, mst, issuer_cn, serial, not_before, not_after, cert_b64, chain_b64) VALUES (?,?,?,?,?,'demo',?,?,?,?,?,?,?,?,'[]')")
     .bind(pre + 'cert', tid, uid, who, c.cn, c.cn, c.o, c.mst, c.issuer, c.serial, c.from, c.to, c.b64));
