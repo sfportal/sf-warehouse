@@ -276,12 +276,12 @@ const OLD={moi:'quydinh'}, pg=r=>{ const k=OLD[r[1]]||r[1]||''; return PAGES[k]?
 NAV.push({h:'Thuế & tuân thủ',i:Object.entries(PAGES).filter(([k])=>k!=='camnang').map(([k,[l,ic]])=>['tax'+(k?'/'+k:''),l,ic])});
 const _view=view; view=function(r){ applyVat(); return r[0]==='tax'?'<div data-vi>'+PAGES[pg(r)][2]()+'<p class="hint tx-note">Nội dung để nhắc việc, căn cứ văn bản đăng trên trang của cơ quan nhà nước. Kế toán đọc văn bản gốc trước khi kê khai.</p></div>':_view(r); };
 const _titleOf=titleOf; titleOf=function(){ return ROUTE[0]==='tax'?PAGES[pg(ROUTE)][0]:_titleOf(); };
-/* Thứ tự thẻ theo ngành: sáu thẻ đầu nằm ngoài, phần còn lại trong "Xem thêm".
- * Ngành mua bán có hóa đơn: hóa đơn, thuế suất trước. Trái cây tươi: tiền mặt, hóa đơn, rồi hồ sơ hoàn thuế (có xuất khẩu) hoặc hồ sơ người bán; hàng tươi không thuộc diện 8% nên thuế suất để sau. */
-const tabRank=()=>INP()?['tax','tax/tin','tax/hoadon','tax/thuesuat','tax/lich','tax/tienmat']:['tax','tax/tin','tax/tienmat','tax/hoadon',hasExport()?'tax/hoanthue':'tax/bangke','tax/lich','debt/bk02','tax/bangke'];
+/* Menu hai cấp: hàng trên là năm mục theo việc của kế toán, hàng dưới là các trang trong mục đang mở. */
+SUB_TREE.tax=[['Việc cần làm',['tax']],['Mua vào',['tax/tienmat','tax/bangke','debt/bk02']],['Bán ra',['tax/hoadon','tax/thuesuat']],['Kê khai',['tax/lich','tax/hoanthue','tax/doanhthu']],['Tin và quy định',['tax/tin','tax/quydinh']]];
+Object.assign(I18N_EN,{'Mua vào':'Purchases','Bán ra':'Sales','Kê khai':'Filing','Tin và quy định':'News and rules'});
 // Ẩn trang không dùng tới: Bảng kê 02 với ngành có hóa đơn, Hoàn thuế khi chưa có hàng xuất khẩu
 const hidden=()=>(INP()?['tax/bangke']:[]).concat(hasExport()?[]:['tax/hoanthue']);
-const _nav=navHtml; navHtml=function(){ const g=NAV.find(x=>x.i.some(i=>i[0]==='tax')); if(!g) return _nav.apply(this,arguments); const keep=g.i, hide=hidden(), O=tabRank(), at=x=>{ const i=O.indexOf(x[0]); return i<0?99:i; }; g.i=keep.filter(x=>!hide.includes(x[0])).sort((a,b)=>at(a)-at(b)); try{ return _nav.apply(this,arguments); } finally{ g.i=keep; } };
+const _nav=navHtml; navHtml=function(){ const g=NAV.find(x=>x.i.some(i=>i[0]==='tax')); if(!g) return _nav.apply(this,arguments); const keep=g.i, hide=hidden(); g.i=keep.filter(x=>!hide.includes(x[0])); try{ return _nav.apply(this,arguments); } finally{ g.i=keep; } };
 
 const val=id=>{ const e=document.getElementById(id); return e?e.value.trim():''; };
 const deny=()=>{ toast('Bạn không có quyền sửa số liệu thuế.',true); };

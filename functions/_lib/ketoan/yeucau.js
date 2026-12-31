@@ -86,14 +86,16 @@ const tenant = {
 };
 
 /* ---- Đơn vị kế toán ---- */
-const firmTicket = async (c, id) => { const t = await c.db.prepare(`SELECT ${COLS} FROM kt_tickets t WHERE t.id = ? AND t.firm_id = ?`).bind(+id || 0, c.me.firmId).first(); if (!t) bad('Không tìm thấy yêu cầu.', 404); t.tenant = (await firmLink(c.db, c.me.firmId, t.link_id)).t_name; return t; };
+/** Superadmin vào nhanh không đọc được yêu cầu chưa được nhờ xem, giống trang Superadmin. */
+const kin = (c, t) => !!c.me.viaSuper && !t.shared_at, che = (t) => ({ ...t, title: null, doc_no: null, doc_id: null, created_by: null });
+const firmTicket = async (c, id) => { const t = await c.db.prepare(`SELECT ${COLS} FROM kt_tickets t WHERE t.id = ? AND t.firm_id = ?`).bind(+id || 0, c.me.firmId).first(); if (!t) bad('Không tìm thấy yêu cầu.', 404); if (kin(c, t)) bad('Chỉ xem được nội dung khi doanh nghiệp hoặc đơn vị kế toán bấm Nhờ Salefronts xem.', 403); t.tenant = (await firmLink(c.db, c.me, t.link_id)).t_name; return t; };
 const firm = {
   'GET yeu-cau': async (c) => {
     await sweep(c.db, 'firm_id', c.me.firmId);
     if (c.arg) return thread(c.db, await firmTicket(c, c.arg));
-    const links = await linksOfFirm(c.db, c.me.firmId); if (!links.length) return { items: [] };
+    const links = await linksOfFirm(c.db, c.me); if (!links.length) return { items: [] };
     const name = new Map(links.map((l) => [l.id, l.t_name]));
-    return { items: (await c.db.prepare(`SELECT ${COLS} FROM kt_tickets t WHERE t.link_id IN (${links.map(() => '?')}) ORDER BY CASE t.status WHEN 'ke_toan' THEN 0 WHEN 'doanh_nghiep' THEN 1 ELSE 2 END, CASE WHEN t.status = 'ke_toan' THEN t.due_at END, t.updated_at DESC LIMIT 300`).bind(...links.map((l) => l.id)).all()).results.map((t) => ({ ...t, tenant: name.get(t.link_id) })) };
+    return { items: (await c.db.prepare(`SELECT ${COLS} FROM kt_tickets t WHERE t.link_id IN (${links.map(() => '?')}) ORDER BY CASE t.status WHEN 'ke_toan' THEN 0 WHEN 'doanh_nghiep' THEN 1 ELSE 2 END, CASE WHEN t.status = 'ke_toan' THEN t.due_at END, t.updated_at DESC LIMIT 300`).bind(...links.map((l) => l.id)).all()).results.map((t) => ({ ...(kin(c, t) ? che(t) : t), tenant: name.get(t.link_id) })) };
   },
   'POST tra-loi': async (c) => { const t = await firmTicket(c, c.arg); if (await reply(c, t, 'kt', c.me.name)) tell(c, t.tenant_id, 'Kế toán đã trả lời: ' + t.title, '', 'ketoan/yc/' + t.id); },
   'POST nho-salefronts': async (c) => { const t = await firmTicket(c, c.arg); await share(c, t, c.me.name, t.tenant_id, c.me.firmId); },
@@ -110,7 +112,7 @@ const superApi = {
       await log(c.db, { tenant: t.tenant_id, actor: 'super:' + c.me.email, action: 'Xem nội dung yêu cầu', detail: '#' + t.id }); return thread(c.db, t);
     }
     const r = (await c.db.prepare(`SELECT ${COLS}, x.name AS tenant, f.name AS firm FROM kt_tickets t JOIN tenants x ON x.id = t.tenant_id JOIN kt_firms f ON f.id = t.firm_id ORDER BY t.status = 'xong', t.due_at LIMIT 300`).all()).results;
-    return { items: r.filter((t) => superSees(c.me, t.tenant_id)).map((t) => (t.shared_at ? t : { ...t, title: null, doc_no: null, doc_id: null, created_by: null })) };
+    return { items: r.filter((t) => superSees(c.me, t.tenant_id)).map((t) => (t.shared_at ? t : che(t))) };
   },
 };
 on('tenantMe', async ({ db, link, me }) => ({ yc: scopeOf(me.perms).wide ? (await db.prepare("SELECT COUNT(*) AS n FROM kt_tickets WHERE tenant_id = ? AND link_id = ? AND status = 'doanh_nghiep' AND close_at > datetime('now')").bind(link.tenant_id, link.id).first()).n : 0 }));

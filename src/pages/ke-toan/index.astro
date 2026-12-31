@@ -6,14 +6,16 @@ import '../../styles/ketoan.css';
 ---
 <Base title="Cổng kế toán" appTitle="SF Kế toán">
   <header class="top"><a href="#viec" class="brand"><Logo /><div><b>Cổng kế toán</b><small id="k-firm"></small></div></a><nav id="k-nav" aria-label="Mục"></nav><span class="sp"></span><div class="who"><span class="txt" id="k-me"></span><button class="btn sm" type="button" id="k-out">Đăng xuất</button></div></header>
+  <div id="k-via" class="k-via" hidden></div>
   <main class="k-page" id="k-main" tabindex="-1"><p class="empty">Đang tải…</p></main>
 </Base>
 <script>
   import { $, call, esc, ME, toast, type Tab } from '../../lib/ketoan/chung';
   import { viec } from '../../lib/ketoan/viec';
+  import { doiSoat } from '../../lib/ketoan/doisoat';
   import { yeuCau } from '../../lib/ketoan/yeucau';
   import { khachPhi, bieuPhi } from '../../lib/ketoan/phi';
-  const TABS: Tab[] = [viec, yeuCau, khachPhi, bieuPhi];
+  const TABS: Tab[] = [viec, doiSoat, yeuCau, khachPhi, bieuPhi];
   const main = $('k-main'), at = () => { const [k, a = ''] = location.hash.slice(1).split('/'); return { t: TABS.find((x) => x.key === k) || TABS[0], a }; };
   function nav() {
     const { t } = at(), cho = TABS.reduce((s, x) => s + (x.count?.() || 0), 0); document.title = (cho ? `(${cho}) ` : '') + 'Cổng kế toán · Salefronts';
@@ -22,11 +24,17 @@ import '../../styles/ketoan.css';
   let lan = 0;
   async function route() { const n = ++lan, { t, a } = at(); try { await t.show(main, a); } catch (e) { if (n !== lan) return; main.innerHTML = `<div class="alert bad" role="alert">${esc((e as Error).message)}</div><button class="btn" type="button">Thử lại</button>`; main.querySelector('button')?.addEventListener('click', route, { once: true }); } nav(); }
   const tick = () => { if (!document.hidden) void Promise.all(TABS.map((t) => t.poll?.())).then(nav).catch(() => { /* mạng chập chờn: lần sau thử lại */ }); };
-  $('k-out').addEventListener('click', async () => { await call('logout', {}).catch(() => {}); location.href = '/ke-toan/login'; });
+  $('k-out').addEventListener('click', async () => { await call('logout', {}).catch(() => {}); location.href = ME.via ? '/super/ke-toan' : '/ke-toan/login'; });
+  /** Superadmin vào nhanh: dải nhắc đang xem đơn vị nào, còn bao lâu. Máy chủ là nơi chặn mọi thao tác ghi. */
+  function vaoNhanh(me: { firm: string; viaSuper: string; left: number }) {
+    const het = Date.now() + me.left, box = $('k-via'); $('k-out').textContent = 'Thoát, về Superadmin';
+    const ve = () => { const m = Math.ceil((het - Date.now()) / 6e4); if (m <= 0) { location.href = '/super/ke-toan'; return; } box.innerHTML = `<span>Bạn đang xem cổng của <b>${esc(me.firm)}</b> bằng tài khoản Superadmin (${esc(me.viaSuper)}). Chỉ xem, không soát hay trả lời thay. Còn ${m >= 60 ? Math.floor(m / 60) + ' giờ ' : ''}${m % 60} phút.</span><a href="/super/ke-toan">Về trang Superadmin</a>`; box.hidden = false; };
+    ve(); setInterval(ve, 30000);
+  }
   void (async () => {
     try {
       const { me, links } = await call('toi'); if (me.mustChange) { location.href = '/ke-toan/login?doi=1'; return; }
-      Object.assign(ME, { name: me.name, email: me.email, firm: me.firm, links }); $('k-firm').textContent = me.firm; $('k-me').textContent = me.name;
+      Object.assign(ME, { name: me.name, email: me.email, firm: me.firm, links, via: me.viaSuper }); $('k-firm').textContent = me.firm; $('k-me').textContent = me.name; if (me.viaSuper) vaoNhanh(me);
       window.addEventListener('hashchange', route); await route(); await yeuCau.poll?.(); nav();
       setInterval(tick, 60000); document.addEventListener('visibilitychange', tick);
     } catch (e) { toast((e as Error).message, true); }

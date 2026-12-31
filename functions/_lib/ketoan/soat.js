@@ -52,13 +52,13 @@ const COLS = 'r.id, r.link_id, r.doc_kind, r.doc_id, r.doc_no, r.doc_date, r.par
 const notesOf = async (db, ids) => { const out = []; for (let i = 0; i < ids.length; i += 90) { const p = ids.slice(i, i + 90); out.push(...(await db.prepare(`SELECT id, review_id, level, rule, cat, body, status, due_at, reply, done_by, done_at, created_by, created_at FROM kt_notes WHERE review_id IN (${p.map(() => '?')}) ORDER BY id`).bind(...p).all()).results); } return out; };
 async function firmReview(c, id) {
   const r = await c.db.prepare('SELECT * FROM kt_reviews WHERE id = ? AND firm_id = ?').bind(+id || 0, c.me.firmId).first(); if (!r) bad('Không tìm thấy bộ chứng từ.', 404);
-  return { r, l: await firmLink(c.db, c.me.firmId, r.link_id) };
+  return { r, l: await firmLink(c.db, c.me, r.link_id) };
 }
 const CHANGED = 'Bộ này vừa được đổi ở nơi khác. Mở lại để xem bản mới.';
 
 const firm = {
   'GET viec': async (c) => {
-    const links = await linksOfFirm(c.db, c.me.firmId); if (!links.length) return { items: [], counts: {} };
+    const links = await linksOfFirm(c.db, c.me); if (!links.length) return { items: [], counts: {} };
     for (let i = 0; i < links.length; i += 5) await Promise.all(links.slice(i, i + 5).map((l) => sync(c.db, l)));
     const ids = links.map((l) => l.id), IN = `link_id IN (${ids.map(() => '?')})`, st = c.q.get('tt') === 'da_soat' ? 'da_soat' : c.q.get('tt') === 'doanh_nghiep' ? 'doanh_nghiep' : 'ke_toan';
     const [items, n] = await c.db.batch([
@@ -84,7 +84,7 @@ const firm = {
       ...L.map((n) => c.db.prepare('INSERT INTO kt_notes (review_id, tenant_id, level, rule, cat, body, due_at, created_by) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM kt_reviews WHERE id = ? AND op = ?)').bind(r.id, r.tenant_id, n.level, n.rule, n.cat, n.body, due, c.me.name, r.id, op)),
     ]);
     if (!res[0].meta.changes) bad(CHANGED, 409);
-    tell(c, r.tenant_id, `Kế toán nhắc ${L.length} việc ở ${r.doc_no}`, L[0].body, 'ketoan');
+    tell(c, r.tenant_id, `Kế toán nhắc ${L.length} việc ở ${r.doc_no}`, L[0].body, 'ketoan/bo');
     return { ok: true };
   },
   'POST xong': async (c) => {
@@ -103,7 +103,7 @@ const firm = {
     ]);
     if (!res[0].meta.changes) bad(CHANGED, 409);
     if (wrong.length) await log(c.db, { firm: r.firm_id, tenant: r.tenant_id, actor: c.me.email, action: 'Đã soát dù còn mục chưa khớp', detail: r.doc_no + ': ' + wrong.map((x) => x.t).join('; ') });
-    if (r.flow === 'truoc') tell(c, r.tenant_id, `Đã soát ${r.doc_no} trước giờ xe chạy`, nen[0] || '', 'ketoan');
+    if (r.flow === 'truoc') tell(c, r.tenant_id, `Đã soát ${r.doc_no} trước giờ xe chạy`, nen[0] || '', 'ketoan/bo');
     return { ok: true };
   },
   // Tệp chỉ trả cho khung xem trong cổng: không có tên tải về, mở thẳng địa chỉ trên trình duyệt bị từ chối.

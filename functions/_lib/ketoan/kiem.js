@@ -23,14 +23,18 @@ export const canSend = (kind, d) => !!d && !d.prodId && d.status !== 'CANCELLED'
 export function facts(state, kind, d) {
   return { doc_no: d.no || d.id, doc_date: d.date || '', party: partyOf(state, kind, d).name || '', amount: total(kind, d), is_export: isExport(state, kind, d) ? 1 : 0 };
 }
+/** Mã ngắn của một chuỗi, chỉ để so sánh có đổi hay không (cyrb53). */
+export function dau(s) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
 /** Dấu nội dung: đổi hàng, tiền, đối tác, số hóa đơn hoặc giấy tờ thì dấu đổi, bộ đã soát phải soát lại. */
 export function fingerprint(kind, d, files) {
   const s = JSON.stringify([d.date, d.supplierId, d.customerId, d.invoiceNo, d.bkNo, d.containerNo, d.refNo, vatNoOf(d), (d.lines || []).map((l) => [l.productId, +l.qty || 0, +l.price || 0, l.type, +l.amount || 0, l.sign]),
     files.filter((f) => !SOFT.includes(f.category)).map((f) => f.id).sort((a, b) => a - b)]);
-  let a = 0xdeadbeef, b = 0x41c6ce57; // cyrb53
-  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  return dau(s);
 }
 export const mask = (v, keep = 4) => { const s = String(v || ''); let n = (s.match(/\d/g) || []).length - keep; return s.replace(/\d/g, (x) => (n-- > 0 ? '•' : x)); };
 

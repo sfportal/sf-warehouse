@@ -19,6 +19,7 @@ test('tạo liên kết, gửi, trả lại, trả lời, đã soát', async () 
 test('phần còn giữ thì chạy, phần đã gỡ thì trả lời không có', async () => {
   const need = (k) => (co.has(k) ? 200 : 404);
   await D('GET', 'phi', null, need('phi')); await K('GET', 'phi', null, need('phi')); await S('GET', 'phi', null, need('phi')); await D('GET', 'goi', null, need('goi')); await S('GET', 'goi', null, need('goi'));
+  await D('GET', 'doi-soat', null, need('doisoat')); await K('GET', 'doi-soat', null, need('doisoat')); if (!co.has('vao')) await S('POST', 'vao', { firm_id: 1 }, 404);
   await D('GET', 'yeu-cau', null, need('yeucau')); await K('GET', 'yeu-cau', null, need('yeucau')); await S('GET', 'yeu-cau', null, need('yeucau')); await S('GET', 'ban-giao', null, need('tep')); if (!co.has('tep')) await D('GET', 'ban-giao', null, 404);
 });
 test('tắt công tắc: doanh nghiệp như bản cũ, đơn vị kế toán không còn thấy bộ nào', async () => {

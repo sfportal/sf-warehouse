@@ -113,12 +113,16 @@ const superAccount = (r) => ({ id: r.id, email: r.email, name: r.name || '', mus
 export async function getSuperSession(env, request) {
   const token = getCookie(request, SUPER_COOKIE);
   if (!token) return null;
-  const row = await env.DB.prepare(
+  const account = await superByHash(env.DB, await sha256(token));
+  return account && { account };
+}
+/** Tài khoản Superadmin của một phiên còn hạn, tìm theo mã băm của phiên. */
+export async function superByHash(db, hash) {
+  const row = await db.prepare(
     `SELECT ${SUPER_COLS} FROM super_sessions s JOIN super_accounts a ON a.id = s.account_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
-  ).bind(await sha256(token)).first();
-  if (!row || row.status !== 'Active') return null;
-  return { account: superAccount(row) };
+  ).bind(hash).first();
+  return row && row.status === 'Active' ? superAccount(row) : null;
 }
 
 export const normCode = (c) => String(c || '').trim().toUpperCase();

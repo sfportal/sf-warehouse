@@ -4,21 +4,23 @@ type Nhac = { rule: string; cat: string; body: string; level: 'phai' | 'nen' };
 const TT: [string, string][] = [['ke_toan', 'Cần soát'], ['doanh_nghiep', 'Chờ doanh nghiệp'], ['da_soat', 'Đã soát']];
 const KIND: Any = { receipts: 'Mua vào', costs: 'Chi phí', outbounds: 'Bán ra' }, REDO: Any = { sua: 'Soát lại, phiếu đã sửa', sau: 'Soát lại sau ghi sổ', tra_loi: 'Doanh nghiệp đã trả lời' };
 const NHOM = ['invoice', 'vat', 'cash', 'contract', 'delivery', 'commercial', 'customs', 'bol', 'phyto', 'other'];
-let tt = 'ke_toan', kh = '', D: Any = { items: [], counts: {} }, B: Any | null = null, nhac: Nhac[] = [], fi = 0, zoom = 1, xacnhan = false, root: HTMLElement, mark = '';
+const LOAI: [string, string][] = [['', 'Tất cả loại'], ['mua', 'Mua vào'], ['chi', 'Chi phí mua vào'], ['ban', 'Bán trong nước'], ['xk', 'Xuất khẩu']], loai = (r: Any) => (r.doc_kind === 'receipts' ? 'mua' : r.doc_kind === 'costs' ? 'chi' : r.is_export ? 'xk' : 'ban');
+let tt = 'ke_toan', kh = '', lo = '', D: Any = { items: [], counts: {} }, B: Any | null = null, nhac: Nhac[] = [], fi = 0, zoom = 1, xacnhan = false, root: HTMLElement, mark = '';
 const nhap = new Map<string, Nhac[]>(); // nhắc đang soạn của từng bộ, mở bộ khác rồi quay lại vẫn còn
 const load = async () => { D = await call('viec?tt=' + tt); const s = JSON.stringify(D), moi = s !== mark; mark = s; return moi; };
 const row = (r: Any) => `<a class="k-row${B?.bo.id === r.id ? ' on' : ''}" href="#viec/${r.id}"><span class="k-l">${r.gone ? '<span class="pill">Phiếu đã hủy</span>' : tt === 'da_soat' ? `<span class="muted">${esc(when(r.approved_at))}</span>` : due(r.due_at, r.flow === 'truoc' && r.depart_at ? 'Xe chạy' : 'Hạn')}${r.flow === 'truoc' ? '<span class="pill warn">Trước xe chạy</span>' : ''}</span><b>${esc(r.doc_no)}${ME.links.length > 1 ? ' · ' + esc(r.tenant) : ''}</b><span class="muted">${KIND[r.doc_kind]}${r.is_export ? ' xuất khẩu' : ''}, ${esc(r.party || '')}, ${fm(r.amount)} đ</span>${REDO[r.redo] ? `<span class="k-redo">${REDO[r.redo]}</span>` : ''}</a>`;
 function list() {
-  const names = [...new Set(D.items.map((r: Any) => r.tenant))] as string[], items = D.items.filter((r: Any) => !kh || r.tenant === kh);
+  const names = [...new Set(D.items.map((r: Any) => r.tenant))] as string[], items = D.items.filter((r: Any) => (!kh || r.tenant === kh) && (!lo || loai(r) === lo));
   $('k-list').innerHTML = `<div class="k-tt" role="tablist">${TT.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tt}" data-tt="${k}">${l} ${D.counts[k] || 0}</button>`).join('')}</div>`
     + (names.length > 1 || kh ? `<select class="input" id="k-kh" aria-label="Lọc theo khách"><option value="">Tất cả khách</option>${names.map((n) => `<option${n === kh ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` : '')
-    + (items.map(row).join('') || `<p class="empty">${tt === 'ke_toan' ? 'Không còn bộ nào cần soát.' : 'Chưa có bộ nào ở mục này.'}</p>`);
+    + `<select class="input" id="k-lo" aria-label="Lọc theo loại">${LOAI.map(([k, l]) => `<option value="${k}"${k === lo ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+    + (items.map(row).join('') || `<p class="empty">${lo ? 'Không có bộ nào thuộc loại này ở mục đang chọn.' : tt === 'ke_toan' ? 'Không còn bộ nào cần soát.' : 'Chưa có bộ nào ở mục này.'}</p>`);
 }
 const soan = () => `<div class="k-soan">${nhac.map((n, i) => `<div class="k-nh"><textarea class="input" rows="3" maxlength="1000" data-nb="${i}" aria-label="Nội dung nhắc ${i + 1}" placeholder="Viết rõ cần sửa gì, ở giấy nào">${esc(n.body)}</textarea><div class="k-l"><label><input type="checkbox" data-nl="${i}"${n.level === 'phai' ? ' checked' : ''}> Phải sửa mới duyệt</label><select class="input k-cat" data-nc="${i}" aria-label="Giấy cần bổ sung"><option value="">Không cần thêm giấy</option>${NHOM.map((c) => `<option value="${c}"${c === n.cat ? ' selected' : ''}>${esc(B!.cats[c] || c)}</option>`).join('')}</select><button type="button" class="btn sm" data-nx="${i}">Bỏ</button></div></div>`).join('')}<button type="button" class="btn" data-them>Thêm nội dung nhắc</button></div>`;
 function detail() {
   const el = $('k-bo'); root.classList.toggle('mo', !!B); if (!B) { el.innerHTML = '<p class="empty">Chọn một bộ ở danh sách để soát.</p>'; return; }
-  const { bo, doc: d, files, notes, checks, fee } = B, mine = bo.status === 'ke_toan', p = d.party, sai = checks.filter((c: Any) => !c.ok), f = files[fi], has = (k: string) => nhac.some((n) => n.rule === k);
-  el.innerHTML = `<p class="k-back"><a href="#viec">Về danh sách</a></p><header class="k-h"><div><h1>${esc(bo.doc_no)}</h1><p>${esc(bo.tenant)}, ${esc(d.label)} ngày ${fd(d.date)}</p></div><div class="k-l"><b class="k-sum">${fm(d.amount)} đ</b>${bo.status === 'da_soat' ? `<span class="pill ok">Đã soát ${esc(when(bo.approved_at))}</span>` : mine ? due(bo.due_at, bo.depart_at ? 'Xe chạy' : 'Hạn') : '<span class="pill warn">Chờ doanh nghiệp</span>'}</div></header>
+  const { bo, doc: d, files, notes, checks, fee } = B, mine = bo.status === 'ke_toan' && !ME.via, p = d.party, sai = checks.filter((c: Any) => !c.ok), f = files[fi], has = (k: string) => nhac.some((n) => n.rule === k);
+  el.innerHTML = `<p class="k-back"><a href="#viec">Về danh sách</a></p><header class="k-h"><div><h1>${esc(bo.doc_no)}</h1><p>${esc(bo.tenant)}, ${esc(d.label)} ngày ${fd(d.date)}</p></div><div class="k-l"><b class="k-sum">${fm(d.amount)} đ</b>${bo.status === 'da_soat' ? `<span class="pill ok">Đã soát ${esc(when(bo.approved_at))}</span>` : bo.status === 'ke_toan' ? due(bo.due_at, bo.depart_at ? 'Xe chạy' : 'Hạn') : '<span class="pill warn">Chờ doanh nghiệp</span>'}</div></header>
     ${bo.flow === 'truoc' ? '<p class="alert info">Soát trước giờ xe chạy: xem phiếu và giấy đã có. Khi doanh nghiệp ghi sổ xong, bộ này quay lại một lần để soát hóa đơn, không tính thêm phí.</p>' : ''}
     <section class="k-tw"><div class="k-xem"><div class="k-tabs" role="tablist" aria-label="Giấy tờ">${files.map((x: Any, i: number) => `<button type="button" role="tab" aria-selected="${i === fi}" data-f="${i}">${esc((x.category !== 'other' && B!.cats[x.category]) || x.name.replace(/\.\w+$/, '').slice(0, 40))}</button>`).join('') || '<span class="muted">Bộ này chưa có giấy đính kèm.</span>'}</div>
       ${f ? `<div class="k-l k-bar"><span class="k-fn">${esc(f.name)}</span><button type="button" class="btn sm" data-z="-1" aria-label="Thu nhỏ">Nhỏ</button><button type="button" class="btn sm" data-z="1" aria-label="Phóng to">Lớn</button></div><div class="k-pg" id="k-pg" tabindex="0"></div>` : ''}</div>
@@ -34,7 +36,7 @@ const draw = async () => { const f = B!.files[fi], bo = B!.bo.id, box = $('k-pg'
 const redrawSoan = (focus?: number) => { $('k-soan').innerHTML = nhac.length ? soan() : ''; nhap.set(String(B!.bo.id), nhac); (root.querySelector('[data-tra]') as HTMLElement).textContent = nhac.length ? 'Trả lại để sửa' : 'Cần sửa'; root.querySelectorAll<HTMLButtonElement>('[data-ask]').forEach((b) => { const on = nhac.some((n) => n.rule === b.dataset.ask); b.disabled = on; b.textContent = on ? 'Đã thêm' : 'Nhắc'; }); if (focus != null) root.querySelector<HTMLElement>(`[data-nb="${focus}"]`)?.focus(); };
 async function open(id: string) { B = id ? await call('bo/' + encodeURIComponent(id)) : null; nhac = nhap.get(id) || []; fi = 0; zoom = 1; xacnhan = false; }
 /** Xong một bộ thì mở bộ kế tiếp đang chờ, khỏi quay về danh sách. */
-async function next() { const id = String(B!.bo.id); nhap.delete(id); await load(); const n = tt === 'ke_toan' && innerWidth > 900 ? D.items.find((r: Any) => !r.gone && String(r.id) !== id) : null; location.hash = n ? '#viec/' + n.id : '#viec'; }
+async function next() { const id = String(B!.bo.id); nhap.delete(id); await load(); const n = tt === 'ke_toan' && innerWidth > 900 ? D.items.find((r: Any) => !r.gone && String(r.id) !== id && (!lo || loai(r) === lo)) : null; location.hash = n ? '#viec/' + n.id : '#viec'; }
 async function reopen() { const id = String(B!.bo.id); await open(id); detail(); }
 function bind() {
   root.addEventListener('click', (e) => {
@@ -54,8 +56,10 @@ function bind() {
         await next(); return 'Đã soát xong';
       }); }
   });
-  root.addEventListener('input', (e) => { const t = e.target as HTMLInputElement, x = t.dataset; if (x.nb) nhac[+x.nb].body = t.value; if (x.nl) nhac[+x.nl].level = t.checked ? 'phai' : 'nen'; if (x.nc) nhac[+x.nc].cat = t.value; if (t.id === 'k-kh') { kh = t.value; list(); } if (B) nhap.set(String(B.bo.id), nhac); });
+  root.addEventListener('input', (e) => { const t = e.target as HTMLInputElement, x = t.dataset; if (x.nb) nhac[+x.nb].body = t.value; if (x.nl) nhac[+x.nl].level = t.checked ? 'phai' : 'nen'; if (x.nc) nhac[+x.nc].cat = t.value; if (t.id === 'k-kh') { kh = t.value; list(); } if (t.id === 'k-lo') { lo = t.value; list(); } if (B) nhap.set(String(B.bo.id), nhac); });
 }
+/** Mở Bàn việc đã lọc sẵn theo khách và loại, từ thẻ Đối soát. */
+export const locViec = (khach: string, l: string) => { kh = ME.links.length > 1 ? khach : ''; lo = l; };
 export const viec: Tab = {
   key: 'viec', label: 'Bàn việc', count: () => (tt === 'ke_toan' ? D.items.length : D.counts.ke_toan || 0),
   async show(el, arg) {
