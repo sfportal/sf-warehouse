@@ -141,10 +141,13 @@ function autoCheck(o,key){
 }
 // Mục hồ sơ sầu riêng tự đánh dấu "Đã có" khi đã ghi số chứng từ ở khung Thông tin xuất khẩu.
 const CL_FROM_EXP={phyto:'phytoNo',coE:'coNo',contract:'contractNo',invoice:'invoiceNo',customs:'customsNo',transport:'bolNo',einv:'vatNo',pesticide:'labNo'};
+const CL_TEST={pesticide:'bvtv',metal:'cadimi',yellowO:'vango'};
 function clState(o){
-  const c=o.compliance||{}, ex=o.exportInfo||{};
+  const c=o.compliance||{}, ex=o.exportInfo||{}, X=window.DOS?DOS.exTest(o):null;
   return ITEMS.map(it=>{ const m=c[it.key]||{}, a=it.auto?autoCheck(o,it.key):null; const xf=CL_FROM_EXP[it.key], xv=xf?String(ex[xf]||'').trim():'';
     let st=m.st==='na'?'na':a?a.st:(m.st||'todo'); if(xv&&(st==='todo'||st==='doing')) st='ok';
+    const tr=X&&CL_TEST[it.key]?X.at(CL_TEST[it.key]):''; // kết quả ở phiếu xét nghiệm: ghi một lần, danh mục tự theo
+    if(tr==='ok'||tr==='fail') return Object.assign({},it,{st:tr==='ok'?'ok':'todo',ref:m.ref||X.no||'',date:m.date||X.date||'',note:m.note||'',info:tr==='ok'?'Đạt theo phiếu xét nghiệm'+(X.no?' '+X.no:''):'KHÔNG ĐẠT theo phiếu xét nghiệm'+(X.no?' '+X.no:''),by:m.by||'',at:m.at||''});
     return Object.assign({},it,{st,ref:m.ref||xv||'',date:m.date||'',note:m.note||'',info:a?a.info:(xv&&!m.ref?'Theo Thông tin xuất khẩu: '+xv:''),by:m.by||'',at:m.at||''}); });
 }
 function clScore(o){ const s=clState(o).filter(x=>x.st!=='na'), req=s.filter(x=>x.req); const ok=s.filter(x=>x.st==='ok').length;
@@ -167,7 +170,6 @@ const EXF=[
   ['invoiceNo','Số hóa đơn thương mại',1,'Commercial invoice',''],
   ['vatNo','Số hóa đơn GTGT (thuế 0%)',1,'',''],
   ['vatDate','Ngày lập hóa đơn GTGT',0,'',''],
-  ['labNo','Số phiếu kiểm nghiệm',0,'Dư lượng BVTV, kim loại nặng, vàng O',''],
 ];
 const INCOTERMS=['EXW','FCA','FOB','CFR','CIF','CPT','CIP','DAP','DPU','DDP'];
 function exSuggest(o){
@@ -189,7 +191,7 @@ function exPanel(o){
   return '<div class="panel ex-panel"><div class="ph"><h2>Thông tin xuất khẩu</h2>'+(miss.length?'<span class="pill warn">Thiếu '+miss.length+' mục</span>':'<span class="pill ok">Đủ thông tin</span>')
     +'<span class="hint" style="margin-left:8px">Cập nhật được cả khi phiếu đã ghi sổ.</span><span class="sp"></span>'+(ro?'':'<button class="btn sm p" data-act="exSave" data-a="'+esc(o.id)+'">'+ico('check')+'Lưu thông tin</button>')+'</div><div class="pb">'
     +(miss.length||fMiss.length?'<div class="alert warn" style="margin:0 0 12px">'+(miss.length?'Chưa ghi: <b>'+miss.map(f=>esc(f[1])).join(', ')+'</b>. ':'')+(fMiss.length?'Chưa đính kèm: <b>'+fMiss.map(c=>esc(F.label(c))).join(', ')+'</b> (khung Tệp đính kèm bên dưới).':'')+'</div>':'')
-    +'<div class="fg">'+EXF.map(fld).join('')
+    +(window.DOS&&DOS.sees()?DOS.testBox(o):'')+'<div class="fg">'+EXF.map(fld).join('')
     +'<div class="f"><label>Số container</label><input value="'+esc(o.containerNo||'')+'" disabled></div><div class="f"><label>Số seal</label><input value="'+esc(o.sealNo||'')+'" disabled></div></div>'
     +(o.exportInfo&&o.exportInfo.by?'<p class="hint" style="margin:8px 0 0">Cập nhật bởi '+esc(o.exportInfo.by)+' lúc '+new Date(o.exportInfo.at).toLocaleString(LOC())+'</p>':'')+'</div></div>';
 }
@@ -211,6 +213,7 @@ function vExport(){
   const outs=S.docs.outbounds.filter(o=>o.status!=='CANCELLED'&&isExport(o)&&o.date>=f.from&&o.date<=f.to).sort((a,b)=>a.date<b.date?1:-1);
   const all=outs.map(o=>{ const sc=dur?clScore(o):null, ex=exMissing(o), fm=F?(F.missing('outbounds',o)||[]):[];
     const miss=ex.map(x=>x[1]).concat(fm.map(c=>'Tệp: '+F.label(c))).concat(sc?sc.missReq.map(x=>x.label.split(' (')[0].split(':')[0]):[]);
+    const xt=window.DOS&&BIZ.type()==='fresh'?DOS.exTest(o).st:''; if(xt==='fail') miss.unshift('Xét nghiệm không đạt'); else if(!sc&&(xt==='miss'||xt==='wait')) miss.push('Phiếu xét nghiệm');
     return {o,sc,miss:[...new Set(miss)]}; });
   const rows=all.filter(x=>!f.miss||x.miss.length), full=all.filter(x=>!x.miss.length).length;
   return head('Hồ sơ xuất khẩu','Theo dõi mã vùng trồng, mã đóng gói, số chứng từ và giấy tờ đính kèm của từng đơn xuất khẩu. Bấm số phiếu để bổ sung.','<a class="btn" href="#/admin/settings">'+ico('gear')+'Ngành hàng & CSĐG</a>')

@@ -95,6 +95,8 @@ export function viewFor(state, perms, user) {
 export const DOSSIER_PERM = ['*', 'settings', 'master', 'approve', 'post', 'debt'];
 /** Giấy của lô, của mẻ do kho, xưởng tự nộp (trừ quyết định xuất xưởng). */
 const batchPaper = (d, perms) => ['lot', 'batch'].includes(d.scope) && d.type !== 'xuatxuong' && ['*', 'produce', 'create_adjust'].some((p) => perms.includes(p));
+/** Phiếu xét nghiệm của container: người lập phiếu xuất ghi được. */
+const orderPaper = (d, perms) => d.scope === 'order' && ['*', 'create_outbound'].some((p) => perms.includes(p));
 /** Vai trò này có được xem tệp đính kèm của chứng từ không. */
 export function seesFiles(kind, doc, perms, user) {
   const s = scopeOf(perms);
@@ -107,7 +109,7 @@ export function seesFiles(kind, doc, perms, user) {
   return s.master || perms.includes(CREATE_PERM[kind]);
 }
 export function editsFiles(kind, doc, perms, user) {
-  if (kind === 'dossiers') return !!doc && (DOSSIER_PERM.some((p) => perms.includes(p)) || batchPaper(doc, perms));
+  if (kind === 'dossiers') return !!doc && (DOSSIER_PERM.some((p) => perms.includes(p)) || batchPaper(doc, perms) || orderPaper(doc, perms));
   const gave = !!(doc && doc.delivery && user && doc.delivery.byId === user.id); // người giao đính ảnh phiếu giao, không xem được tệp khác của phiếu
   return perms.includes('*') || ((gave || seesFiles(kind, doc, perms, user)) && ['approve', 'post', CREATE_PERM[kind]].some((p) => perms.includes(p)));
 }
@@ -293,13 +295,14 @@ function recipeProblem(cur, next, can) {
   for (const [id, o] of A) if (!B.has(id)) { if (!may) return 'Bạn không có quyền xóa công thức.'; if ((next.productions || []).some((p) => p && p.recipeId === id)) return 'Công thức ' + (o.no || id) + ' đã dùng cho phiếu sản xuất, chỉ ngừng dùng chứ không xóa.'; }
   return null;
 }
-const SCOPES = ['company', 'product', 'supplier', 'lot', 'batch'];
+const SCOPES = ['company', 'product', 'supplier', 'lot', 'batch', 'order'];
+const badTests = (t) => t != null && (typeof t !== 'object' || Array.isArray(t) || Object.keys(t).length > 12 || Object.entries(t).some(([k, v]) => !/^[a-z]{1,20}$/.test(k) || !['', 'ok', 'fail', 'na'].includes(v)));
 function dossierProblem(cur, next, can) {
   if (canon(cur.dossiers || []) === canon(next.dossiers || [])) return null;
   const A = byId(cur.dossiers), B = byId(next.dossiers), all = can(...DOSSIER_PERM), batch = can('produce', 'create_adjust');
-  const day = (v) => v === '' || v == null || /^\d{4}-\d{2}-\d{2}$/.test(String(v)), may = (d) => all || (batch && ['lot', 'batch'].includes(d.scope) && d.type !== 'xuatxuong');
+  const day = (v) => v === '' || v == null || /^\d{4}-\d{2}-\d{2}$/.test(String(v)), may = (d) => all || (batch && ['lot', 'batch'].includes(d.scope) && d.type !== 'xuatxuong') || (d.scope === 'order' && can('create_outbound'));
   for (const [id, d] of B) { const o = A.get(id); if (o && same(o, d)) continue;
-    if (!SCOPES.includes(d.scope) || !String(d.type || '').trim() || (d.scope !== 'company' && !d.refId) || !day(d.issued) || !day(d.expires)) return 'Giấy tờ thiếu thông tin hoặc sai ngày.';
+    if (!SCOPES.includes(d.scope) || !String(d.type || '').trim() || (d.scope !== 'company' && !d.refId) || !day(d.issued) || !day(d.expires) || !day(d.sampled) || badTests(d.tests)) return 'Giấy tờ thiếu thông tin hoặc sai ngày.';
     if (!may(d) || (o && !may(o))) return 'Bạn không có quyền sửa giấy tờ này.';
     if (o && (o.scope !== d.scope || o.refId !== d.refId || o.type !== d.type)) return 'Không chuyển giấy tờ sang chỗ khác được, hãy lập giấy tờ mới.'; }
   for (const [id, o] of A) if (!B.has(id) && !may(o)) return 'Bạn không có quyền xóa giấy tờ này.';

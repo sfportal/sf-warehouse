@@ -152,6 +152,12 @@ test('phiếu sản xuất: đúng quyền, giá thành máy chủ tính lại, 
   c.productions = [sx({ status: 'CANCELLED' })]; assert.match(ed([...SXU, ...KTO], (x) => { x.note = 'a'; }), /đã đóng/);
   const v = viewFor(c, HT, BA).productions[0]; assert.equal(v.costs, undefined); assert.equal(v.outs[0].price, undefined); // hiện trường không nhận chi phí, giá
 });
+test('phiếu xét nghiệm container: người lập phiếu xuất ghi được, kho xưởng thì không; kết quả lạ bị từ chối', () => {
+  const c = base(); c.dossiers = []; const add = (d, perms) => run(c, { up: [{ c: 'dossiers', id: 'H1', r: { id: 'H1', scope: 'order', refId: 'O1', lot: '', type: 'xetnghiem', sampled: '2026-12-01', tests: { cadimi: 'ok', vango: '' }, ...d }, was: [] }] }, perms, TK).denied;
+  assert.equal(add({}, ['create_outbound']), null); assert.equal(add({}, ['approve']), null); assert.match(add({}, ['produce']), /quyền/);
+  assert.match(add({ scope: 'company', refId: '' }, ['create_outbound']), /quyền/); assert.match(add({ scope: 'lot' }, ['create_outbound']), /quyền/);
+  for (const bad of [{ tests: { cadimi: 'tốt' } }, { tests: ['ok'] }, { tests: { '<b>': 'ok' } }, { sampled: 'hôm qua' }]) assert.match(add(bad, ['create_outbound']), /thiếu thông tin|sai ngày/);
+});
 test('giấy tờ hồ sơ: kho chỉ sửa giấy của lô, mẻ; không tự duyệt xuất xưởng', () => {
   const c = base(); c.dossiers = []; const add = (d, perms) => run(c, { up: [{ c: 'dossiers', id: 'H1', r: { id: 'H1', scope: 'lot', refId: 'P1', lot: 'L1', type: 'kiemlo', ...d }, was: [] }] }, perms, TK).denied;
   assert.equal(add({}, ['produce']), null); assert.match(add({ type: 'xuatxuong', result: 'pass' }, ['produce']), /quyền/); assert.equal(add({ type: 'xuatxuong', result: 'pass' }, ['approve']), null); assert.match(add({ scope: 'company', refId: '' }, ['produce']), /quyền/); assert.match(add({ expires: '31/12/2026' }, ['approve']), /sai ngày/);

@@ -324,12 +324,12 @@ export function soan(g) {
       ['Tìm đơn hoặc lô', 'Gõ số phiếu, tên khách, số hóa đơn hoặc mã lô.', 'truy-xuat-tim', 'tim'],
       ['Xem đường đi của hàng', M ? 'Người bán, lô nguyên liệu, mẻ sản xuất, lô đã giao, khách hàng.' : 'Người bán, lô nhập, lô đã giao, khách hàng.', 'truy-xuat', 'duong'],
       ['Xác nhận lô đã giao', 'Nếu phiếu xuất chưa chỉ rõ lô, nguồn gốc đang suy theo thứ tự nhập trước xuất trước. Hỏi lại kho rồi xác nhận.', 'truy-xuat', 'xacnhan'],
-      ['Gửi cho khách', '“Bản cho khách” không có giá, không lộ tên người bán.', 'truy-xuat', 'khach'],
+      ['Gửi cho khách', '“Gửi cho khách” mở bản không có giá, không lộ tên người bán. Cuối trang có “Bộ giấy gửi khách”: bỏ chọn giấy không cần rồi bấm “Tải bộ giấy”.', 'truy-xuat', 'khach'],
     ], xong: 'Có bản truy xuất PDF và bộ giấy tờ đi kèm.', loi: [['Có hàng cần thu hồi?', 'Tìm theo mã lô. Phần mềm liệt kê khách đã nhận, số điện thoại, số lượng.']] },
     { id: 'ho-so', nhom: 'xem', t: 'Theo dõi hồ sơ pháp lý', ai: ['chu', 'ql', 'kt'], menu: 'Hồ sơ pháp lý', mo: 'Phần mềm nhắc giấy nên có theo ngành. Thiếu giấy vẫn làm việc bình thường.', b: [
       ['Trả lời năm câu hỏi', 'Để chỉ hiện giấy liên quan tới cách kinh doanh của đơn vị.', 'ho-so', 'hoi'],
       ['Bổ sung từng giấy', 'Bấm “Bổ sung”, ghi số, ngày hết hạn, chụp hoặc tải tệp.', 'ho-so', 'ds'],
-      ['Xem theo sản phẩm, nhà cung cấp, lô', 'Mỗi thẻ một nhóm giấy. Danh mục giấy thêm hoặc ẩn được.', 'ho-so', 'tab'],
+      ['Xem theo sản phẩm, nhà cung cấp, lô', 'Mỗi thẻ một nhóm giấy. Phiếu của lô ghi kết quả từng chỉ tiêu, bấm “Tất cả đạt” cho nhanh. Danh mục giấy thêm hoặc ẩn được.', 'ho-so', 'tab'],
     ], xong: 'Ô “Hết hạn, sắp hết hạn” đếm đúng giấy cần gia hạn trong 90 ngày.', loi: [['Danh mục này có đủ theo luật không?', 'Đây là gợi ý chung. Hỏi người phụ trách pháp lý trước khi nộp hồ sơ.']] },
     { id: 'doi-soat', nhom: 'xem', t: 'Đối soát cuối tháng', ai: ['kt', 'chu'], menu: 'Báo cáo › Đối soát tháng', mo: 'Kiểm các cặp số phải khớp trước khi gửi số liệu.', b: [
       ['Xem các cặp số', 'Dòng “Lệch” phải xử lý. Dòng “Cần xem” là còn thiếu chứng từ.', 'doi-soat', 'cap'],
