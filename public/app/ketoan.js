@@ -12,7 +12,7 @@ async function call(name,body){
 /* Tải một phần rồi vẽ lại. Không gọi trùng khi đang tải. */
 function get(k,url,put){ if(M.busy[k]) return M.busy[k]; return M.busy[k]=call(url).then(j=>{ put(j); delete M.err[k]; },e=>{ M.err[k]=e.message; M.no[k]=e.goBo; }).finally(()=>{ delete M.busy[k]; if(ROUTE[0]==='ketoan'||ROUTE[0]==='doc'||k==='toi') render(); }); }
 const L={ toi:()=>get('toi','toi',j=>{ M.toi=j; menu(); }), soat:()=>get('soat','soat',j=>{ M.soat=j; }), yc:()=>get('yc','yeu-cau',j=>{ M.yc=j; }), tin:id=>get('tin'+id,'yeu-cau/'+encodeURIComponent(id),j=>{ M.tin[id]=j; }), phi:()=>get('phi','phi',j=>{ M.phi=j; }), goi:()=>get('goi','goi',j=>{ M.goi=j; }), ban:()=>get('ban','ban-giao',j=>{ M.ban=j; }), ds:()=>get('ds','doi-soat?ky='+thKy(),j=>{ M.ds[j.ky]=j; }) };
-const thKy=()=>/^20\d\d-\d\d$/.test(F.dsky||'')?F.dsky:todayISO().slice(0,7);
+const thKy=()=>/^20\d\d-\d\d$/.test(F.dsky||'')?F.dsky:(((M.toi||{}).dem||{}).ky||todayISO().slice(0,7)); // mười ngày đầu tháng máy chủ mở sẵn tháng trước
 const LOAD=new Map(Object.entries(L));
 const need=(k,has)=>{ if(!has&&!M.err[k]&&!M.busy[k]) (k.startsWith('tin')?L.tin(k.slice(3)):LOAD.get(k)()); return has?'':M.err[k]?'<div class="alert bad"><div>'+esc(M.err[k])+' '+lk('ktTai',k,'','Thử lại')+'</div></div>':'<div class="empty">Đang tải…</div>'; };
 /* Gửi một việc: khóa nút trong lúc chờ, lỗi thì giữ nguyên nội dung đã nhập. */
@@ -50,6 +50,8 @@ const stPill=r=>r.gone?'<span class="pill mute">Phiếu đã hủy</span>':r.sta
 const go1=(kind,id,no)=>'<a class="lnk" href="#/doc/'+kind+'/'+encodeURIComponent(id)+'">'+esc(no)+'</a>';
 const ta=(k,l,o)=>'<div class="f"><label for="kt-'+k+'">'+l+'</label><textarea id="kt-'+k+'" data-kt="'+k+'" data-fd="kt-'+k+'" rows="3" maxlength="'+((o||{}).max||4000)+'">'+esc(F[k]||'')+'</textarea></div>';
 const soonHtml=()=>{ const s=on().soon; return s&&s.doi.length?'<div class="alert info"><div>Từ ngày '+fd(s.from)+': '+esc(s.doi.join('; '))+'. Có điều chưa rõ, hãy liên hệ Salefronts trước ngày này.</div></div>':''; };
+/* Ai bên kế toán lo doanh nghiệp này, trả lời trong bao lâu. */
+const ai=()=>{ const n=(M.toi.dem||{}).nguoi, l=link(); return '<p class="kt-ai">'+(n?'Người phụ trách bên '+esc(l.firm)+': <b>'+esc(n)+'</b>. ':'')+'Trả lời yêu cầu trong '+l.sla_h+' giờ làm việc, việc gấp '+l.urgent_h+' giờ.</p>'; };
 const btn=(act,a,l,c,b)=>'<button type="button" class="btn '+(c||'')+'" data-act="'+act+'" data-a="'+esc(a)+'" data-b="'+esc(b||'')+'">'+l+'</button>';
 
 /* ---- Kế toán soát ---- */
@@ -57,7 +59,7 @@ const noLink=()=>M.toi?empty('Chưa có liên kết','Vai trò của bạn khôn
 const LOAI=[['','Tất cả'],['mua','Mua vào'],['chi','Chi phí'],['ban','Bán trong nước'],['xk','Xuất khẩu']], loai=r=>r.doc_kind==='receipts'?'mua':r.doc_kind==='costs'?'chi':r.is_export?'xk':'ban';
 function vSoat(nhom){
   if(!link()) return noLink(); const lo=LOAI.some(x=>x[0]===nhom)?nhom:'';
-  const h=head('Bộ chứng từ gửi soát',esc(link().firm)+' xem lại từng bộ chứng từ và nhắc chỗ cần sửa. Kết quả là khuyến nghị, bạn vẫn ghi sổ và xuất hàng như thường.')+soonHtml(), w=need('soat',M.soat); if(w) return h+w;
+  const h=head('Bộ chứng từ gửi soát',esc(link().firm)+' xem lại từng bộ chứng từ và nhắc chỗ cần sửa. Kết quả là khuyến nghị, bạn vẫn ghi sổ và xuất hàng như thường.')+ai()+soonHtml(), w=need('soat',M.soat); if(w) return h+w;
   const R=new Map(M.soat.items.map(r=>[r.id,r])), viec=M.soat.notes.filter(n=>n.status==='mo'&&R.has(n.review_id)).map(n=>({n,r:R.get(n.review_id)})).sort((a,b)=>(a.n.level==='nen')-(b.n.level==='nen')||String(a.n.due_at||'z').localeCompare(b.n.due_at||'z')), phai=viec.filter(x=>x.n.level==='phai');
   const cho=chuaGui(), all=M.soat.items.filter(r=>!lo||loai(r)===lo), tab=F.tab||'doanh_nghiep', cnt=s=>all.filter(r=>r.status===s).length, tabs=[['doanh_nghiep','Chờ bạn'],['ke_toan','Chờ kế toán'],['da_soat','Đã soát']], items=all.filter(r=>r.status===tab), more=F.more||30;
   return h+(M.soat.stop?'<div class="alert warn"><div>'+esc(M.soat.stop)+'</div></div>':'')
@@ -95,7 +97,7 @@ document.addEventListener('change',e=>{ const i=e.target.closest&&e.target.close
     .catch(x=>toast(x.message,true)).finally(()=>reload('soat')); });
 
 /* ---- Đối soát tháng: cùng một bảng số với màn hình của đơn vị kế toán ---- */
-const kqPill=x=>!x.kq?'<span class="pill mute">Chưa đối chiếu</span>':x.kq.doi?'<span class="pill warn">Số liệu đã đổi, chờ đối chiếu lại</span>':x.kq.status==='khop'?'<span class="pill ok">Kế toán xác nhận khớp</span>':'<span class="pill bad">Còn lệch</span>';
+const kqPill=x=>x.st==='khong'?'<span class="pill mute">Không phát sinh</span>':!x.kq?'<span class="pill mute">Chưa đối chiếu</span>':x.kq.doi?'<span class="pill warn">Số liệu đã đổi, chờ đối chiếu lại</span>':x.kq.status==='khop'?'<span class="pill ok">Kế toán xác nhận khớp</span>':'<span class="pill bad">Còn lệch</span>';
 const kqLine=x=>x.kq?(x.kq.note?'<p class="kt-lech">'+esc(x.kq.note)+'</p>':'')+'<p class="hint">'+esc(x.kq.by)+', '+esc(when(x.kq.at))+'</p>':'';
 const lechHtml=L=>L.length?'<ul class="kt-ds">'+L.map(x=>'<li><b>'+x.n+' bộ</b> '+esc(x.t)+': '+x.docs.slice(0,5).map(d=>go1(d.kind,d.doc,d.no)).join(', ')+(x.n>5?' và '+(x.n-5)+' bộ khác':'')+'</li>').join('')+'</ul>':'';
 const dem=x=>[[x.chua,'chưa gửi'],[x.ke_toan,'chờ kế toán'],[x.doanh_nghiep,'chờ bạn sửa'],[x.da_soat,'đã soát']].filter(y=>y[0]).map(y=>y[0]+' '+y[1]).join(', ');
@@ -103,8 +105,8 @@ const kyPick=()=>'<label class="kt-ky"><span>Tháng</span><input type="month" da
 const dsOf=k=>M.ds[thKy()].muc.find(x=>x.k===k);
 const kGhi=()=>'<p class="hint mt">Số tính trên các bộ đã gửi soát. '+esc(link().firm)+' xem cùng bảng này. Phiếu chưa gửi thì kế toán chỉ biết số lượng, không thấy nội dung.</p>';
 function vDs(){
-  if(!link()) return noLink(); const h=head('Đối soát tháng',esc(link().firm)+' và bạn cùng xem một bảng số. Kế toán xác nhận từng mục.',kyPick())+soonHtml(), B=M.ds[thKy()], w=need('ds',B); if(w) return h+w;
-  const d=M.toi.dem, chua=B.muc.reduce((s,x)=>s+(x.chua||0),0), viec=[[d.viec,'việc kế toán nhắc cần bạn sửa','ketoan/bo','Xử lý'],[chua,'phiếu trong tháng chưa gửi soát','ketoan/bo','Xem và gửi'],[d.yc,'yêu cầu chờ bạn trả lời','ketoan/yc','Trả lời']].filter(x=>x[0]), xong=B.muc.filter(x=>x.kq&&x.kq.status==='khop'&&!x.kq.doi).length;
+  if(!link()) return noLink(); const h=head('Đối soát tháng',esc(link().firm)+' và bạn cùng xem một bảng số. Kế toán xác nhận từng mục.',kyPick())+ai()+soonHtml(), B=M.ds[thKy()], w=need('ds',B); if(w) return h+w;
+  const d=M.toi.dem, chua=B.muc.reduce((s,x)=>s+(x.chua||0),0), viec=[[d.viec,'việc kế toán nhắc cần bạn sửa','ketoan/bo','Xử lý'],[chua,'phiếu trong tháng chưa gửi soát','ketoan/bo','Xem và gửi'],[d.yc,'yêu cầu chờ bạn trả lời','ketoan/yc','Trả lời']].filter(x=>x[0]), xong=B.muc.filter(x=>x.st==='khop'||x.st==='khong').length;
   const card=x=>{ const trang=x.k==='thue'?'ketoan/thue':x.k==='cty'?'ketoan/cty':'ketoan/bo/'+x.k, chia=x.k==='cty'?x.giay.filter(g=>g.chia).length:0;
     return '<section class="panel kt-c"><div class="ph"><h2>'+esc(x.l)+'</h2><span class="sp"></span>'+kqPill(x)+'</div><div class="pb"><p class="kt-so">'+(x.k==='thue'?'Đầu ra '+fm(x.raVat)+' đ, đầu vào '+fm(x.vao)+' đ':x.k==='cty'?chia+' giấy tờ đang chia cho kế toán':x.n?x.n+' bộ, '+fm(x.amount)+' đ':'Chưa có bộ nào')+'</p>'+(dem(x)?'<p class="hint">'+dem(x)+'</p>':'')+(x.k==='thue'&&x.lech.length?'<p class="hint">'+x.lech.length+' loại lệch cần xem</p>':'')+(x.k==='thue'?'':lechHtml(x.lech.slice(0,3)))+kqLine(x)+'<a class="btn" href="#/'+trang+'">'+(x.k==='thue'?'Xem số liệu thuế':x.k==='cty'?'Xem và chia giấy tờ':'Xem các bộ')+'</a></div></section>'; };
   return h+'<div class="panel"><div class="ph"><h2>'+(viec.length?'Việc đang chờ bạn':'Không có việc nào chờ bạn')+'</h2><span class="sp"></span><span class="hint">'+xong+' trên '+B.muc.length+' mục đã khớp</span></div>'+(viec.length?'<div class="pb kt-l">'+viec.map(([n,t,to,b])=>'<div class="kt-r"><span class="kt-vn"><b>'+n+'</b> '+t+'</span><a class="btn p" href="#/'+to+'">'+b+'</a></div>').join('')+'</div>':'')+'</div><div class="kt-g mt">'+B.muc.map(card).join('')+'</div>'+kGhi();
@@ -129,7 +131,7 @@ const key=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(
 function vYc(id){
   if(!link()) return M.toi?empty('Chưa có liên kết','Tính năng này dùng được khi doanh nghiệp có liên kết với đơn vị kế toán.'):need('toi',M.toi);
   if(id==='moi') return vMoi(); if(id) return vTin(id);
-  const h=head('Yêu cầu hỗ trợ','Hỏi '+esc(link().firm)+' những việc ngoài các lỗi đã được nhắc trong từng bộ.',link().status==='Active'&&writes()?btn('ktMoi','','Tạo yêu cầu','p'):''), w=need('yc',M.yc); if(w) return h+w;
+  const h=head('Yêu cầu hỗ trợ','Hỏi '+esc(link().firm)+' những việc ngoài các lỗi đã được nhắc trong từng bộ.',link().status==='Active'&&writes()?btn('ktMoi','','Tạo yêu cầu','p'):'')+ai(), w=need('yc',M.yc); if(w) return h+w;
   return h+(link().status!=='Active'?'<div class="alert warn"><div>Liên kết đang tạm dừng. Bạn vẫn đọc được các yêu cầu cũ.</div></div>':'')+(M.yc.items.length?'<div class="kt-l">'+M.yc.items.map(t=>'<a class="kt-yc panel" href="#/ketoan/yc/'+t.id+'"><span class="kt-r">'+ycPill(t)+(t.urgent&&t.status!=='xong'?'<span class="pill bad">Gấp</span>':'')+'<span class="hint">'+esc(t.topic)+(t.doc_no?', '+esc(t.doc_no):'')+'</span></span><b>'+esc(t.title)+'</b><span class="hint">'+(t.status==='ke_toan'?'Kế toán trả lời trước '+esc(when(t.due_at)):t.status==='doanh_nghiep'?'Tự đóng '+esc(when(t.close_at))+' nếu không phản hồi':'Xong '+esc(when(t.closed_at)))+'</span></a>').join('')+'</div>':empty('Chưa có yêu cầu nào','Ví dụ: cần chuẩn bị giấy gì cho kỳ khai thuế, bên bán chưa chịu điều chỉnh hóa đơn.'));
 }
 function vMoi(){

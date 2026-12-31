@@ -3,9 +3,10 @@ import Auth from '../../layouts/Auth.astro';
 ---
 <Auth title="Đăng nhập cổng kế toán">
   <h1 id="h">Cổng kế toán</h1>
-  <p class="sub" id="sub">Dành cho đơn vị kế toán liên kết. Tài khoản do Salefronts cấp.</p>
+  <p class="sub" id="sub">Dành cho đơn vị kế toán liên kết. Mã đơn vị do Salefronts cấp.</p>
   <div class="alert bad" id="err" role="alert"></div>
   <form id="f" novalidate>
+    <div class="field"><label for="ma">Mã đơn vị</label><input class="input" id="ma" name="organization" autocomplete="organization" autocapitalize="characters" spellcheck="false" maxlength="20" required /></div>
     <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="username" required /></div>
     <div class="field"><label for="password">Mật khẩu</label><div class="pw"><input class="input" id="password" name="password" type="password" autocomplete="current-password" required /><button type="button">Hiện</button></div></div>
     <button class="btn p" style="width:100%;height:46px" type="submit">Đăng nhập</button>
@@ -15,16 +16,17 @@ import Auth from '../../layouts/Auth.astro';
     <div class="field"><label for="moi">Mật khẩu mới</label><div class="pw"><input class="input" id="moi" type="password" autocomplete="new-password" /><button type="button">Hiện</button></div><small>Ít nhất 8 ký tự, có chữ và số.</small></div>
     <button class="btn p" style="width:100%;height:46px" type="submit">Đổi mật khẩu và vào</button>
   </form>
-  <p class="auth-foot">Quên mật khẩu? Liên hệ Salefronts để được cấp lại.</p>
+  <p class="auth-foot">Quên mật khẩu? Nhờ chủ đơn vị của bạn đặt lại, hoặc liên hệ Salefronts.</p>
 </Auth>
 <script>
   import { $, call } from '../../lib/ketoan/chung';
   import { bindPwToggles } from '../../lib/client';
-  bindPwToggles();
+  bindPwToggles(); const MA = 'sf-kt-ma';
   const val = (id: string) => ($(id) as HTMLInputElement).value;
   const doi = (cu = '') => { $('f').hidden = true; $('d').hidden = false; $('h').textContent = 'Đổi mật khẩu tạm'; $('sub').textContent = 'Lần đầu đăng nhập cần đặt mật khẩu riêng của bạn.'; ($('cu') as HTMLInputElement).value = cu; $(cu ? 'moi' : 'cu').focus(); };
   const go = (id: string, fn: () => Promise<void>) => $(id).addEventListener('submit', async (e) => { e.preventDefault(); $('err').textContent = ''; const b = $(id).querySelector<HTMLButtonElement>('.p')!; if (b.disabled) return; b.disabled = true; try { await fn(); } catch (x) { $('err').textContent = (x as Error).message; } finally { b.disabled = false; } });
-  go('f', async () => { if (!val('email') || !val('password')) throw new Error('Nhập email và mật khẩu.'); await call('login', { email: val('email').trim(), password: val('password') }); if ((await call('toi')).me.mustChange) doi(val('password')); else location.href = '/ke-toan'; });
+  go('f', async () => { const code = val('ma').trim().toUpperCase(); if (!code) throw new Error('Nhập mã đơn vị.'); if (!val('email') || !val('password')) throw new Error('Nhập email và mật khẩu.'); await call('login', { code, email: val('email').trim(), password: val('password') }); try { localStorage.setItem(MA, code); } catch { /* trình duyệt chặn lưu: lần sau nhập lại */ } if ((await call('toi')).me.mustChange) doi(val('password')); else location.href = '/ke-toan'; });
   go('d', async () => { await call('mat-khau', { current: val('cu'), next: val('moi') }); location.href = '/ke-toan'; });
-  if (new URLSearchParams(location.search).has('doi')) doi();
+  const Q = new URLSearchParams(location.search), ma = $('ma') as HTMLInputElement; let nho = ''; try { nho = localStorage.getItem(MA) || ''; } catch { /* không đọc được */ }
+  ma.value = (Q.get('ma') || nho).slice(0, 20).toUpperCase(); ma.addEventListener('blur', () => { ma.value = ma.value.trim().toUpperCase(); }); if (Q.has('doi')) doi(); else $(ma.value ? 'email' : 'ma').focus();
 </script>

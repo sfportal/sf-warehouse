@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.56.0',
+    date: '2027-01-01',
+    title: 'Đơn vị kế toán có mã riêng, tự quản nhân sự và làm việc với nhiều doanh nghiệp',
+    changes: [
+      'Đơn vị kế toán đăng nhập bằng mã đơn vị, email và mật khẩu. Chủ đơn vị tự thêm nhân sự, chọn quyền từng người và giao từng doanh nghiệp. Nhân sự chỉ thấy doanh nghiệp được giao.',
+      'Cổng kế toán mở ra trang Khách hàng: mỗi doanh nghiệp một dòng, việc gấp nằm trên cùng, tìm được theo tên, mã số thuế, số phiếu. Đối soát có bảng tổng cho mọi doanh nghiệp.',
+      'Doanh nghiệp đã liên kết thấy tên người phụ trách và thời gian trả lời ngay đầu mục Kế toán. Mục đối soát trống ghi rõ Không phát sinh.',
+      'Mười ngày đầu tháng, Đối soát mở sẵn số liệu của tháng trước.',
+    ],
+  },
+  {
     version: '2.55.0',
     date: '2026-12-31',
     title: 'Trang Thuế gọn còn năm mục, mục Kế toán riêng cho doanh nghiệp có liên kết',

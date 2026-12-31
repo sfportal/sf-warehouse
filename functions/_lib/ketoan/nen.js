@@ -1,6 +1,6 @@
 // Phần 1, nền: đơn vị kế toán, tài khoản, liên kết, công tắc từng doanh nghiệp. Chỉ Superadmin tạo, đổi, dừng liên kết.
 import { hashPassword, normEmail, passwordProblem, validEmail } from '../auth.js';
-import { needSuper } from '../admin.js';
+import { HttpErr, needSuper } from '../admin.js';
 import { superCan, superSees } from '../super.js';
 import { scopeOf } from '../sync.js';
 import { bad, int, linkOfTenant, linksOfFirm, log, logStmt, tell, text } from './chung.js';
@@ -25,7 +25,7 @@ const superApi = {
     needSuper(c.context, 'ketoan');
     const [firms, accounts, links, tenants, logs, off] = await c.db.batch([
       c.db.prepare('SELECT * FROM kt_firms ORDER BY name'),
-      c.db.prepare('SELECT id, firm_id, email, name, status, must_change, last_login_at FROM kt_accounts ORDER BY name'),
+      c.db.prepare('SELECT id, firm_id, email, name, role, status, must_change, last_login_at FROM kt_accounts ORDER BY role <> \'chu\', name'),
       c.db.prepare("SELECT * FROM kt_links WHERE status <> 'Ended' ORDER BY id"),
       c.db.prepare("SELECT t.id, t.code, t.name, t.status, t.created_at, i.config FROM tenants t LEFT JOIN tenant_integrations i ON i.tenant_id = t.id AND i.kind = 'ketoan' ORDER BY t.name"),
       c.db.prepare('SELECT * FROM kt_log ORDER BY id DESC LIMIT 200'),
@@ -54,10 +54,14 @@ const superApi = {
     if (tax && !/^(\d{10}(-?\d{3})?|\d{12})$/.test(tax)) bad('Mã số thuế gồm 10 số, 10 số kèm 3 số chi nhánh, hoặc 12 số.');
     if (email && !validEmail(email)) bad('Email không hợp lệ.');
     if (!id && b.noAudit !== true) bad('Hãy xác nhận đơn vị này không nhận dịch vụ kiểm toán cho doanh nghiệp liên kết.');
-    const r = id ? await db.prepare('UPDATE kt_firms SET name = ?, tax = ?, phone = ?, email = ? WHERE id = ?').bind(name, tax, phone, email, id).run()
-      : await db.prepare('INSERT INTO kt_firms (name, tax, phone, email, created_by) VALUES (?, ?, ?, ?, ?)').bind(name, tax, phone, email, by(c)).run();
+    const old = id ? await db.prepare('SELECT code, max_staff, EXISTS (SELECT 1 FROM kt_accounts WHERE firm_id = f.id AND last_login_at IS NOT NULL) AS used FROM kt_firms f WHERE id = ?').bind(id).first() : null; if (id && !old) bad('Không tìm thấy đơn vị kế toán.', 404);
+    const code = b.code === undefined && old ? old.code : text(b.code, 20, 'mã đơn vị', true).toUpperCase(), max = b.max_staff === undefined ? (old ? old.max_staff : 20) : int(b.max_staff, 'Số nhân sự tối đa', 1, 500);
+    if (!/^[A-Z0-9]{3,20}$/.test(code)) bad('Mã đơn vị gồm 3 đến 20 chữ không dấu hoặc số, viết liền.'); if (old && old.used && code !== old.code) bad('Mã đơn vị đã được dùng để đăng nhập nên không đổi được.', 409);
+    if (await db.prepare('SELECT 1 FROM kt_firms WHERE code = ? AND id <> ?').bind(code, id).first()) bad('Mã đơn vị này đã có. Chọn mã khác.', 409);
+    const r = id ? await db.prepare('UPDATE kt_firms SET name = ?, tax = ?, phone = ?, email = ?, code = ?, max_staff = ? WHERE id = ?').bind(name, tax, phone, email, code, max, id).run()
+      : await db.prepare('INSERT INTO kt_firms (name, tax, phone, email, code, max_staff, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(name, tax, phone, email, code, max, by(c)).run();
     if (!r.meta.changes) bad('Không tìm thấy đơn vị kế toán.', 404);
-    await log(db, { firm: id || r.meta.last_row_id, actor: by(c), action: id ? 'Sửa đơn vị kế toán' : 'Thêm đơn vị kế toán', detail: name });
+    await log(db, { firm: id || r.meta.last_row_id, actor: by(c), action: id ? 'Sửa đơn vị kế toán' : 'Thêm đơn vị kế toán', detail: `${name}, mã ${code}, tối đa ${max} nhân sự` });
     return { ok: true, id: id || r.meta.last_row_id };
   },
   'POST tai-khoan': async (c) => {
@@ -73,8 +77,9 @@ const superApi = {
       await db.batch([...q, logStmt(db, { firm: a.firm_id, actor: by(c), action: b.password !== undefined ? 'Đặt lại mật khẩu' : b.status === 'Active' ? 'Mở tài khoản' : 'Khóa tài khoản', detail: a.email })]);
       return { ok: true };
     }
-    const email = normEmail(b.email), name = text(b.name, 120, 'họ tên', true), f = await db.prepare('SELECT id FROM kt_firms WHERE id = ?').bind(+b.firm_id || 0).first();
-    if (!f) bad('Chọn đơn vị kế toán.'); if (!validEmail(email)) bad('Email không hợp lệ.'); if (b.password === undefined) bad('Nhập mật khẩu tạm.');
+    // Superadmin tạo tài khoản chủ đơn vị. Nhân sự khác do chủ đơn vị tự thêm ở trang Nhân sự.
+    const email = normEmail(b.email), name = text(b.name, 120, 'họ tên', true), f = await db.prepare("SELECT id, max_staff, (SELECT COUNT(*) FROM kt_accounts WHERE firm_id = kt_firms.id AND status = 'Active') AS n FROM kt_firms WHERE id = ?").bind(+b.firm_id || 0).first();
+    if (!f) bad('Chọn đơn vị kế toán.'); if (f.n >= f.max_staff) bad('Đơn vị đã đủ số nhân sự tối đa. Bấm Sửa để tăng.', 409); if (!validEmail(email)) bad('Email không hợp lệ.'); if (b.password === undefined) bad('Nhập mật khẩu tạm.');
     if (await db.prepare('SELECT 1 FROM kt_accounts WHERE email = ?').bind(email).first()) bad('Email này đã có tài khoản cổng kế toán.', 409);
     await db.batch([db.prepare('INSERT INTO kt_accounts (firm_id, email, name, pass_hash, created_by) VALUES (?, ?, ?, ?, ?)').bind(f.id, email, name, await hashPassword(b.password), by(c)),
       logStmt(db, { firm: f.id, actor: by(c), action: 'Tạo tài khoản cổng kế toán', detail: email })]);
@@ -104,6 +109,14 @@ const superApi = {
     await log(db, { firm: f.id, tenant: tid, actor: by(c), action: id ? 'Sửa liên kết' : 'Tạo liên kết', detail: `${f.name} và ${t.name}. Soát từ ${v[1].split('-').reverse().join('/')}, ${v[0] ? 'tự gửi khi ghi sổ' : 'doanh nghiệp bấm gửi'}, trả lời ${v[2]} giờ, gấp ${v[3]} giờ` });
     if (!id) tell(c, tid, 'Đã liên kết với ' + f.name, 'Đơn vị kế toán chỉ xem được bộ chứng từ bạn gửi soát.', 'ketoan', 'settings,post');
     return { ok: true, id: link.id };
+  },
+  /** Liên kết nhiều doanh nghiệp với một đơn vị, chung điều khoản. Hai ô xác nhận phải đánh dấu cho từng doanh nghiệp. */
+  'POST lien-ket-nhieu': async (c) => {
+    needSuper(c.context, 'ketoan'); const { items, ...chung } = c.b, L = Array.isArray(items) ? items : []; if (!L.length || L.length > 50) bad('Chọn từ 1 đến 50 doanh nghiệp mỗi lần.'); if (new Set(L.map((x) => x && +x.tenant_id)).size !== L.length) bad('Có doanh nghiệp được chọn hai lần.');
+    if (L.some((x) => !x || x.agreed !== true || x.consent !== true)) bad('Đánh dấu đủ hai ô xác nhận cho từng doanh nghiệp.');
+    const xong = [], loi = [];
+    for (const x of L) try { const r = await superApi['POST lien-ket']({ ...c, b: { ...chung, id: undefined, tenant_id: x.tenant_id, agreed: true, consent: true } }); xong.push({ tenant_id: +x.tenant_id, id: r.id }); } catch (e) { if (!(e instanceof HttpErr)) throw e; loi.push({ tenant_id: +x.tenant_id, message: e.message }); }
+    if (!xong.length) bad(loi[0].message, 409); return { ok: true, xong, loi };
   },
   'POST lien-ket-trang-thai': async (c) => {
     const { b, db } = c, l = await db.prepare("SELECT l.*, f.name AS firm FROM kt_links l JOIN kt_firms f ON f.id = l.firm_id WHERE l.id = ? AND l.status <> 'Ended'").bind(+b.id || 0).first();
@@ -167,9 +180,9 @@ const superApi = {
 
 const firmApi = {
   'GET toi': async (c) => {
-    const { hash, sup, ...me } = c.me; if (me.mustChange) return { me, links: [] };
+    const { hash, sup, mine, quyen, ...me } = c.me; if (quyen) me.quyen = [...quyen]; if (me.mustChange) return { me, links: [] };
     const links = await linksOfFirm(c.db, c.me);
-    return { me, links: links.map((l) => ({ id: l.id, code: l.t_code, name: l.t_name, from: l.from_date, auto: !!l.auto_send, sla_h: l.sla_h, urgent_h: l.urgent_h, phi: l.cfg.phi })), extra: Object.assign({}, ...(await emit('firmMe', { ...c, links }))) };
+    return { me, links: links.map((l) => ({ id: l.id, code: l.t_code, name: l.t_name, from: l.from_date, auto: !!l.auto_send, sla_h: l.sla_h, urgent_h: l.urgent_h })), extra: Object.assign({}, ...(await emit('firmMe', { ...c, links }))) };
   },
 };
 const tenantApi = {

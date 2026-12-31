@@ -25,6 +25,23 @@ export async function send(b: HTMLButtonElement | null, fn: () => Promise<string
   if (b?.disabled) return; if (b) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
   try { const m = await fn(); if (m) toast(m); } catch (e) { toast((e as Error).message, true); } finally { if (b) { b.disabled = false; b.removeAttribute('aria-busy'); } }
 }
-export type Tab = { key: string; label: string; count?: () => number; show: (el: HTMLElement, arg: string) => Promise<void> | void; poll?: () => Promise<boolean>; busy?: () => boolean };
-/** via: email Superadmin khi đang vào nhanh, chỉ xem. */
-export const ME: { name: string; email: string; firm: string; links: Any[]; via?: string } = { name: '', email: '', firm: '', links: [] };
+/** an: ẩn thẻ khi người đang dùng không có quyền. Máy chủ vẫn là nơi chặn thật. */
+export type Tab = { key: string; label: string; an?: () => boolean; count?: () => number; show: (el: HTMLElement, arg: string) => Promise<void> | void; poll?: () => Promise<boolean>; busy?: () => boolean };
+/** via: email Superadmin khi đang vào nhanh, chỉ xem. quyen không có nghĩa là chủ đơn vị, được mọi việc. nguoi: người đang làm việc trong đơn vị. */
+export const ME: { id: number; name: string; email: string; firm: string; code: string; vai: string; links: Any[]; nguoi: { id: number; name: string }[]; quyen?: string[]; via?: string } = { id: 0, name: '', email: '', firm: '', code: '', vai: '', links: [], nguoi: [] };
+export const can = (k: string) => !ME.quyen || ME.quyen.includes(k);
+/** Được bấm: có quyền và không phải Superadmin đang xem. */
+export const lam = (k: string) => !ME.via && can(k);
+export async function toi() { const { me, links, extra } = await call('toi'); Object.assign(ME, { id: me.id, name: me.name, email: me.email, firm: me.firm, code: me.code || '', vai: me.vai || '', quyen: me.quyen, via: me.viaSuper, links, nguoi: extra?.nguoi || [] }); return me; }
+/** Chỗ nối giữa các phần, để gỡ một phần thì phần khác không phải sửa. */
+export const NOI: { giao?: (rows: Any[], after: () => Promise<unknown>) => void; nhac?: (el: HTMLElement) => void; thoi?: () => Promise<void> } = {};
+export const chon = (id: string, label: string, list: [string | number, string][], cur: unknown) => `<select class="input" id="${id}" aria-label="${label}">${list.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+export const khachList = (): [string, string][] => [['', 'Tất cả khách'], ...ME.links.map((l) => [String(l.id), l.name] as [string, string])];
+/** Lọc theo người phụ trách chính. Người không phải chủ chỉ cần tách việc của mình khỏi việc phối hợp. */
+export const nguoiList = (): [string, string][] => [['', ME.quyen ? 'Mọi khách của tôi' : 'Mọi người phụ trách'], ...(ME.via ? [] : [['toi', ME.quyen ? 'Tôi phụ trách chính' : 'Việc của tôi'] as [string, string]]), ...(ME.quyen ? [] : [...ME.nguoi.filter((p) => p.id !== ME.id).map((p) => [String(p.id), p.name] as [string, string]), ['0', 'Chưa giao'] as [string, string]])];
+export const nhieuNguoi = () => ME.nguoi.length > 1;
+/** Dòng "Đang hiện 1 đến 50 trên 640" và nút chuyển trang. Chỉ có nút khi nhiều hơn một trang. */
+export const trangHtml = (D: Any, dv: string) => { const p = D.trang || 1, m = D.moi_trang || 50, t = D.total || 0; return t ? `<div class="k-l k-trang"><span class="muted">Đang hiện ${(p - 1) * m + 1} đến ${Math.min(p * m, t)} trên ${fm(t)} ${dv}</span>${t > m ? `<button type="button" class="btn" data-trang="${p - 1}"${p < 2 ? ' disabled' : ''}>Trước</button><button type="button" class="btn" data-trang="${p + 1}"${p * m >= t ? ' disabled' : ''}>Sau</button>` : ''}</div>` : ''; };
+export const st6: Any = { khop: 'đã khớp', lech: 'còn lệch', doi: 'số liệu đã đổi', khong: 'không phát sinh', chua: 'chưa đối chiếu' };
+export const thangVN = (ky: string) => ky.split('-').reverse().join('/');
+export const doiChu = (fn: () => void, ms = 300) => { let t = 0; return () => { clearTimeout(t); t = window.setTimeout(fn, ms); }; };

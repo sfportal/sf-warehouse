@@ -2,14 +2,16 @@
 // Kết quả soát chỉ là khuyến nghị: không đổi phiếu, không chặn ghi sổ, xuất hàng hay chi tiền.
 import { readState } from '../store.js';
 import { scopeOf } from '../sync.js';
-import { bad, firmLink, linksOfFirm, log, myLink, tell, text, writer } from './chung.js';
+import { IN, TRANG, bad, can, firmLink, idsJson, linksOfFirm, locLinks, log, myLink, need, tell, text, trangOf, writer } from './chung.js';
 import { emit, on } from './hub.js';
 import { CAT_LABEL, LOAI, canSend, checks, facts, findDoc, fingerprint, view } from './kiem.js';
-import { addWorkHours, sqlTime } from './lich.js';
+import { addDays, addWorkHours, sqlTime, vnDay } from './lich.js';
 
 const SAU = 16, VIEC = 16, TRUOC = 4; // giờ làm việc: soát sau 2 ngày, việc phải sửa 2 ngày, soát trước mà chưa có giờ xe chạy
 const KEYS = Object.keys(LOAI), now = () => sqlTime(Date.now()), dueIn = (h) => sqlTime(addWorkHours(Date.now(), h));
 const PAGE = 100;
+/** Nửa đêm nay theo giờ Việt Nam, dạng giờ SQLite. */
+export const cuoiNgay = () => sqlTime(Date.parse(addDays(vnDay(), 1) + 'T00:00:00+07:00'));
 const filesOf = async (db, tid, kind, id) => (await db.prepare("SELECT id, name, mime, size, COALESCE(category, 'other') AS category FROM attachments WHERE tenant_id = ? AND doc_kind = ? AND doc_id = ? ORDER BY id").bind(tid, kind, id).all()).results;
 const insertReview = (db, l, kind, d, F, o) => db.prepare(`INSERT INTO kt_reviews (link_id, tenant_id, firm_id, doc_kind, doc_id, doc_no, doc_date, party, amount, is_export, flow, depart_at, due_at, sent_by)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (link_id, doc_kind, doc_id) DO UPDATE SET status = 'ke_toan', redo = '', flow = excluded.flow, depart_at = excluded.depart_at, due_at = excluded.due_at,
@@ -21,8 +23,22 @@ const insertReview = (db, l, kind, d, F, o) => db.prepare(`INSERT INTO kt_review
  * Chạy khi có người mở màn hình. Dữ liệu kho và tệp chưa đổi từ lần trước thì chỉ tốn một câu truy vấn.
  */
 export async function sync(db, l) {
-  const m = await db.prepare(`SELECT (SELECT rev FROM mi_state WHERE id = ?1) AS rev, (SELECT COUNT(*) || ':' || COALESCE(MAX(id), 0) FROM attachments WHERE tenant_id = ?1) AS files, (SELECT mark FROM kt_sync WHERE link_id = ?2) AS mark`).bind(l.tenant_id, l.id).first();
-  const mark = [m.rev, m.files, l.auto_send, l.from_date].join('|'); if (mark === m.mark) return false;
+  const [m] = await marks(db, [l]); if (!m || m.moi === m.mark) return false;
+  return doiChieu(db, l, m.moi);
+}
+async function marks(db, links) {
+  const R = new Map((await db.prepare(`SELECT l.id, (SELECT rev FROM mi_state WHERE id = l.tenant_id) AS rev, (SELECT COUNT(*) || ':' || COALESCE(MAX(id), 0) FROM attachments WHERE tenant_id = l.tenant_id) AS files, (SELECT mark FROM kt_sync WHERE link_id = l.id) AS mark
+    FROM kt_links l WHERE l.id IN ${IN}`).bind(idsJson(links)).all()).results.map((m) => [m.id, m]));
+  return links.flatMap((l) => { const m = R.get(l.id); return m ? [{ l, mark: m.mark, moi: [m.rev, m.files, l.auto_send, l.from_date].join('|') }] : []; });
+}
+const MOI_LAN = 30; // số khách có thay đổi được đối chiếu trong một lần gọi, để đơn vị nhiều khách không vượt giới hạn truy vấn
+/** Như sync cho nhiều khách: một câu truy vấn biết khách nào đổi, chỉ đối chiếu các khách đó. Trả về số khách còn chờ, máy khách gọi lại. */
+export async function syncAll(db, links) {
+  if (!links.length) return 0; const cu = (await marks(db, links)).filter((m) => m.moi !== m.mark), lam = cu.slice(0, MOI_LAN); let xong = 0;
+  for (let i = 0; i < lam.length; i += 5) for (const r of await Promise.allSettled(lam.slice(i, i + 5).map((m) => doiChieu(db, m.l, m.moi)))) { if (r.status === 'fulfilled') xong++; else console.error('ketoan sync', r.reason); }
+  return cu.length - xong;
+}
+async function doiChieu(db, l, mark) {
   const rows = (await db.prepare('SELECT id, doc_kind, doc_id, doc_no, doc_date, party, amount, is_export, status, flow, hash, v, gone FROM kt_reviews WHERE link_id = ?').bind(l.id).all()).results, q = [];
   if (rows.length || l.auto_send) {
     const { state } = await readState(db, l.tenant_id), F = new Map(), D = new Map();
@@ -56,27 +72,27 @@ async function firmReview(c, id) {
 }
 const CHANGED = 'Bộ này vừa được đổi ở nơi khác. Mở lại để xem bản mới.';
 
+const LOC = { mua: "r.doc_kind = 'receipts'", chi: "r.doc_kind = 'costs'", ban: "r.doc_kind = 'outbounds' AND r.is_export = 0", xk: "r.doc_kind = 'outbounds' AND r.is_export = 1" };
 const firm = {
+  /** Hàng chờ có lọc và chia trang: tt trạng thái, lk khách, nguoi người phụ trách, loai, q số phiếu hoặc đối tác. */
   'GET viec': async (c) => {
-    const links = await linksOfFirm(c.db, c.me); if (!links.length) return { items: [], counts: {} };
-    for (let i = 0; i < links.length; i += 5) await Promise.all(links.slice(i, i + 5).map((l) => sync(c.db, l)));
-    const ids = links.map((l) => l.id), IN = `link_id IN (${ids.map(() => '?')})`, st = c.q.get('tt') === 'da_soat' ? 'da_soat' : c.q.get('tt') === 'doanh_nghiep' ? 'doanh_nghiep' : 'ke_toan';
-    const [items, n] = await c.db.batch([
-      c.db.prepare(`SELECT ${COLS}, (SELECT COUNT(*) FROM kt_notes n WHERE n.review_id = r.id AND n.status = 'mo' AND n.level = 'phai') AS open_n FROM kt_reviews r WHERE r.${IN} AND r.status = ? ORDER BY ${st === 'da_soat' ? 'r.approved_at DESC' : 'r.due_at, r.id'} LIMIT 300`).bind(...ids, st),
-      c.db.prepare(`SELECT status, COUNT(*) AS n FROM kt_reviews WHERE ${IN} GROUP BY status`).bind(...ids),
-    ]);
-    const name = new Map(links.map((l) => [l.id, l.t_name]));
-    return { items: items.results.map((r) => ({ ...r, tenant: name.get(r.link_id) })), counts: Object.fromEntries(n.results.map((x) => [x.status, x.n])) };
+    const all = await linksOfFirm(c.db, c.me), tt = ['ke_toan', 'da_soat', 'doanh_nghiep', 'tat_ca'].includes(c.q.get('tt')) ? c.q.get('tt') : 'ke_toan', trang = trangOf(c); if (!all.length) return { items: [], counts: {}, total: 0, cho: 0, trang: 1, moi_trang: TRANG, con: 0 };
+    const con = await syncAll(c.db, all), links = await locLinks(c, all), q = String(c.q.get('q') || '').trim().slice(0, 60), loai = c.q.get('loai');
+    const where = [`r.link_id IN ${IN}`, "r.status <> 'huy'", ...(Object.hasOwn(LOC, loai || '') ? [LOC[loai]] : []), ...(q ? ["(r.doc_no LIKE ? ESCAPE '\\' OR r.party LIKE ? ESCAPE '\\')"] : [])].join(' AND '), like = '%' + q.replace(/[\\%_]/g, '\\$&') + '%', args = [idsJson(links), ...(q ? [like, like] : [])];
+    const [n, cho] = await c.db.batch([c.db.prepare(`SELECT r.status, COUNT(*) AS n FROM kt_reviews r WHERE ${where} GROUP BY r.status`).bind(...args), c.db.prepare(`SELECT COUNT(*) AS n FROM kt_reviews WHERE link_id IN ${IN} AND status = 'ke_toan'`).bind(idsJson(all))]);
+    const counts = Object.fromEntries(n.results.map((x) => [x.status, x.n])), total = tt === 'tat_ca' ? n.results.reduce((t, x) => t + x.n, 0) : counts[tt] || 0, p = Math.min(trang, Math.max(1, Math.ceil(total / TRANG)));
+    const items = (await c.db.prepare(`SELECT ${COLS}, (SELECT COUNT(*) FROM kt_notes n WHERE n.review_id = r.id AND n.status = 'mo' AND n.level = 'phai') AS open_n FROM kt_reviews r WHERE ${where} ${tt === 'tat_ca' ? '' : 'AND r.status = ?'} ORDER BY ${tt === 'da_soat' ? 'r.approved_at DESC, r.id DESC' : tt === 'tat_ca' ? "r.status = 'da_soat', r.due_at, r.id" : 'r.due_at, r.id'} LIMIT ${TRANG} OFFSET ?`).bind(...args, ...(tt === 'tat_ca' ? [] : [tt]), (p - 1) * TRANG).all()).results;
+    const name = new Map(all.map((l) => [l.id, l.t_name])); return { items: items.map((r) => ({ ...r, tenant: name.get(r.link_id) })), counts, total, cho: cho.results[0].n, trang: p, moi_trang: TRANG, con };
   },
   'GET bo': async (c) => {
     const { r, l } = await firmReview(c, c.arg); await sync(c.db, l);
     const cur = await c.db.prepare(`SELECT ${COLS} FROM kt_reviews r WHERE r.id = ?`).bind(r.id).first(), { state } = await readState(c.db, l.tenant_id), d = findDoc(state, r.doc_kind, r.doc_id), files = await filesOf(c.db, l.tenant_id, r.doc_kind, r.doc_id);
     if (!d) bad('Phiếu này không còn trong dữ liệu của doanh nghiệp.', 404);
     const notes = await notesOf(c.db, [r.id]), answered = new Set(notes.filter((n) => n.status === 'xong' && n.rule).map((n) => n.rule));
-    return { bo: { ...cur, tenant: l.t_name, hash: fingerprint(r.doc_kind, d, files) }, doc: view(state, r.doc_kind, d), files, notes, checks: checks(state, r.doc_kind, d, files, cur.flow === 'truoc').map((x) => ({ ...x, answered: !x.ok && answered.has(x.k) })), fee: (await emit('feeOf', { db: c.db, l, r }))[0] ?? null, cats: CAT_LABEL };
+    return { bo: { ...cur, tenant: l.t_name, hash: fingerprint(r.doc_kind, d, files) }, doc: view(state, r.doc_kind, d), files, notes, checks: checks(state, r.doc_kind, d, files, cur.flow === 'truoc').map((x) => ({ ...x, answered: !x.ok && answered.has(x.k) })), fee: can(c.me, 'phi') ? (await emit('feeOf', { db: c.db, l, r }))[0] ?? null : null, cats: CAT_LABEL };
   },
   'POST tra': async (c) => {
-    const { r, l } = await firmReview(c, c.b.id), L = (Array.isArray(c.b.notes) ? c.b.notes : []).slice(0, 30).map((n) => ({ body: text(n && n.body, 1000, 'nội dung cần sửa', true), level: n.level === 'nen' ? 'nen' : 'phai', rule: n.rule ? text(n.rule, 20, 'mã mục') : null, cat: n.cat ? text(n.cat, 20, 'nhóm giấy') : null }));
+    need(c, 'soat'); const { r, l } = await firmReview(c, c.b.id), L = (Array.isArray(c.b.notes) ? c.b.notes : []).slice(0, 30).map((n) => ({ body: text(n && n.body, 1000, 'nội dung cần sửa', true), level: n.level === 'nen' ? 'nen' : 'phai', rule: n.rule ? text(n.rule, 20, 'mã mục') : null, cat: n.cat ? text(n.cat, 20, 'nhóm giấy') : null }));
     if (!L.some((n) => n.level === 'phai')) bad('Ghi ít nhất một nội dung Phải sửa trước khi trả lại.');
     const op = crypto.randomUUID(), due = dueIn(VIEC);
     const res = await c.db.batch([
@@ -88,7 +104,7 @@ const firm = {
     return { ok: true };
   },
   'POST xong': async (c) => {
-    const { r, l } = await firmReview(c, c.b.id), cur = await readState(c.db, l.tenant_id), d = findDoc(cur.state, r.doc_kind, r.doc_id); if (!d || d.status === 'CANCELLED') bad('Phiếu này đã bị hủy.', 409);
+    need(c, 'soat'); const { r, l } = await firmReview(c, c.b.id), cur = await readState(c.db, l.tenant_id), d = findDoc(cur.state, r.doc_kind, r.doc_id); if (!d || d.status === 'CANCELLED') bad('Phiếu này đã bị hủy.', 409);
     const files = await filesOf(c.db, l.tenant_id, r.doc_kind, r.doc_id), hash = fingerprint(r.doc_kind, d, files);
     if (c.b.hash !== hash) bad(CHANGED, 409);
     const flow = r.flow === 'truoc' && d.status === 'POSTED' ? 'sau' : r.flow, wrong = checks(cur.state, r.doc_kind, d, files, flow === 'truoc').filter((x) => !x.ok);
@@ -164,5 +180,8 @@ const tenant = {
   },
 };
 on('tenantMe', async ({ db, link, me }) => (scopeOf(me.perms).wide ? { viec: (await db.prepare("SELECT COUNT(*) AS n FROM kt_notes n JOIN kt_reviews r ON r.id = n.review_id WHERE r.link_id = ? AND r.status = 'doanh_nghiep' AND n.status = 'mo' AND n.level = 'phai'").bind(link.id).first()).n } : { viec: 0 }));
+/** Số việc từng khách cho trang Khách hàng. nay: đến hạn từ giờ tới hết ngày hôm nay, giờ Việt Nam. */
+on('khach', async ({ db, links }) => new Map((await db.prepare(`SELECT link_id, SUM(status = 'ke_toan') AS can, SUM(status = 'doanh_nghiep') AS cho, SUM(status = 'ke_toan' AND due_at < datetime('now')) AS tre, SUM(status = 'ke_toan' AND due_at >= datetime('now') AND due_at < ?) AS nay, MIN(CASE WHEN status = 'ke_toan' THEN due_at END) AS den
+  FROM kt_reviews WHERE link_id IN ${IN} GROUP BY link_id`).bind(cuoiNgay(), idsJson(links)).all()).results.map(({ link_id, ...x }) => [link_id, x])));
 on('superTong', async ({ db }) => ({ soat: (await db.prepare("SELECT link_id, SUM(status = 'ke_toan') AS kt, SUM(status = 'doanh_nghiep') AS dn, SUM(status = 'da_soat') AS xong, SUM(status = 'ke_toan' AND due_at < datetime('now')) AS tre FROM kt_reviews GROUP BY link_id").all()).results }));
 export default { key: 'soat', firm, tenant };

@@ -1,4 +1,4 @@
-// Hộp thoại và mảnh giao diện dùng chung cho hai trang Superadmin của cổng kế toán.
+// Hộp thoại và mảnh giao diện dùng chung cho cổng kế toán và hai trang Superadmin của cổng.
 import { api, bindPwToggles, esc } from '../client';
 export const $ = (id: string) => document.getElementById(id)!;
 export const fm = (n: unknown) => Math.round(Number(n) || 0).toLocaleString('vi-VN');

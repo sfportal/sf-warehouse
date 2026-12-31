@@ -10,8 +10,11 @@ import goi from './goi.js';   // cần phi.js
 import tep from './tep.js';
 import vao from './vao.js';
 import doisoat from './doisoat.js';
+import nhansu from './nhansu.js';
+import khach from './khach.js';
+import nhac from './nhac.js'; // cần khach.js
 
-export const PHAN = [nen, soat, yeucau, phi, goi, tep, vao, doisoat];
+export const PHAN = [nen, soat, yeucau, phi, goi, tep, vao, doisoat, nhansu, khach, nhac];
 const table = (side) => new Map(PHAN.flatMap((p) => Object.entries(p[side] || {})));
 
 /** Hàm xử lý chung cho /api/.../[[path]].js. */
