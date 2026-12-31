@@ -1,6 +1,6 @@
 // Phần 4: giá soát, trần phí, hoa hồng Salefronts, bảng kê tháng và khoản đã thu. Doanh nghiệp không thấy mức hoa hồng.
 import { needSuper } from '../admin.js';
-import { superSees } from '../super.js';
+import { superCan, superSees } from '../super.js';
 import { bad, int, linksOfFirm, log, logStmt, myLink, text, vnd } from './chung.js';
 import { on } from './hub.js';
 import { addDays, nextMonth, vnDay, vnMonth } from './lich.js';
@@ -116,10 +116,11 @@ const PRICE = { dom: 'Giá bộ trong nước', exp: 'Giá bộ xuất khẩu', 
 const readPrice = async (db, firm) => { const r = await db.prepare('SELECT config, updated_at FROM kt_prices WHERE firm_id = ?').bind(firm).first(); return r ? { ...JSON.parse(r.config), at: r.updated_at } : null; };
 const firm = {
   'GET phi': async (c) => {
-    const ky = periodOf(c), links = new Map((await linksOfFirm(c.db, c.me.firmId)).map((l) => [l.id, l]));
-    const M = (await month(c.db, ky, c.me.firmId)).map((x) => ({ ...x, tenant: links.has(x.link_id) ? links.get(x.link_id).t_name : 'Doanh nghiệp đã ngừng liên kết', fees: x.fees.map((f) => ({ no: f.doc_no, price: f.price, full: f.full_price, mode: f.mode, void: f.void, note: f.void_note, at: f.at, xk: f.is_export })) }));
+    if (c.me.sup && !superCan(c.me.sup, 'phi')) bad('Tài khoản Superadmin của bạn chưa được cấp quyền Phí, thu tiền.', 403);
+    const ky = periodOf(c), links = new Map((await linksOfFirm(c.db, c.me)).map((l) => [l.id, l]));
+    const M = (await month(c.db, ky, c.me.firmId)).filter((x) => !c.me.sup || superSees(c.me.sup, x.tenant_id)).map((x) => ({ ...x, tenant: links.has(x.link_id) ? links.get(x.link_id).t_name : 'Doanh nghiệp đã ngừng liên kết', fees: x.fees.map((f) => ({ no: f.doc_no, price: f.price, full: f.full_price, mode: f.mode, void: f.void, note: f.void_note, at: f.at, xk: f.is_export })) }));
     const khach = []; for (const l of links.values()) { const t = await termOf(c.db, l.id, ky); khach.push({ tenant: l.t_name, mode: l.cfg.phi, ...(t ? { price_dom: t.price_dom, price_exp: t.price_exp, cap: t.cap, com_kind: t.com_kind, com_rate: t.com_rate, com_min: t.com_min } : { price_dom: null }) }); }
-    return { ky, thang: M, khach, bangKe: await statements(c.db, "s.kind = 'hoahong' AND s.payer_id = ?", c.me.firmId), bieuPhi: await readPrice(c.db, c.me.firmId) };
+    return { ky, thang: M, khach, bangKe: c.me.sup && !c.me.sup.isOwner && !c.me.sup.allTenants ? [] : await statements(c.db, "s.kind = 'hoahong' AND s.payer_id = ?", c.me.firmId), bieuPhi: await readPrice(c.db, c.me.firmId) };
   },
   /** Biểu phí chung: giá chào. Giá áp dụng với từng khách do Superadmin nhập theo thỏa thuận. */
   'POST bieu-phi': async (c) => {

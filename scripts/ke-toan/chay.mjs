@@ -43,6 +43,11 @@ try {
   ok('không có dữ liệu cổng kế toán', await ktA0.evaluate(() => window.SF_KT), null);
   ok('menu không có mục mới', await ktA0.evaluate(() => NAV.flatMap((g) => g.i).some((x) => /ketoan/.test(x[0]))), false);
 
+  await ktA0.goto(site + '/#/tax/bangke'); await ktA0.locator('.subs2').waitFor(); const the = (pg, q) => pg.locator(q + ' a').evaluateAll((L) => L.map((x) => x.querySelector('span').textContent));
+  ok('menu Thuế: hàng trên năm mục', await the(ktA0, '.subs:not(.subs2)'), ['Việc cần làm', 'Mua vào', 'Bán ra', 'Kê khai', 'Tin và quy định']); ok('hàng dưới đúng các trang con', await the(ktA0, '.subs2'), ['Tiền mặt', 'Hồ sơ Bảng kê 02', 'Bảng kê 02']); await shot(ktA0, 'thue-hai-cap');
+  ok('mọi trang thuế cũ đều còn đường vào', await ktA0.evaluate(() => { const g = NAV_SEEN.find((x) => x.h === 'Thuế'); return g.i.every(([r]) => treeOf(g).some((t) => t.i.some((x) => x[0] === r))) && g.i.length; }), 11);
+  await ktA0.setViewportSize({ width: 390, height: 844 }); await ktA0.goto(site + '/#/tax/hoanthue'); await ktA0.locator('.subs2').waitFor(); ok('menu Thuế 390 không tràn ngang', await ngang(ktA0)); ok('thẻ cấp hai đủ lớn để bấm', (await ktA0.locator('.subs2 a').first().boundingBox()).height >= 40); await shot(ktA0, 'thue-390');
+
   console.log('\n2. Superadmin thêm đơn vị, tài khoản, liên kết, bật thử');
   const sa = await trang('superadmin', { cookie: root }); await sa.goto(site + '/super/ke-toan'); await row(sa, 'Mô Phỏng A').waitFor();
   await sa.click('#addFirm'); await sa.fill('#n', 'Công ty Dịch vụ kế toán Mô Phỏng'); await sa.fill('#t', '0000000002'); await sa.click('dialog .p'); await sa.waitForFunction(() => document.querySelector('dialog .alert').textContent);
@@ -67,9 +72,9 @@ try {
   ok('bộ sạch duyệt một lần bấm', await duyet('NK001'), false); ok('bộ còn lệch phải bấm xác nhận', await duyet('XK004'), true);
 
   console.log('\n4. Chủ doanh nghiệp trên điện thoại bổ sung giấy');
-  const chu = await kho('chu@a.example', 'MOPHONGA', { w: 390, h: 844 }); await chu.waitForFunction(() => NAV.flatMap((g) => g.i).some((x) => x[0] === 'ketoan' && /\(2\)/.test(x[1])));
+  const chu = await kho('chu@a.example', 'MOPHONGA', { w: 390, h: 844 }); await chu.waitForFunction(() => NAV.flatMap((g) => g.i).some((x) => x[0] === 'ketoan/bo') && NAV_CNT['ketoan/bo'] === 2);
   ok('chuông có thông báo kế toán nhắc', await chu.evaluate(() => fetch('/api/notify').then((r) => r.json()).then((j) => JSON.stringify(j).includes('Kế toán nhắc 2 việc ở NK011'))));
-  await chu.evaluate(() => { location.hash = '#/ketoan'; }); await chu.locator('.kt-v').first().waitFor(); await chu.locator('[data-act=ktGuiHet]').click(); await chu.locator('.toast', { hasText: 'Đã gửi 2 phiếu' }).waitFor(); ok('gửi thêm 2 phiếu chi phí bằng một nút', await chu.locator('[data-act=ktGuiHet]').count(), 0); ok('màn hình không tràn ngang 390', await ngang(chu)); await shot(chu, 'dn-soat-390', true);
+  await chu.evaluate(() => { location.hash = '#/ketoan/bo'; }); await chu.locator('.kt-v').first().waitFor(); await chu.locator('[data-act=ktGuiHet]').click(); await chu.locator('.toast', { hasText: 'Đã gửi 2 phiếu' }).waitFor(); ok('gửi thêm 2 phiếu chi phí bằng một nút', await chu.locator('[data-act=ktGuiHet]').count(), 0); ok('màn hình không tràn ngang 390', await ngang(chu)); await shot(chu, 'dn-soat-390', true);
   const up = chu.locator('.kt-v', { hasText: '6.510' }); ok('nút bổ sung đủ lớn để bấm', (await up.locator('.kt-up').boundingBox()).height >= 44);
   await up.locator('input[type=file]').setInputFiles({ name: 'bang-ke-dung.png', mimeType: 'image/png', buffer: PNG }); await chu.waitForFunction(() => document.querySelectorAll('.kt-v').length === 1);
   await chu.locator('.kt-v [data-act=ktTra]').click(); await chu.locator('.kt-v textarea').fill('Đã sửa căn cước theo bản chụp mới.'); await chu.evaluate(() => render()); ok('vẽ lại màn hình không mất chữ đang gõ', await chu.locator('.kt-v textarea').inputValue(), 'Đã sửa căn cước theo bản chụp mới.');
@@ -84,6 +89,26 @@ try {
   await chu.reload(); await chu.locator('.kt-m', { hasText: 'Kê khai vào kỳ' }).waitFor(); await shot(chu, 'dn-yeu-cau-390'); ok('doanh nghiệp đọc được trả lời', true);
   await sa.reload(); await row(sa, 'Hỏi về').or(row(sa, 'Chứng từ của một bộ')).first().waitFor(); ok('Superadmin không thấy nội dung khi chưa được nhờ', await sa.locator('#tickets [data-a=read]').count(), 0);
   await chu.click('[data-act=ktSf]'); await chu.locator('.alert', { hasText: 'Salefronts đang được nhờ' }).waitFor(); await sa.reload(); await sa.locator('#tickets [data-a=read]').click(); await sa.locator('dialog', { hasText: 'Kê khai vào kỳ' }).waitFor(); ok('được nhờ thì Superadmin mở được', true);
+
+  console.log('\n5b. Đối soát tháng, hồ sơ công ty');
+  const dn = await kho('chu@a.example', 'MOPHONGA'); await dn.waitForFunction(() => NAV.some((g) => g.h === 'Kế toán')); ok('Kế toán là một dòng riêng ngay dưới Thuế', await dn.locator('.nav .nl').evaluateAll((L) => { const t = L.map((x) => x.textContent); return t[t.indexOf('Thuế') + 1]; }), 'Kế toán'); ok('trang Thuế không còn lẫn mục kế toán', await dn.evaluate(() => NAV.find((g) => g.h === 'Thuế').i.some((x) => /ketoan/.test(x[0]))), false);
+  await dn.evaluate(() => { S.dossiers = [{ id: 'HS1', scope: 'company', type: 'dkkd', no: '0000000001', issued: '2024-01-01', createdBy: me().name, createdAt: new Date().toISOString() }]; commit(); return flushSave(); });
+  await dn.evaluate(async () => { const f = new FormData(); f.append('kind', 'dossiers'); f.append('doc', 'HS1'); f.append('category', 'other'); f.append('file', new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))], { type: 'image/png' }), 'dkkd.png'); const r = await fetch('/api/files', { method: 'POST', body: f }); if (!r.ok) throw new Error(await r.text()); });
+  await dn.locator('.nav a[href="#/ketoan"]').first().click(); await dn.locator('.kt-c').first().waitFor(); ok('sáu mục đối soát', await dn.locator('.kt-c h2').allTextContents(), ['Mua vào', 'Chi phí mua vào', 'Bán trong nước', 'Xuất khẩu', 'Thuế', 'Hồ sơ công ty']); await shot(dn, 'dn-doi-soat', true);
+  await dn.click('.subs a[href="#/ketoan/thue"]'); await dn.locator('h2', { hasText: 'Thuế giá trị gia tăng' }).waitFor(); await shot(dn, 'dn-thue', true); await dn.click('.subs a[href="#/ketoan/cty"]'); await dn.click('[data-act=ktChia]'); await dn.locator('.pill', { hasText: 'Kế toán xem được' }).waitFor(); await shot(dn, 'dn-cong-ty', true);
+  await kt.click('.top nav a[href="#doi-soat"]'); await kt.locator('[data-muc=mua]').waitFor(); await shot(kt, 'kt-doi-soat', true); await kt.click('[data-giay]'); await kt.locator('.k-pg canvas').waitFor(); ok('kế toán xem được giấy vừa chia', true);
+  ok('hai bên cùng số thuế', (await kt.locator('[data-muc=thue] .k-dl dd').first().textContent()), await dn.evaluate(() => fetch('/api/kt/doi-soat?ky=' + todayISO().slice(0, 7)).then((r) => r.json()).then((j) => fm(j.muc.find((x) => x.k === 'thue').raVat) + ' đ')));
+  await kt.click('[data-khop=mua]'); await kt.locator('[data-muc=mua] .alert').waitFor(); ok('còn bộ chưa soát thì hỏi lại', /chưa soát xong/.test(await kt.textContent('[data-muc=mua] .alert'))); await kt.click('[data-khop=mua]'); await kt.locator('[data-muc=mua] .pill.ok').waitFor();
+  await kt.click('[data-mo=thue]'); ok('chỗ lệch được soạn sẵn', /XK007/.test(await kt.inputValue('#k-lech'))); await kt.click('[data-lech=thue] .p'); await kt.locator('[data-muc=thue] .pill.bad').waitFor(); await shot(kt, 'kt-doi-soat-sau', true);
+  await kt.click('[data-loc=xk]'); await kt.locator('#k-lo').waitFor(); ok('mở Bàn việc lọc sẵn hàng xuất khẩu', await kt.inputValue('#k-lo'), 'xk'); ok('chỉ còn bộ xuất khẩu', (await kt.locator('.k-row').allTextContents()).every((x) => /xuất khẩu/.test(x))); await kt.selectOption('#k-lo', '');
+  await dn.setViewportSize({ width: 390, height: 844 }); await dn.goto('about:blank'); await dn.goto(site + '/#/ketoan'); await dn.locator('.kt-c .pill.ok').first().waitFor(); ok('doanh nghiệp thấy kết quả', await dn.locator('.kt-c .pill.bad').count(), 1); ok('đối soát 390 không tràn ngang', await ngang(dn)); await shot(dn, 'dn-doi-soat-390', true); await dn.click('.burger'); await shot(dn, 'dn-menu-390'); await dn.click('.side-x');
+  for (const x of ['bo/xk', 'thue', 'cty', 'yc', 'goi']) { await dn.goto(site + '/#/ketoan/' + x); await dn.waitForTimeout(300); ok(x + ' 390 không tràn ngang', await ngang(dn)); }
+
+  console.log('\n5c. Superadmin vào nhanh đơn vị kế toán');
+  await sa.goto(site + '/super/ke-toan'); await sa.locator('[data-a=vao]').waitFor(); await shot(sa, 'sa-nut-vao-nhanh', true); await sa.click('[data-a=vao]'); await sa.waitForURL(/\/ke-toan/); await sa.locator('#k-via', { hasText: 'Còn' }).waitFor(); await sa.locator('.k-row').first().waitFor(); await sa.locator('.k-row').first().click(); await sa.locator('.k-h h1').waitFor(); await shot(sa, 'sa-vao-nhanh');
+  ok('vào nhanh không có nút duyệt', await sa.locator('[data-xong],[data-tra],[data-ask]').count(), 0); await sa.click('.top nav a[href="#doi-soat"]'); await sa.locator('[data-muc=mua]').waitFor(); ok('đối soát chỉ xem', await sa.locator('[data-khop],[data-mo]').count(), 0);
+  ok('gọi thẳng API ghi bị từ chối', await sa.evaluate(() => fetch('/api/ke-toan/bieu-phi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"dom":1}' }).then((r) => r.status)), 403); await sa.setViewportSize({ width: 390, height: 844 }); ok('vào nhanh 390 không tràn ngang', await ngang(sa)); await shot(sa, 'sa-vao-nhanh-390'); await sa.setViewportSize({ width: 1440, height: 900 });
+  await sa.click('#k-out'); await sa.waitForURL(/\/super\/ke-toan/); ok('thoát thì về trang Superadmin', true);
 
   console.log('\n6. Các màn còn lại');
   await kt.click('.top nav a[href="#khach"]'); await kt.locator('h1', { hasText: 'Khách và phí' }).waitFor(); await shot(kt, 'kt-khach', true); ok('tính thử 2 bộ, 105.000 đ', /105\.000/.test(await kt.textContent('.stats')));

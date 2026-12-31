@@ -36,7 +36,7 @@ const superApi = {
       firms: firms.results, accounts: accounts.results, links: links.results.filter((l) => see.has(l.tenant_id)),
       tenants: T.map(({ config, ...t }) => ({ ...t, cfg: cfgOf(config), canBack: !!parse(config).prev })),
       log: logs.results.filter((l) => !l.tenant_id || see.has(l.tenant_id)), off: off.results[0].n,
-      groups: NHOM, presets: BO_MAU, notice: BAO_TRUOC, today: vnDay(), can: { owner: c.me.isOwner, phi: superCan(c.me, 'phi') },
+      groups: NHOM, presets: BO_MAU, notice: BAO_TRUOC, today: vnDay(), can: { owner: c.me.isOwner, phi: superCan(c.me, 'phi'), vao: superCan(c.me, 'enter') },
       extra: Object.assign({}, ...(await emit('superTong', { ...c, see }))),
     };
   },
@@ -167,8 +167,8 @@ const superApi = {
 
 const firmApi = {
   'GET toi': async (c) => {
-    const { hash, ...me } = c.me; if (me.mustChange) return { me, links: [] };
-    const links = await linksOfFirm(c.db, me.firmId);
+    const { hash, sup, ...me } = c.me; if (me.mustChange) return { me, links: [] };
+    const links = await linksOfFirm(c.db, c.me);
     return { me, links: links.map((l) => ({ id: l.id, code: l.t_code, name: l.t_name, from: l.from_date, auto: !!l.auto_send, sla_h: l.sla_h, urgent_h: l.urgent_h, phi: l.cfg.phi })), extra: Object.assign({}, ...(await emit('firmMe', { ...c, links }))) };
   },
 };

@@ -1,9 +1,9 @@
-/* Cổng kế toán, phần của doanh nghiệp: Kế toán soát, Yêu cầu hỗ trợ, Gói và phí, tệp chỉ xem.
+/* Cổng kế toán, phần của doanh nghiệp: mục Kế toán ở menu trái (đối soát tháng, bộ chứng từ, số liệu thuế, hồ sơ công ty, yêu cầu, gói và phí), tệp chỉ xem.
  * Máy chủ chỉ gửi `kt` khi Superadmin đã bật cho doanh nghiệp này (window.SF_KT). Không có thì tệp này không làm gì.
  * Kết quả soát là khuyến nghị: không khóa nút ghi sổ, xuất hàng hay chi tiền. Bỏ tính năng: xem docs/CONG-KE-TOAN.md. */
 (function(){
 const KINDS={receipts:'Phiếu nhập',costs:'Chi phí mua vào',outbounds:'Phiếu xuất'}, API='/api/kt/';
-const M={no:{},toi:null,soat:null,yc:null,tin:{},phi:null,goi:null,ban:null,err:{},busy:{}}, F={}; // F: nội dung đang gõ, vẽ lại màn hình không mất
+const M={no:{},toi:null,ds:{},soat:null,yc:null,tin:{},phi:null,goi:null,ban:null,err:{},busy:{}}, F={}; // F: nội dung đang gõ, vẽ lại màn hình không mất
 const on=()=>window.SF_KT||null, link=()=>on()&&on().lk&&M.toi&&M.toi.link, writes=()=>!VIA_SUPER&&['settings','approve','post','debt'].some(can);
 async function call(name,body){
   const form=body instanceof FormData, r=await fetch(API+name,{method:body?'POST':'GET',credentials:'same-origin',headers:{...(body&&!form&&{'Content-Type':'application/json'}),'X-SF-Tenant':encodeURIComponent(TENANT.code)},body:form?body:body&&JSON.stringify(body)}), j=await r.json().catch(()=>({}));
@@ -11,7 +11,8 @@ async function call(name,body){
 }
 /* Tải một phần rồi vẽ lại. Không gọi trùng khi đang tải. */
 function get(k,url,put){ if(M.busy[k]) return M.busy[k]; return M.busy[k]=call(url).then(j=>{ put(j); delete M.err[k]; },e=>{ M.err[k]=e.message; M.no[k]=e.goBo; }).finally(()=>{ delete M.busy[k]; if(ROUTE[0]==='ketoan'||ROUTE[0]==='doc'||k==='toi') render(); }); }
-const L={ toi:()=>get('toi','toi',j=>{ M.toi=j; menu(); }), soat:()=>get('soat','soat',j=>{ M.soat=j; }), yc:()=>get('yc','yeu-cau',j=>{ M.yc=j; }), tin:id=>get('tin'+id,'yeu-cau/'+encodeURIComponent(id),j=>{ M.tin[id]=j; }), phi:()=>get('phi','phi',j=>{ M.phi=j; }), goi:()=>get('goi','goi',j=>{ M.goi=j; }), ban:()=>get('ban','ban-giao',j=>{ M.ban=j; }) };
+const L={ toi:()=>get('toi','toi',j=>{ M.toi=j; menu(); }), soat:()=>get('soat','soat',j=>{ M.soat=j; }), yc:()=>get('yc','yeu-cau',j=>{ M.yc=j; }), tin:id=>get('tin'+id,'yeu-cau/'+encodeURIComponent(id),j=>{ M.tin[id]=j; }), phi:()=>get('phi','phi',j=>{ M.phi=j; }), goi:()=>get('goi','goi',j=>{ M.goi=j; }), ban:()=>get('ban','ban-giao',j=>{ M.ban=j; }), ds:()=>get('ds','doi-soat?ky='+thKy(),j=>{ M.ds[j.ky]=j; }) };
+const thKy=()=>/^20\d\d-\d\d$/.test(F.dsky||'')?F.dsky:todayISO().slice(0,7);
 const LOAD=new Map(Object.entries(L));
 const need=(k,has)=>{ if(!has&&!M.err[k]&&!M.busy[k]) (k.startsWith('tin')?L.tin(k.slice(3)):LOAD.get(k)()); return has?'':M.err[k]?'<div class="alert bad"><div>'+esc(M.err[k])+' '+lk('ktTai',k,'','Thử lại')+'</div></div>':'<div class="empty">Đang tải…</div>'; };
 /* Gửi một việc: khóa nút trong lúc chờ, lỗi thì giữ nguyên nội dung đã nhập. */
@@ -19,18 +20,18 @@ async function send(b,fn,ok){ if(b&&b.disabled) return; if(b){ b.disabled=true; 
 const reload=(...k)=>Promise.all([...k,'toi'].map(x=>LOAD.get(x)()));
 
 /* ---- Bật, tắt theo thiết lập của máy chủ ---- */
-const N1=['ketoan','Kế toán soát','check'], N2=['ketoan/yc','Yêu cầu hỗ trợ','bell'];
-ALIAS['ketoan/yc']='ketoan/yc';
+/* Dòng Kế toán riêng ở menu trái, ngay dưới Thuế. Trang con nào máy chủ không có (dem thiếu khóa) thì không hiện. */
+for(const r of ['bo','thue','cty','yc','goi']) ALIAS['ketoan/'+r]='ketoan/'+r;
 function menu(){
-  const g=NAV.find(x=>x.i.some(y=>y[0]==='tax')), l=link(), d=(M.toi||{}).dem||{}; if(!g) return;
-  N1[1]='Kế toán soát'+(d.viec?' ('+d.viec+')':''); N2[1]='Yêu cầu hỗ trợ'+(d.yc?' ('+d.yc+')':'');
-  g.i=g.i.filter(x=>x!==N1&&x!==N2); if(l) g.i.push(N1,...('yc' in d?[N2]:[]));
+  const l=link(), d=(M.toi||{}).dem||{}, i=NAV.findIndex(x=>x.h==='Kế toán'), at=NAV.findIndex(x=>x.i.some(y=>y[0]==='tax')); if(!l){ if(i>=0) NAV.splice(i,1); return; }
+  const g=i>=0?NAV[i]:{h:'Kế toán',ic:'check',s:'Tiền và thuế',n:6}; if(i<0) NAV.splice(at<0?NAV.length:at+1,0,g);
+  g.i=[...('ds' in d?[['ketoan','Đối soát tháng','check'],['ketoan/bo','Bộ chứng từ','book'],['ketoan/thue','Số liệu thuế','shield'],['ketoan/cty','Hồ sơ công ty','home']]:[['ketoan','Kế toán soát','check']]),...('yc' in d?[['ketoan/yc','Yêu cầu hỗ trợ','bell']]:[]),['ketoan/goi','Gói và phí','coin']];
+  NAV_CNT['ds' in d?'ketoan/bo':'ketoan']=d.viec||0; NAV_CNT['ds' in d?'ketoan':'ketoan/bo']=0; NAV_CNT['ketoan/yc']=d.yc||0;
 }
-const _nav=navHtml; navHtml=function(){ const h=_nav.apply(this,arguments), g=link()&&NAV_SEEN.find(x=>x.i.includes(N1)); if(g) g.i=[g.i[0],...[N1,N2].filter(x=>g.i.includes(x)),...g.i.slice(1).filter(x=>x!==N1&&x!==N2)]; return h; };
 const _acct=accountMenuHtml; accountMenuHtml=function(u){ const h=_acct(u); return on()&&SCOPE.pay?h.replace('<a role="menuitem" href="/versions">','<a role="menuitem" href="/#/ketoan/goi">Gói và phí</a>$&'):h; };
 let was='';
 const _render=render; render=function(){ const c=on(), s=JSON.stringify(c); if(s!==was){ was=s; M.toi=null; menu(); lock(c&&c.xem); if(c&&c.lk&&SCOPE.pay&&!OFF_AT) L.toi(); } return _render.apply(this,arguments); };
-const _view=view; view=function(r){ if(r[0]!=='ketoan') return _view(r); if(!on()) return empty('Chưa bật mục này','Doanh nghiệp của bạn chưa dùng dịch vụ kế toán liên kết.'); return r[1]==='goi'?vGoi():r[1]==='yc'?vYc(r[2]):vSoat(); };
+const _view=view; view=function(r){ if(r[0]!=='ketoan') return _view(r); if(!on()) return empty('Chưa bật mục này','Doanh nghiệp của bạn chưa dùng dịch vụ kế toán liên kết.'); return r[1]==='goi'?vGoi():r[1]==='yc'?vYc(r[2]):r[1]==='thue'?vThue():r[1]==='cty'?vCty():r[1]==='bo'||!('ds' in ((M.toi||{}).dem||{}))?vSoat(r[2]):vDs(); };
 
 /* ---- Tệp chỉ xem: bỏ nút tải, đóng dấu người xem. Máy chủ là nơi chặn thật. ---- */
 const _fetch=window.fetch; let locked=false;
@@ -52,15 +53,18 @@ const soonHtml=()=>{ const s=on().soon; return s&&s.doi.length?'<div class="aler
 const btn=(act,a,l,c,b)=>'<button type="button" class="btn '+(c||'')+'" data-act="'+act+'" data-a="'+esc(a)+'" data-b="'+esc(b||'')+'">'+l+'</button>';
 
 /* ---- Kế toán soát ---- */
-function vSoat(){
-  if(!link()) return M.toi?empty('Chưa có liên kết','Vai trò của bạn không dùng mục này, hoặc doanh nghiệp chưa liên kết với đơn vị kế toán. Salefronts là bên tạo liên kết.'):need('toi',M.toi);
-  const h=head('Kế toán soát',esc(link().firm)+' xem lại từng bộ chứng từ và nhắc chỗ cần sửa. Kết quả là khuyến nghị, bạn vẫn ghi sổ và xuất hàng như thường.')+soonHtml(), w=need('soat',M.soat); if(w) return h+w;
+const noLink=()=>M.toi?empty('Chưa có liên kết','Vai trò của bạn không dùng mục này, hoặc doanh nghiệp chưa liên kết với đơn vị kế toán. Salefronts là bên tạo liên kết.'):need('toi',M.toi);
+const LOAI=[['','Tất cả'],['mua','Mua vào'],['chi','Chi phí'],['ban','Bán trong nước'],['xk','Xuất khẩu']], loai=r=>r.doc_kind==='receipts'?'mua':r.doc_kind==='costs'?'chi':r.is_export?'xk':'ban';
+function vSoat(nhom){
+  if(!link()) return noLink(); const lo=LOAI.some(x=>x[0]===nhom)?nhom:'';
+  const h=head('Bộ chứng từ gửi soát',esc(link().firm)+' xem lại từng bộ chứng từ và nhắc chỗ cần sửa. Kết quả là khuyến nghị, bạn vẫn ghi sổ và xuất hàng như thường.')+soonHtml(), w=need('soat',M.soat); if(w) return h+w;
   const R=new Map(M.soat.items.map(r=>[r.id,r])), viec=M.soat.notes.filter(n=>n.status==='mo'&&R.has(n.review_id)).map(n=>({n,r:R.get(n.review_id)})).sort((a,b)=>(a.n.level==='nen')-(b.n.level==='nen')||String(a.n.due_at||'z').localeCompare(b.n.due_at||'z')), phai=viec.filter(x=>x.n.level==='phai');
-  const cho=chuaGui(), tab=F.tab||'doanh_nghiep', cnt=s=>M.soat.items.filter(r=>r.status===s).length, tabs=[['doanh_nghiep','Chờ bạn'],['ke_toan','Chờ kế toán'],['da_soat','Đã soát']], items=M.soat.items.filter(r=>r.status===tab), more=F.more||30;
+  const cho=chuaGui(), all=M.soat.items.filter(r=>!lo||loai(r)===lo), tab=F.tab||'doanh_nghiep', cnt=s=>all.filter(r=>r.status===s).length, tabs=[['doanh_nghiep','Chờ bạn'],['ke_toan','Chờ kế toán'],['da_soat','Đã soát']], items=all.filter(r=>r.status===tab), more=F.more||30;
   return h+(M.soat.stop?'<div class="alert warn"><div>'+esc(M.soat.stop)+'</div></div>':'')
     +'<div class="panel"><div class="ph"><h2>'+(phai.length?phai.length+' việc cần bạn sửa':'Không có việc nào cần bạn sửa')+'</h2></div><div class="pb kt-l">'+(viec.map(({n,r})=>task(n,r)).join('')||'<p class="hint">Khi kế toán nhắc, thông báo hiện ở chuông và trên điện thoại.</p>')+'</div></div>'
     +(cho.length&&!M.soat.stop&&writes()?'<div class="panel"><div class="ph"><h2>'+cho.length+' phiếu đã ghi sổ chưa gửi soát</h2><span class="sp"></span>'+btn('ktGuiHet','','Gửi '+(cho.length>200?200:cho.length)+' phiếu','p')+'</div><div class="pb hint">'+esc(cho.slice(0,6).map(x=>x.d.no).join(', '))+(cho.length>6?' và '+(cho.length-6)+' phiếu khác':'')+'. Tính từ ngày '+fd(link().from)+'.</div></div>':'')
-    +'<div class="tabs mt" role="tablist">'+tabs.map(([k,l])=>'<button role="tab" aria-selected="'+(k===tab)+'" class="'+(k===tab?'on':'')+'" data-act="ktTab" data-a="'+k+'">'+l+' '+cnt(k)+'</button>').join('')+'</div>'
+    +'<div class="kt-loc mt" role="group" aria-label="Lọc theo loại">'+LOAI.map(([k,l])=>'<a href="#/ketoan/bo'+(k?'/'+k:'')+'"'+(k===lo?' class="on" aria-current="true"':'')+'>'+l+'</a>').join('')+'</div>'
+    +'<div class="tabs" role="tablist">'+tabs.map(([k,l])=>'<button role="tab" aria-selected="'+(k===tab)+'" class="'+(k===tab?'on':'')+'" data-act="ktTab" data-a="'+k+'">'+l+' '+cnt(k)+'</button>').join('')+'</div>'
     +(items.length?'<div class="tw panel"><table class="t"><thead><tr><th>Phiếu</th><th>Ngày</th><th>Đối tác</th><th class="n">Tổng tiền</th><th>'+(tab==='da_soat'?'Đã soát lúc':'Hạn')+'</th><th>Trạng thái</th></tr></thead><tbody>'
       +items.slice(0,more).map(r=>'<tr><td>'+go1(r.doc_kind,r.doc_id,r.doc_no)+'</td><td>'+fd(r.doc_date)+'</td><td>'+esc(r.party)+'</td><td class="n">'+fm(r.amount)+'</td><td>'+(tab==='da_soat'?esc(when(r.approved_at)):due(r.due_at))+(REDO[r.redo]?'<div class="hint">'+REDO[r.redo]+'</div>':'')+'</td><td>'+stPill(r)+'</td></tr>').join('')+'</tbody></table></div>'+(items.length>more?'<p>'+btn('ktThem','','Xem thêm '+(items.length-more)+' phiếu')+'</p>':''):empty('Không có bộ nào ở mục này',''));
 }
@@ -89,6 +93,35 @@ document.addEventListener('change',e=>{ const i=e.target.closest&&e.target.close
   (async()=>{ const cat=n.cat&&n.cat!=='null'?n.cat:'other', names=[]; for(const f0 of fs){ const f=await DOC_FILES.prep(f0); if(!f) continue; await DOC_FILES.post(r.doc_kind,r.doc_id,cat,f); names.push(f.name); } if(!names.length) return;
     const j=await call('xu-ly',{id:n.id,reply:'Đã bổ sung '+names.length+' tệp: '+names.join(', ').slice(0,800)}); toast(j.back?'Đã bổ sung. Bộ này về lượt kế toán.':'Đã bổ sung.'); })()
     .catch(x=>toast(x.message,true)).finally(()=>reload('soat')); });
+
+/* ---- Đối soát tháng: cùng một bảng số với màn hình của đơn vị kế toán ---- */
+const kqPill=x=>!x.kq?'<span class="pill mute">Chưa đối chiếu</span>':x.kq.doi?'<span class="pill warn">Số liệu đã đổi, chờ đối chiếu lại</span>':x.kq.status==='khop'?'<span class="pill ok">Kế toán xác nhận khớp</span>':'<span class="pill bad">Còn lệch</span>';
+const kqLine=x=>x.kq?(x.kq.note?'<p class="kt-lech">'+esc(x.kq.note)+'</p>':'')+'<p class="hint">'+esc(x.kq.by)+', '+esc(when(x.kq.at))+'</p>':'';
+const lechHtml=L=>L.length?'<ul class="kt-ds">'+L.map(x=>'<li><b>'+x.n+' bộ</b> '+esc(x.t)+': '+x.docs.slice(0,5).map(d=>go1(d.kind,d.doc,d.no)).join(', ')+(x.n>5?' và '+(x.n-5)+' bộ khác':'')+'</li>').join('')+'</ul>':'';
+const dem=x=>[[x.chua,'chưa gửi'],[x.ke_toan,'chờ kế toán'],[x.doanh_nghiep,'chờ bạn sửa'],[x.da_soat,'đã soát']].filter(y=>y[0]).map(y=>y[0]+' '+y[1]).join(', ');
+const kyPick=()=>'<label class="kt-ky"><span>Tháng</span><input type="month" data-ktky value="'+esc(thKy())+'" min="'+esc(link().from.slice(0,7))+'" max="'+todayISO().slice(0,7)+'"></label>';
+const dsOf=k=>M.ds[thKy()].muc.find(x=>x.k===k);
+const kGhi=()=>'<p class="hint mt">Số tính trên các bộ đã gửi soát. '+esc(link().firm)+' xem cùng bảng này. Phiếu chưa gửi thì kế toán chỉ biết số lượng, không thấy nội dung.</p>';
+function vDs(){
+  if(!link()) return noLink(); const h=head('Đối soát tháng',esc(link().firm)+' và bạn cùng xem một bảng số. Kế toán xác nhận từng mục.',kyPick())+soonHtml(), B=M.ds[thKy()], w=need('ds',B); if(w) return h+w;
+  const d=M.toi.dem, chua=B.muc.reduce((s,x)=>s+(x.chua||0),0), viec=[[d.viec,'việc kế toán nhắc cần bạn sửa','ketoan/bo','Xử lý'],[chua,'phiếu trong tháng chưa gửi soát','ketoan/bo','Xem và gửi'],[d.yc,'yêu cầu chờ bạn trả lời','ketoan/yc','Trả lời']].filter(x=>x[0]), xong=B.muc.filter(x=>x.kq&&x.kq.status==='khop'&&!x.kq.doi).length;
+  const card=x=>{ const trang=x.k==='thue'?'ketoan/thue':x.k==='cty'?'ketoan/cty':'ketoan/bo/'+x.k, chia=x.k==='cty'?x.giay.filter(g=>g.chia).length:0;
+    return '<section class="panel kt-c"><div class="ph"><h2>'+esc(x.l)+'</h2><span class="sp"></span>'+kqPill(x)+'</div><div class="pb"><p class="kt-so">'+(x.k==='thue'?'Đầu ra '+fm(x.raVat)+' đ, đầu vào '+fm(x.vao)+' đ':x.k==='cty'?chia+' giấy tờ đang chia cho kế toán':x.n?x.n+' bộ, '+fm(x.amount)+' đ':'Chưa có bộ nào')+'</p>'+(dem(x)?'<p class="hint">'+dem(x)+'</p>':'')+(x.k==='thue'&&x.lech.length?'<p class="hint">'+x.lech.length+' loại lệch cần xem</p>':'')+(x.k==='thue'?'':lechHtml(x.lech.slice(0,3)))+kqLine(x)+'<a class="btn" href="#/'+trang+'">'+(x.k==='thue'?'Xem số liệu thuế':x.k==='cty'?'Xem và chia giấy tờ':'Xem các bộ')+'</a></div></section>'; };
+  return h+'<div class="panel"><div class="ph"><h2>'+(viec.length?'Việc đang chờ bạn':'Không có việc nào chờ bạn')+'</h2><span class="sp"></span><span class="hint">'+xong+' trên '+B.muc.length+' mục đã khớp</span></div>'+(viec.length?'<div class="pb kt-l">'+viec.map(([n,t,to,b])=>'<div class="kt-r"><span class="kt-vn"><b>'+n+'</b> '+t+'</span><a class="btn p" href="#/'+to+'">'+b+'</a></div>').join('')+'</div>':'')+'</div><div class="kt-g mt">'+B.muc.map(card).join('')+'</div>'+kGhi();
+}
+const TS={KKKNT:'Không kê khai, tính nộp','?':'Chưa rõ thuế suất'};
+function vThue(){
+  if(!link()) return noLink(); const h=head('Số liệu thuế','Cùng số với màn hình của '+esc(link().firm)+', tính từ các bộ đã gửi soát.',kyPick()), w=need('ds',M.ds[thKy()]); if(w) return h+w; const x=dsOf('thue');
+  return h+'<div class="kt-g"><section class="panel"><div class="ph"><h2>Thuế giá trị gia tăng tháng '+thang(thKy())+'</h2><span class="sp"></span>'+kqPill(x)+'</div><div class="pb">'+kqLine(x)+(x.ra.length?'<div class="tw"><table class="t"><thead><tr><th>Bán ra theo thuế suất</th><th class="n">Tiền hàng</th><th class="n">Thuế dự tính</th></tr></thead><tbody>'+x.ra.map(r=>'<tr><td>'+esc(TS[r.ts]||r.ts)+'</td><td class="n">'+fm(r.base)+'</td><td class="n">'+fm(r.vat)+'</td></tr>').join('')+'</tbody></table></div>':'<p>Chưa có phiếu bán nào đã gửi soát trong tháng.</p>')
+    +'<dl class="kv mt"><dt>Thuế đầu ra dự tính</dt><dd>'+fm(x.raVat)+' đ</dd><dt>Thuế đầu vào ghi ở Chi phí</dt><dd>'+fm(x.vao)+' đ</dd><dt>Phiếu bán đã có số hóa đơn</dt><dd>'+x.hd+' trên '+(dsOf('ban').n+dsOf('xk').n)+'</dd></dl><p class="hint">Số để hai bên đối chiếu, chưa trừ hàng trả lại, không thay tờ khai.</p></div></section>'
+    +'<section class="panel"><div class="ph"><h2>'+(x.lech.length?'Chỗ cần xem lại':'Máy không thấy chỗ nào lệch')+'</h2></div><div class="pb">'+lechHtml(x.lech)+'<div class="kt-r mt"><a class="btn" href="#/tax/hoadon">Hóa đơn bán ra</a><a class="btn" href="#/tax/tienmat">Tiền mặt</a><a class="btn" href="#/tax/lich">Lịch nộp thuế</a>'+('yc' in M.toi.dem?'<a class="btn" href="#/ketoan/yc/moi">Hỏi kế toán</a>':'')+'</div></div></section></div>'+kGhi();
+}
+function vCty(){
+  if(!link()) return noLink(); const h=head('Hồ sơ công ty','Thông tin và giấy tờ dùng chung cho mọi kỳ. Bạn chọn giấy nào thì '+esc(link().firm)+' mới xem được giấy đó.',kyPick()), w=need('ds',M.ds[thKy()]); if(w) return h+w; const x=dsOf('cty'), W=writes()&&link().status==='Active';
+  return h+'<div class="kt-g"><section class="panel"><div class="ph"><h2>Thông tin kế toán đang thấy</h2><span class="sp"></span>'+kqPill(x)+'</div><div class="pb">'+kqLine(x)+'<dl class="kv">'+x.info.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+(v?esc(v):'<span class="pill warn">Chưa có</span>')+'</dd>').join('')+'</dl>'+(can('settings')?'<p><a class="btn" href="#/admin/settings">Sửa ở Cấu hình</a></p>':'')+'</div></section>'
+    +'<section class="panel"><div class="ph"><h2>Giấy tờ công ty</h2><span class="sp"></span><a class="btn sm" href="#/hoso">Thêm ở Hồ sơ pháp lý</a></div><div class="pb kt-l">'+(x.giay.map(g=>'<div class="kt-v"><div class="kt-r"><span class="kt-vn"><b>'+esc(g.t)+'</b><span class="hint"> '+esc([g.no&&'số '+g.no,g.expires&&'hạn '+fd(g.expires),g.tep.length?g.tep.length+' tệp':'chưa có tệp'].filter(Boolean).join(', '))+'</span></span>'+(W?btn('ktChia',g.id,g.chia?'Thôi chia':'Cho kế toán xem',g.chia?'':'p',g.chia?'':'1'):'')+'<span class="pill '+(g.chia?'ok':'mute')+'">'+(g.chia?'Kế toán xem được':'Chưa chia')+'</span></div></div>').join('')||'<p>Chưa có giấy tờ nào. Thêm đăng ký doanh nghiệp, giấy phép ở mục Hồ sơ pháp lý, rồi quay lại đây để chia.</p>')+'</div></section></div>';
+}
+document.addEventListener('change',e=>{ if(e.target.matches&&e.target.matches('[data-ktky]')&&e.target.value){ F.dsky=e.target.value; delete M.err.ds; Promise.resolve(M.busy.ds).then(()=>L.ds()); render(); } });
 
 /* ---- Yêu cầu hỗ trợ ---- */
 const ycPill=t=>t.status==='xong'?'<span class="pill ok">Đã xong</span>':t.status==='doanh_nghiep'?'<span class="pill warn">Chờ bạn</span>':'<span class="pill">Chờ kế toán</span>';
@@ -146,6 +179,7 @@ Object.assign(ACT,{
   ktRut:(d,t)=>send(t,async()=>{ await call('rut',{id:+d.a}); await reload('soat'); },'Đã rút lại'),
   ktXe:d=>{ const r=reviewOf(d.a,d.b); openModal({title:r?'Đổi giờ xe chạy':'Gửi soát trước giờ xe chạy',html:'<div class="f"><label for="kt-xe">Giờ xe chạy dự kiến</label><input id="kt-xe" type="datetime-local"></div><p class="hint">Kế toán soát trước giờ này. Để trống thì soát trong 4 giờ làm việc. Xe vẫn chạy được dù chưa soát xong.</p>',
     actions:[{label:'Bỏ',fn:closeModal},{label:r?'Lưu':'Gửi soát',cls:'p',fn:()=>{ const v=document.getElementById('kt-xe').value, at=v?new Date(v).toISOString():null; send(document.querySelector('.modal .mf .p'),async()=>{ let m='Đã đổi giờ xe chạy'; if(r){ await call('gio-xe',{id:r.id,depart:at}); await reload('soat'); } else m=await gui([{kind:d.a,id:d.b}],at); closeModal(); return m; },m=>m); }}]}); },
+  ktChia:(d,t)=>send(t,async()=>{ await call('chia-giay',{id:d.a,on:d.b==='1'}); await L.ds(); },d.b==='1'?'Kế toán xem được giấy này':'Kế toán không còn xem được giấy này'),
   ktMoi:()=>{ sent(); go('ketoan/yc/moi'); }, ktHoi:d=>{ sent(); F.doc=d.a+'|'+d.b; F.topic='Chứng từ của một bộ'; go('ketoan/yc/moi'); },
   ktTao:(d,t)=>{ if(!(F.title||'').trim()){ toast('Nhập điều cần hỏi.',true); document.getElementById('kt-title').focus(); return; }
     send(t,async()=>{ const f=new FormData(), [k,id]=(F.doc||'').split('|'); f.append('title',F.title); f.append('topic',F.topic||M.yc.topics[0]); f.append('urgent',F.urgent||''); f.append('body',F.body||''); f.append('key',F.key); if(id){ f.append('doc_kind',k); f.append('doc_id',id); } if(F.file) f.append('file',F.file,F.file.name); const j=await call('yeu-cau',f); sent(); await reload('yc'); go('ketoan/yc/'+j.id); },'Đã gửi yêu cầu'); },
@@ -157,10 +191,12 @@ Object.assign(ACT,{
   ktBan:(d,t)=>send(t,async()=>{ await call('ban-giao',{reason:F.reason||M.ban.ly_do[0],note:F.bnote||''}); await L.ban(); },'Đã gửi đề nghị'),
 });
 /* Mở lại trang thì lấy bản mới: kế toán có thể vừa trả lời. */
-window.addEventListener('hashchange',()=>{ if(!on()||!location.hash.startsWith('#/ketoan')) return; const p=parseRoute(); F.open=0; if(!link()) return; if(p[1]==='yc'){ L.yc(); if(p[2]&&p[2]!=='moi') L.tin(p[2]); } else if(p[1]==='goi') L.phi(); else L.soat(); L.toi(); });
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&link()&&!UI.modal) reload(...(ROUTE[0]==='ketoan'&&ROUTE[1]!=='goi'?[ROUTE[1]==='yc'?'yc':'soat']:[])); });
+window.addEventListener('hashchange',()=>{ if(!on()||!location.hash.startsWith('#/ketoan')) return; const p=parseRoute(); F.open=0; if(!link()) return; if(p[1]==='yc'){ L.yc(); if(p[2]&&p[2]!=='moi') L.tin(p[2]); } else if(p[1]==='goi') L.phi(); else if(p[1]==='bo'||!('ds' in M.toi.dem)) L.soat(); else L.ds(); L.toi(); });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&link()&&!UI.modal) reload(...(ROUTE[0]==='ketoan'&&ROUTE[1]!=='goi'?[ROUTE[1]==='yc'?'yc':ROUTE[1]==='bo'||!('ds' in M.toi.dem)?'soat':'ds']:[])); });
 const css=document.createElement('style'); css.textContent='.kt-l{display:grid;gap:12px}.kt-r{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.kt-v{display:grid;gap:8px;padding:14px 0;border-top:1px solid var(--line-2);font-size:16px}.kt-l>.kt-v:first-child{border:0;padding-top:0}.kt-v p,.kt-m p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.kt-r .btn,.kt-form .btn{min-height:44px}.kt-up{position:relative;cursor:pointer}.kt-up input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;font-size:0}.kt-up:focus-within{outline:2px solid var(--focus);outline-offset:2px}.kt-up.dis{opacity:.5;pointer-events:none}'
   +'.kt-yc{display:grid;gap:6px;padding:14px 16px;color:inherit;text-decoration:none;font-size:16px;overflow-wrap:anywhere}.kt-yc:hover{border-color:var(--blue)}.kt-form{display:grid;gap:14px;max-width:720px}.kt-2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.kt-m{display:grid;gap:4px;padding:10px 14px;border-radius:12px;background:var(--surface-2);max-width:640px;font-size:16px}.kt-m.me{background:var(--info-bg);justify-self:end}.kt-strip{margin-bottom:14px}.kt-strip .kt-v{margin-top:12px}'
+  +'.kt-g{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}.kt-g .panel{margin:0}.kt-g p{margin:0 0 8px;overflow-wrap:anywhere}.kt-g .ph{flex-wrap:wrap}.kt-so{font-size:18px;font-weight:600}.kt-ds{margin:0 0 10px;padding-left:18px;display:grid;gap:6px;font-size:16px}.kt-lech{color:var(--bad);white-space:pre-wrap}.kt-vn{flex:1 1 220px;font-size:16px}.kt-g .btn{min-height:44px}.kt-ky{display:flex;align-items:center;gap:8px;font-size:15px}.kt-ky input{min-height:44px;font-size:16px}'
+  +'.kt-loc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.kt-loc a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;color:var(--muted);text-decoration:none;font-size:15px;background:var(--surface)}.kt-loc a.on{border-color:var(--blue);background:var(--blue-50);color:var(--blue-700);font-weight:600}'
   +'.kt-xem [data-fvk=dl],.kt-xem [data-act=arSave],.kt-xem a[href*="dl=1"]{display:none!important}.fv::after{position:absolute;left:0;right:0;bottom:0;padding:6px 12px;background:rgba(8,18,36,.78);color:#fff;font-size:13px;text-align:center;pointer-events:none;overflow-wrap:anywhere}.fv:not(.kt-xem .fv)::after{display:none}';
 document.head.appendChild(css);
 })();

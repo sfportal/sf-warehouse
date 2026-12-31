@@ -1,4 +1,4 @@
-/* Menu trái 17 dòng (Sản xuất chỉ hiện khi doanh nghiệp bật module) theo trình tự công việc: hàng hóa, tiền và thuế, hồ sơ; Cài đặt ghim ở đáy.
+/* Menu trái 18 dòng (Sản xuất chỉ hiện khi doanh nghiệp bật module, Kế toán chỉ hiện khi có liên kết) theo trình tự công việc: hàng hóa, tiền và thuế, hồ sơ; Cài đặt ghim ở đáy.
  * Mỗi dòng gom các trang con (hiện thành hàng thẻ trên trang). Các script khác vẫn thêm mục theo tên nhóm; ở đây xếp lại trước khi vẽ. */
 (function(){
 // [tên dòng, biểu tượng, chú thích đầu mục, các trang con]. Trang đầu là trang mở ra khi bấm dòng đó.
@@ -14,6 +14,7 @@ const LAYOUT=[
   ['Công nợ','users','Tiền và thuế',['debt/receivable','debt/payable']],
   ['Thu chi','coin','Tiền và thuế',['debt/payments','debt/bank']],
   ['Thuế','shield','Tiền và thuế',['tax','tax/tin','tax/tienmat','tax/hoadon','tax/thuesuat','tax/lich','debt/bk02','tax/bangke','tax/hoanthue','tax/doanhthu','tax/quydinh']],
+  ['Kế toán','check','Tiền và thuế',['ketoan','ketoan/bo','ketoan/thue','ketoan/cty','ketoan/yc','ketoan/goi']], // chỉ hiện khi có liên kết, xem ketoan.js
   ['Báo cáo','book','Tiền và thuế',['r/nxt','doisoat','debt/container','r/fifo','htx']],
   ['Truy xuất nguồn gốc','route','Hồ sơ',['trace']],
   ['Hồ sơ pháp lý','shield','Hồ sơ',['hoso']],
@@ -21,7 +22,7 @@ const LAYOUT=[
   ['Danh mục','box','Hồ sơ',['m/products','m/warehouses','m/locations','m/suppliers','m/customers']],
   ['Cài đặt','gear','-',['admin/users','admin/roles','admin/settings','admin/audit','setup','recalc','tests']],
 ];
-Object.assign(I18N_EN,{'Mới':'New','Tin thuế mới':'Tax news','Nhập liệu hiện trường':'Field entry','Hàng hóa':'Goods','Tiền và thuế':'Money and tax','Hồ sơ':'Records','Hoàn và hủy hàng':'Returns and disposals','Công nợ':'Receivables, payables','Thu chi':'Payments','Thuế':'Tax','Chứng từ và ký số':'Documents, e-signing','Cài đặt':'Settings','Xem thêm':'More','Tạo mới':'New','Tìm chức năng, phiếu, khách hàng…':'Search features, documents, customers…',
+Object.assign(I18N_EN,{'Mới':'New','Tin thuế mới':'Tax news','Nhập liệu hiện trường':'Field entry','Hàng hóa':'Goods','Tiền và thuế':'Money and tax','Hồ sơ':'Records','Hoàn và hủy hàng':'Returns and disposals','Công nợ':'Receivables, payables','Thu chi':'Payments','Thuế':'Tax','Kế toán':'Accountant','Chứng từ và ký số':'Documents, e-signing','Cài đặt':'Settings','Xem thêm':'More','Tạo mới':'New','Tìm chức năng, phiếu, khách hàng…':'Search features, documents, customers…',
   'Thu gọn hoặc mở menu':'Collapse or open menu','Đóng menu':'Close menu','Tài khoản, ngôn ngữ, giao diện':'Account, language, theme','Ngôn ngữ':'Language','Việc thuế cần làm':'Tax tasks to do','Hướng dẫn sử dụng':'User guide'});
 // Vai trò không xem được tiền: không có mục Thuế, Bảng kê 02 nằm cùng phiếu nhập.
 const routesOf=(h,rs)=>SCOPE.pay?rs:h==='Thuế'?rs.filter(r=>r!=='debt/bk02'):h==='Nhập kho'?rs.concat('debt/bk02'):rs;

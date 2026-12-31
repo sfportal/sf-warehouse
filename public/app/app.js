@@ -720,9 +720,10 @@ function pendingCount(k){ return S.docs[k].filter(d=>['DRAFT','SUBMITTED','APPRO
 const ALIAS={'debt/sup':'debt/payable','debt/cus':'debt/receivable','tax/camnang':'tax/quydinh','tax/moi':'tax/quydinh','import/product':'import/in'};
 const isOn=(r,cur)=>{ const c=cur.split('/').slice(0,2).join('/'); return cur===r||ALIAS[c]===r||((r==='count'||r==='trace'||(r==='prod'&&cur!=='prod/report'&&!cur.startsWith('prod/recipe'))||r==='prod/recipe')&&cur.startsWith(r+'/'))||(r.startsWith('list/')&&cur.startsWith('doc/'+r.slice(5)+'/')); };
 let NAV_SEEN=[]; // các nhóm và trang người dùng hiện tại thấy được, chốt lại mỗi lần vẽ menu
-const navCount=r=>r.startsWith('list/')?pendingCount(r.slice(5)):r==='tax'&&window.TAX_UI?TAX_UI.todo():0;
-const cntHtml=(c,tax)=>c?'<span class="cnt" title="'+(tax?'Việc thuế cần làm':'Chứng từ chưa ghi sổ')+'">'+c+'</span>':'';
-const subLink=([r,l],cur)=>{ const on=isOn(r,cur); return '<a href="#/'+r+'"'+(on?' class="on" aria-current="page"':'')+'><span>'+l+'</span>'+cntHtml(navCount(r),r==='tax')+'</a>'; };
+const NAV_CNT={}; // số việc đang chờ do script khác điền, theo đường dẫn trang
+const navCount=r=>r.startsWith('list/')?pendingCount(r.slice(5)):r==='tax'&&window.TAX_UI?TAX_UI.todo():NAV_CNT[r]||0;
+const cntHtml=(c,r)=>c?'<span class="cnt" title="'+(r==='tax'?'Việc thuế cần làm':r.startsWith('list/')?'Chứng từ chưa ghi sổ':'Việc đang chờ bạn')+'">'+c+'</span>':'';
+const subLink=([r,l],cur)=>{ const on=isOn(r,cur); return '<a href="#/'+r+'"'+(on?' class="on" aria-current="page"':'')+'><span>'+l+'</span>'+cntHtml(navCount(r),r)+'</a>'; };
 /* Nhãn "Mới" cạnh dòng menu của tính năng vừa ra mắt, tự ẩn sau ngày này */
 const NEW_NAV=['prod','trace','tax'], NEW_TILL='2027-02-28';
 const newHtml=r=>NEW_NAV.includes(r)&&todayISO()<=NEW_TILL?'<em class="nw">Mới</em>':'';
@@ -731,12 +732,20 @@ function navHtml(){
   NAV_SEEN=NAV.map(g=>({h:g.i.length===1&&g.n>1?g.i[0][1]:g.h,ic:g.ic||g.i[0][2],s:g.s||'',i:g.i.slice()}));
   return NAV_SEEN.map(g=>{
     const on=g.i.some(([r])=>isOn(r,cur)), c=g.i.reduce((n,[r])=>n+navCount(r),0), h=g.s!==cap&&g.s?'<h6'+(g.s==='-'?' class="end"></h6>':'><span>'+g.s+'</span></h6>'):''; cap=g.s;
-    return h+'<div class="nv"><a href="#/'+g.i[0][0]+'" class="nm'+(on?' on':'')+'"'+(on?' aria-current="'+(g.i.length>1?'true':'page')+'"':'')+'>'+ico(g.ic)+'<span class="nl">'+g.h+'</span>'+newHtml(g.i[0][0])+cntHtml(c,g.i[0][0]==='tax')+'</a>'
-      +'<div class="fly"><b>'+g.h+'</b>'+(g.i.length>1?g.i.map(x=>subLink(x,cur)).join(''):'')+'</div></div>'; }).join('');
+    return h+'<div class="nv"><a href="#/'+g.i[0][0]+'" class="nm'+(on?' on':'')+'"'+(on?' aria-current="'+(g.i.length>1?'true':'page')+'"':'')+'>'+ico(g.ic)+'<span class="nl">'+g.h+'</span>'+newHtml(g.i[0][0])+cntHtml(c,g.i[0][0])+'</a>'
+      +'<div class="fly"><b>'+g.h+'</b>'+(g.i.length>1?(treeOf(g)||[{i:g.i}]).map(t=>(t.i.length>1&&t.l?'<small>'+t.l+'</small>':'')+t.i.map(x=>subLink(x,cur)).join('')).join(''):'')+'</div></div>'; }).join('');
 }
+/* Nhóm có nhiều trang thì xếp hai cấp: SUB_TREE[trang đầu nhóm]=[[tên mục,[trang con]]]. Mục còn một trang thì lấy tên trang; trang chưa xếp đứng riêng ở cuối. */
+const SUB_TREE={};
+function treeOf(g){ const t=SUB_TREE[g.i[0][0]]; if(!t) return null; const by=new Map(g.i.map(x=>[x[0],x])), used=new Set();
+  const out=t.map(([l,rs])=>{ const i=rs.map(r=>by.get(r)).filter(Boolean); i.forEach(x=>used.add(x)); return {l:i.length===1?i[0][1]:l,i}; }).filter(x=>x.i.length);
+  return out.concat(g.i.filter(x=>!used.has(x)).map(x=>({l:x[1],i:[x]}))); }
 /* Hàng thẻ các trang con. Nhóm dài: 6 thẻ đầu nằm ngoài, phần còn lại trong nút "Xem thêm"; trên điện thoại vuốt ngang để thấy hết. */
 function subsHtml(){
   const cur=ROUTE.join('/')||'dashboard', g=NAV_SEEN.find(x=>x.i.some(([r])=>isOn(r,cur))); if(!g||g.i.length<2) return '';
+  const T=treeOf(g); if(T){ const at=T.find(t=>t.i.some(([r])=>isOn(r,cur)));
+    return '<nav class="subs" aria-label="Các mục trong '+esc(g.h)+'"><div class="subs-in">'+T.map(t=>'<a href="#/'+t.i[0][0]+'"'+(t===at?' class="on" aria-current="'+(t.i.length>1?'true':'page')+'"':'')+'><span>'+t.l+'</span>'+cntHtml(t.i.reduce((n,[r])=>n+navCount(r),0),t.i[0][0])+'</a>').join('')+'</div></nav>'
+      +(at.i.length>1?'<nav class="subs subs2" aria-label="Các trang trong mục '+esc(at.l)+'"><div class="subs-in">'+at.i.map(x=>subLink(x,cur)).join('')+'</div></nav>':''); }
   const cut=g.i.length>7?6:g.i.length, rest=g.i.slice(cut), hit=rest.find(([r])=>isOn(r,cur));
   return '<nav class="subs" aria-label="Các trang trong mục '+esc(g.h)+'"><div class="subs-in">'+g.i.map((x,i)=>i<cut?subLink(x,cur):subLink(x,cur).replace('<a ','<a data-more ')).join('')+'</div>'
     +(rest.length?'<details class="more"><summary'+(hit?' class="on"':'')+'><span>'+(hit?hit[1]:'Xem thêm')+'</span>'+ico('chev')+'</summary><div class="qk-menu">'+rest.map(x=>subLink(x,cur)).join('')+'</div></details>':'')+'</nav>';
@@ -771,7 +780,7 @@ function render(){
   const np=document.getElementById('page'); if(same&&np) np.scrollTop=sc;
   const sd2=document.getElementById('side'); if(sd2){ sd2.scrollTop=sdT; const nv2=sd2.querySelector('.nav'); if(nv2) nv2.scrollTop=nvT; }
   render.last=ROUTE.join('/');
-  const tb=[...document.querySelectorAll('.subs-in .on')].find(x=>x.offsetWidth); if(tb) tb.parentNode.scrollLeft=tb.offsetLeft-(tb.parentNode.clientWidth-tb.offsetWidth)/2;
+  for(const tb of document.querySelectorAll('.subs-in .on')) if(tb.offsetWidth) tb.parentNode.scrollLeft=tb.offsetLeft-(tb.parentNode.clientWidth-tb.offsetWidth)/2;
   if(typeof afterRender==='function') afterRender();
   if(fk!==undefined&&!UI.modal){ const n=[...document.querySelectorAll('[data-fd]')].find(x=>x.dataset.fd===fk&&x.tagName===ae.tagName); if(n){ n.focus({preventScroll:true}); if(sel&&sel[0]!=null) try{ n.setSelectionRange(sel[0],sel[1]); }catch(_){} } }
 }

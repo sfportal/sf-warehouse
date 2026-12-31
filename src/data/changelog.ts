@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.55.0',
+    date: '2026-12-31',
+    title: 'Trang Thuế gọn còn năm mục, mục Kế toán riêng cho doanh nghiệp có liên kết',
+    changes: [
+      'Trang Thuế gom lại thành năm mục: Việc cần làm, Mua vào, Bán ra, Kê khai, Tin và quy định. Bấm vào mục nào thì hiện các trang con của mục đó. Đường dẫn cũ vẫn mở đúng trang.',
+      'Doanh nghiệp đã liên kết đơn vị kế toán có mục Kế toán riêng ở menu trái: đối soát tháng, bộ chứng từ, số liệu thuế, hồ sơ công ty, yêu cầu hỗ trợ, gói và phí. Doanh nghiệp chưa liên kết không có mục này.',
+      'Đối soát tháng: hai bên xem cùng một bảng số cho mua vào, chi phí, bán trong nước, xuất khẩu, thuế và hồ sơ công ty. Kế toán xác nhận khớp hoặc ghi chỗ còn lệch. Số liệu đổi sau khi xác nhận thì phần mềm báo.',
+      'Bạn chọn từng giấy tờ công ty muốn cho kế toán xem và thôi chia bất cứ lúc nào.',
+    ],
+  },
+  {
     version: '2.54.0',
     date: '2026-12-31',
     title: 'Superadmin: cổng cho đơn vị kế toán liên kết, mặc định tắt',

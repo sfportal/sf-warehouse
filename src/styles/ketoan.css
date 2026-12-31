@@ -20,3 +20,7 @@
 .k-form{max-width:620px}
 @media (max-width:1180px){.k-tw{grid-template-columns:minmax(0,1fr)}.k-xem{position:static}.k-pg{height:60vh}}
 @media (max-width:900px){.k-tabs{flex-wrap:nowrap;overflow-x:auto}.k-tabs button{flex:none}.k-tt button{padding:0 9px}.k-page{padding:14px 12px 30px}.k-2{grid-template-columns:minmax(0,1fr)}#k-list{position:static;max-height:none}.k-2.mo #k-list,.k-2:not(.mo) #k-bo{display:none}.k-back{display:block}.top{flex-wrap:wrap;height:auto;padding-top:8px}.top nav{order:9;width:100%}.top nav a{min-height:44px;display:inline-flex;align-items:center;gap:4px}}
+/* Đối soát tháng */
+.k-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px;align-items:start}.k-g .card{margin:0}.k-g .card-h{flex-wrap:wrap}.k-g p{margin:0 0 8px;overflow-wrap:anywhere}.k-ds{margin:0 0 12px;padding-left:18px;display:grid;gap:6px}.k-giay{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line-2)}.k-g .k-pg{height:60vh;margin-top:10px}.k-g .k-pg[hidden]{display:none}.k-g .k-nh label{min-height:0}.k-g .alert{margin:0 0 10px}
+/* Superadmin vào nhanh */
+.k-via{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 22px;background:#1D1B2C;color:#fff;font-size:15px}.k-via[hidden]{display:none}.k-via span{flex:1 1 260px}.k-via a{color:#C9BEFF;font-weight:600;display:inline-flex;align-items:center;min-height:44px}

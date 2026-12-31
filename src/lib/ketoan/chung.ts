@@ -8,7 +8,7 @@ export async function call(name: string, body?: unknown): Promise<any> {
   const form = body instanceof FormData;
   const r = await fetch(API + name, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body && !form ? { 'Content-Type': 'application/json' } : {}, body: form ? body : body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && name !== 'login') location.href = '/ke-toan/login';
+  if (r.status === 401 && name !== 'login') location.href = ME.via ? '/super/ke-toan' : '/ke-toan/login';
   if (!r.ok) throw new Loi(j.message || 'Không kết nối được máy chủ. Thử lại sau.', r.status, j);
   return j;
 }
@@ -26,4 +26,5 @@ export async function send(b: HTMLButtonElement | null, fn: () => Promise<string
   try { const m = await fn(); if (m) toast(m); } catch (e) { toast((e as Error).message, true); } finally { if (b) { b.disabled = false; b.removeAttribute('aria-busy'); } }
 }
 export type Tab = { key: string; label: string; count?: () => number; show: (el: HTMLElement, arg: string) => Promise<void> | void; poll?: () => Promise<boolean>; busy?: () => boolean };
-export const ME: { name: string; email: string; firm: string; links: Any[] } = { name: '', email: '', firm: '', links: [] };
+/** via: email Superadmin khi đang vào nhanh, chỉ xem. */
+export const ME: { name: string; email: string; firm: string; links: Any[]; via?: string } = { name: '', email: '', firm: '', links: [] };
