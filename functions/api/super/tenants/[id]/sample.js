@@ -17,7 +17,7 @@ export const onRequestPost = handle(async (context) => {
   if (b.confirm !== 'NAP-MAU') throw new HttpErr(400, 'Cần xác nhận nạp dữ liệu mẫu.');
   const wrong = sampleProblem((await ensureState(db, t.id, t.name)).state, b.sample); if (wrong) throw new HttpErr(400, wrong);
   const by = 'super:' + data.superSession.account.email;
-  const label = await applySample(db, t, b.sample, by);
+  const label = await applySample(db, t, b.sample, by, { env, url: request.url });
   await logAccount(db, t.id, by, t.code, 'Nạp dữ liệu mẫu', label);
   return json({ ok: true });
 });

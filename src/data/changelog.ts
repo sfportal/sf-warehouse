@@ -3,6 +3,17 @@ export type Release = { version: string; date: string; title: string; changes: s
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.52.0',
+    date: '2026-12-31',
+    title: 'Bộ dữ liệu mẫu hợp tác xã đủ bốn mảng, kèm tệp và hồ sơ ký số',
+    changes: [
+      'Superadmin có thêm bộ mẫu hợp tác xã sầu riêng: bán tươi, cấp đông, sấy thăng hoa và cung cấp phân hữu cơ cho nông hộ, số liệu một vụ từ 01/8 đến 31/12/2026.',
+      'Bộ mẫu có đủ tồn kho, công nợ, cấn trừ, sản xuất theo công thức, kiểm kê, thuế, hồ sơ pháp lý, truy xuất và các tình huống cần xử lý.',
+      'Nạp bộ mẫu này sẽ kèm luôn tệp đính kèm và hồ sơ ký số thử nghiệm. Tệp người dùng tự tải lên được giữ nguyên.',
+      'Truy xuất, hồ sơ xuất khẩu: nơi chỉ bán bao bì không còn bị báo thiếu mã số vùng trồng.',
+    ],
+  },
+  {
     version: '2.51.1',
     date: '2026-12-31',
     title: 'Cập nhật quy trình, hướng dẫn, roadmap theo tính năng mới',

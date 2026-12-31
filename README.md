@@ -69,7 +69,7 @@ npx astro build && npx wrangler pages dev --binding SETUP_KEY=ma-thu
 
 **Tin thuế mới:** `functions/_lib/tin-thue.js` đọc ba trang của Chính phủ (vanban, xaydungchinhsach, congbao .chinhphu.vn) vào thứ Ba, Năm, Bảy từ 6 giờ. Lịch `.github/workflows/tin-thue.yml` chạy `scripts/gui-tin-thue.mjs`: đọc cả ba trang rồi gửi qua `PUT /api/tin-thue`, xác nhận bằng chữ ký OIDC của GitHub (`functions/_lib/github-oidc.js`), không có mật khẩu. Cần vậy vì vanban và congbao trả mã 530 cho máy chủ Cloudflare. Lịch tắt thì chỉ còn xaydungchinhsach tự lấy khi có người mở trang (`POST`). GitHub tự tắt lịch khi kho mã công khai 60 ngày không có thay đổi, khi đó vào Actions bật lại. Mỗi nguồn mỗi giờ tối đa một lượt, nguồn lỗi giữ tin cũ. Lưu ở `tenant_integrations` với `tenant_id = 0`, `kind = tin-thue:<nguồn>`. Từ khóa lọc và câu khuyến nghị nằm ở mảng `TOPICS`. Chỉ dùng trang của cơ quan nhà nước, không thêm trang báo hoặc trang tư nhân.
 
-**Bộ mẫu sản xuất:** `node scripts/gen-durian-prod-sample.mjs` tạo lại `functions/_lib/samples/durian-prod-30d.json`. Người, số giấy tờ, số hóa đơn trong bộ mẫu là hư cấu.
+**Bộ mẫu sản xuất:** `node scripts/gen-durian-prod-sample.mjs` tạo lại `functions/_lib/samples/durian-prod-30d.json`. Người, số giấy tờ, số hóa đơn trong bộ mẫu là hư cấu. Bộ hợp tác xã bốn mảng (tươi, cấp đông, sấy thăng hoa, phân hữu cơ): `node scripts/mau-krongpac/tep.mjs` tạo lại cả `htx-krongpac-2026.json` lẫn gói tệp, hồ sơ ký số `public/mau/htx-krongpac-2026.bin`; `test/mau-krongpac.test.js` tính lại kho, tiền, giá thành, công nợ.
 
 **Phát hành phiên bản mới:** tăng `version` trong `package.json`, thêm mục vào `src/data/changelog.ts`, chạy migration mới (nếu có) trước khi gộp vào `main`.
 
