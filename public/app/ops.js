@@ -125,7 +125,7 @@ const STS={todo:['Chưa có','mute'],doing:['Đang làm','warn'],ok:['Đã có',
 const isExport=o=>!INP()&&o&&o.outType==='Sales'&&((cus(o.customerId)||{}).kind==='Xuất khẩu'||!!o.containerNo);
 function sourceSuppliers(o){
   // Dò qua cả các mẻ sản xuất: hàng bóc múi, sấy vẫn về được từng vườn (trace.js)
-  return TRACE.back(S,o).suppliers.map(x=>sup(x.supplier.id)).filter(Boolean);
+  return TRACE.back(S,o).suppliers.filter(x=>!x.pack).map(x=>sup(x.supplier.id)).filter(Boolean);
 }
 function autoCheck(o,key){
   if(key==='msvt'){ const ss=sourceSuppliers(o); if(!ss.length) return o.status==='POSTED'?{st:'todo',info:'Chưa xác định được LOT nguồn.'}:{st:'todo',info:'Ghi sổ phiếu xuất để hệ thống lấy LOT nguồn theo FIFO.'};

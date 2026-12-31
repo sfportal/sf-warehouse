@@ -62,7 +62,7 @@ function digest(X,nodes){
     else { const k=n.docId+'|'+n.lot; if(!gaps.some(g=>g.docId+'|'+g.lot===k)) gaps.push(n); } });
   walk(nodes,true,true);
   const B=[...buys.values()].sort((a,b)=>a.date<b.date?-1:1), sup=new Map();
-  B.forEach(b=>{ const s=(X.S.suppliers||[]).find(x=>x.id===b.supplierId)||{id:b.supplierId,name:'Chưa rõ người bán'}, o=sup.get(s.id)||{supplier:s,buys:[],qty:0,direct:true,conf:'ok'}; o.buys.push(b); o.qty+=b.qty; o.direct=o.direct&&b.direct; o.conf=worst(o.conf,b.conf); sup.set(s.id,o); });
+  B.forEach(b=>{ const s=(X.S.suppliers||[]).find(x=>x.id===b.supplierId)||{id:b.supplierId,name:'Chưa rõ người bán'}, o=sup.get(s.id)||{supplier:s,buys:[],qty:0,direct:true,conf:'ok',pack:true}; o.buys.push(b); o.pack=o.pack&&!!(window.NORM&&NORM.isPackCat((X.S.products||[]).find(p=>p.id===b.productId))); /* pack: chỉ bán bao bì, không cần mã số vùng trồng */ o.qty+=b.qty; o.direct=o.direct&&b.direct; o.conf=worst(o.conf,b.conf); sup.set(s.id,o); });
   return {buys:B,prods:[...prods.values()].sort((a,b)=>a.prod.date<b.prod.date?-1:a.prod.date>b.prod.date?1:0),suppliers:[...sup.values()],gaps};
 }
 function back(S,o){

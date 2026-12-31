@@ -136,7 +136,7 @@ export async function onRequestPost(context) {
       if (pend && SAMPLES[pend.config]) {
         await db.prepare("DELETE FROM tenant_integrations WHERE tenant_id = ? AND kind = 'sample_pending'").bind(s.tid).run();
         const t = await db.prepare('SELECT id, code, name FROM tenants WHERE id = ?').bind(s.tid).first();
-        const label = await applySample(db, t, pend.config, 'system:sample_pending');
+        const label = await applySample(db, t, pend.config, 'system:sample_pending', { env, url: request.url });
         await logAccount(db, s.tid, 'system:sample_pending', t.code, 'Nạp dữ liệu mẫu', label).catch(() => {});
       }
       const cur = await ensureState(db, s.tid);
