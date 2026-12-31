@@ -31,7 +31,7 @@ function changeSummary(cur, next) {
     }
     for (const [id, o] of A) if (!B.has(id)) out.push('Xóa ' + (o.no || id));
   }
-  for (const k of ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'payments', 'counts', 'productions', 'dossiers']) {
+  for (const k of ['products', 'warehouses', 'suppliers', 'customers', 'locations', 'payments', 'counts', 'productions', 'dossiers', 'recipes']) {
     const A = byId(cur[k]), B = byId(next[k]);
     for (const [id, x] of B) { const o = A.get(id); if (!o) out.push('Tạo ' + (x.no || x.code || id)); else if (JSON.stringify(o) !== JSON.stringify(x)) out.push('Sửa ' + (x.no || x.code || id)); }
     for (const [id, o] of A) if (!B.has(id)) out.push('Xóa ' + (o.no || o.code || id));

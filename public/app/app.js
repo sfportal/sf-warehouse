@@ -496,7 +496,7 @@ const srcLabel=a=>(SRC_LBL[a.srcKind]||'Nguồn')+' '+(a.srcNo||'');
 function pickNotice(allocs){ if(!allocs.length) return ''; const m=new Map();
   allocs.forEach(a=>{ const k=[a.srcKind,a.srcNo,a.productId,a.lot].join('|'); const x=m.get(k)||{a,q:0}; x.q+=a.qty; m.set(k,x); });
   return '<div class="alert info" style="margin:0 0 12px"><b>Hàng được lấy từ:</b><ul style="margin:6px 0 0;padding-left:18px">'+[...m.values()].map(({a,q})=>'<li>'+fq(q)+' '+esc((prod(a.productId)||{}).unit||'')+' '+esc(pName(a.productId))+' từ <b>'+esc(srcLabel(a))+'</b> (LOT '+esc(a.lot)+', nhập '+fd(a.receiptDate)+(a.location?', vị trí <b>'+esc(a.location)+'</b>':'')+')</li>').join('')+'</ul></div>'; }
-function outReasons(){ const r=new Set(); (S.outbounds||[]).forEach(o=>{ if(o.outType==='Custom'&&String(o.outReason||'').trim()) r.add(String(o.outReason).trim()); }); return [...r]; }
+function outReasons(){ const r=new Set(); (S.docs.outbounds||[]).forEach(o=>{ if(o.outType==='Custom'&&String(o.outReason||'').trim()) r.add(String(o.outReason).trim()); }); return [...r]; }
 
 /* =====================  QUY ĐỔI ĐƠN VỊ  ===================== */
 const r6=x=>Math.round(x*1e6)/1e6;
@@ -718,7 +718,7 @@ function parseRoute(){ const h=(location.hash||'#/dashboard').replace(/^#\/?/,''
 function pendingCount(k){ return S.docs[k].filter(d=>['DRAFT','SUBMITTED','APPROVED'].includes(d.status)).length; }
 /* Menu trái: mỗi nhóm trong NAV là một dòng (biểu tượng g.ic, chú thích đầu mục g.s, xếp ở navorder.js); các trang con nằm trên hàng thẻ dưới thanh trên. */
 const ALIAS={'debt/sup':'debt/payable','debt/cus':'debt/receivable','tax/camnang':'tax/quydinh','tax/moi':'tax/quydinh','import/product':'import/in'};
-const isOn=(r,cur)=>{ const c=cur.split('/').slice(0,2).join('/'); return cur===r||ALIAS[c]===r||((r==='count'||r==='trace'||(r==='prod'&&cur!=='prod/report'))&&cur.startsWith(r+'/'))||(r.startsWith('list/')&&cur.startsWith('doc/'+r.slice(5)+'/')); };
+const isOn=(r,cur)=>{ const c=cur.split('/').slice(0,2).join('/'); return cur===r||ALIAS[c]===r||((r==='count'||r==='trace'||(r==='prod'&&cur!=='prod/report'&&!cur.startsWith('prod/recipe'))||r==='prod/recipe')&&cur.startsWith(r+'/'))||(r.startsWith('list/')&&cur.startsWith('doc/'+r.slice(5)+'/')); };
 let NAV_SEEN=[]; // các nhóm và trang người dùng hiện tại thấy được, chốt lại mỗi lần vẽ menu
 const navCount=r=>r.startsWith('list/')?pendingCount(r.slice(5)):r==='tax'&&window.TAX_UI?TAX_UI.todo():0;
 const cntHtml=(c,tax)=>c?'<span class="cnt" title="'+(tax?'Việc thuế cần làm':'Chứng từ chưa ghi sổ')+'">'+c+'</span>':'';
@@ -1083,8 +1083,10 @@ const COGS_COL_KEY='sf.xk.giavon'; let COGS_COL=true; try{ COGS_COL=localStorage
 function vList(kind){
   if(!KIND_INFO[kind]) return empty('Không tìm thấy loại chứng từ');
   const f=UI.list[kind]=UI.list[kind]||{st:'',wh:'',q:'',from:'',to:''}, q=(f.q||'').toLowerCase(); const info=KIND_INFO[kind];
-  const rows=S.docs[kind].filter(d=>(!f.st||d.status===f.st)&&(!f.wh||d.warehouseId===f.wh||kind==='costs')&&(!f.from||d.date>=f.from)&&(!f.to||d.date<=f.to)&&(!q||(d.no+' '+JSON.stringify(d.lines||[])).toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.seq-a.seq);
+  const rows=S.docs[kind].filter(d=>(!f.st||d.status===f.st)&&(!f.wh||d.warehouseId===f.wh||kind==='costs')&&(!f.ty||kind!=='outbounds'||outLabel(d)===f.ty)&&(!f.from||d.date>=f.from)&&(!f.to||d.date<=f.to)&&(!q||(d.no+' '+JSON.stringify(d.lines||[])).toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.seq-a.seq);
   LIST_SHOWN=rows;
+  /* Loại xuất: gồm cả các lý do tự tạo đã dùng, kèm số phiếu */
+  const types=()=>{ const m=new Map([...Object.entries(OUT_TYPES).filter(([v])=>v!=='Custom').map(x=>x[1]),...(S.settings.production?['Xuất sản xuất']:[])].map(l=>[l,0])); S.docs.outbounds.forEach(d=>{ const l=outLabel(d); m.set(l,(m.get(l)||0)+1); }); return [...m].map(([v,n])=>({v,l:v+' ('+n+')'})); };
   const cogsTxt=d=>{ const v=cogsOf(d); return v==null?'—':fm(v); };
   const saleTxt=d=>{ const v=saleOf(d); return v==null?'—':v>0?fm(v):'Chưa có giá'; };
   const C={receipts:[['Ngày',d=>fd(d.date)],['Kho',d=>wName(d.warehouseId)],['Nhà cung cấp',d=>(sup(d.supplierId)||{}).name],['Số hóa đơn',d=>d.invoiceNo],['Số lượng',d=>fq(sumQty(d)),1],['Giá trị hàng',d=>fm(docValue(kind,d)),1]],
@@ -1096,7 +1098,7 @@ function vList(kind){
     openings:[['Kỳ',d=>fd(d.date)],['Kho',d=>wName(d.warehouseId)],['Số layer',d=>d.lines.length,1],['SL',d=>fq(sumQty(d)),1],['Giá trị',d=>fm(docValue(kind,d)),1]]}[kind];
   const sub={receipts:'Phiếu nhập đã ghi sổ sẽ tạo FIFO layer cho từng dòng.',costs:'Chi phí thu mua được phân bổ vào đơn giá layer của phiếu nhập.',outbounds:'Tiền hàng bán là số lượng nhân đơn giá, chưa gồm phí giao hàng. LOT và giá vốn được tính khi ghi sổ, xem trong từng phiếu.',returns:'Hoàn hàng luôn quay về layer gốc, giữ nguyên LOT và ngày nhập gốc.',disposals:'Hủy hàng trừ đúng LOT được chọn.',adjustments:'Chứng từ đã ghi sổ không sửa trực tiếp: mọi sai sót xử lý bằng điều chỉnh hoặc đảo.',openings:'Tồn đầu kỳ tạo FIFO layer thực tế với ngày nhập gốc, không chỉ lưu một con số tổng.'}[kind];
   return head(info.label,sub,(can(CREATE_PERM[kind])?'<button class="btn p" data-act="goto" data-a="doc/'+kind+'/new">'+ico('plus')+'Tạo '+info.label.toLowerCase()+'</button>':'')+expBtn(kind,'','docExport','Xuất dữ liệu'))
-   +'<div class="panel"><div class="filters">'+uiSel('list.'+kind+'.st','Trạng thái',opt([{v:'',l:'Tất cả'},...Object.entries(STATUS).map(([v,x])=>({v,l:x[0]}))],f.st))+(kind==='costs'?'':uiSel('list.'+kind+'.wh','Kho',whOpts(f.wh,'Tất cả kho')))+uiIn('list.'+kind+'.from','Từ ngày',f.from,'date')+uiIn('list.'+kind+'.to','Đến ngày',f.to,'date')+uiIn('list.'+kind+'.q','Tìm',f.q,'text','s','Số chứng từ, mã SP, LOT…')+(kind==='outbounds'?'<label class="colopt"><input type="checkbox" id="cogsCol" data-act="cogsCol"'+(COGS_COL?' checked':'')+'>Hiện cột Giá vốn FIFO</label>':'')+'</div>'
+   +'<div class="panel"><div class="filters">'+uiSel('list.'+kind+'.st','Trạng thái',opt([{v:'',l:'Tất cả'},...Object.entries(STATUS).map(([v,x])=>({v,l:x[0]}))],f.st))+(kind==='outbounds'?uiSel('list.outbounds.ty','Loại',opt(types(),f.ty||'','Tất cả loại')):'')+(kind==='costs'?'':uiSel('list.'+kind+'.wh','Kho',whOpts(f.wh,'Tất cả kho')))+uiIn('list.'+kind+'.from','Từ ngày',f.from,'date')+uiIn('list.'+kind+'.to','Đến ngày',f.to,'date')+uiIn('list.'+kind+'.q','Tìm',f.q,'text','s','Số chứng từ, mã SP, LOT…')+(kind==='outbounds'?'<label class="colopt"><input type="checkbox" id="cogsCol" data-act="cogsCol"'+(COGS_COL?' checked':'')+'>Hiện cột Giá vốn FIFO</label>':'')+'</div>'
    +'<div class="tw"><table class="t"><thead><tr><th>Số chứng từ</th>'+C.map(c=>'<th class="'+(c[2]?'n':'')+'">'+c[0]+'</th>').join('')+'<th>Trạng thái</th><th>Người tạo</th></tr></thead><tbody>'
    +(rows.map(d=>'<tr class="clk" data-act="goDoc" data-a="'+kind+'" data-b="'+esc(d.id)+'"><td><b>'+esc(d.no)+'</b></td>'+C.map(c=>'<td class="'+(c[2]?'n':'')+'">'+esc(c[1](d)==null?'':c[1](d))+'</td>').join('')+'<td>'+pill(d.status,d)+'</td><td>'+esc(d.createdBy)+'</td></tr>').join('')||'<tr><td colspan="'+(C.length+3)+'">'+empty('Chưa có chứng từ','Bấm nút tạo mới ở góc trên để bắt đầu.')+'</td></tr>')+'</tbody></table></div></div>';
 }
